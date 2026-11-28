@@ -1,0 +1,6 @@
+'A183244.fixed_row' depends on axioms: [propext, Classical.choice, Quot.sound]
+'A183244.all_columns' depends on axioms: [propext, Classical.choice, Quot.sound]
+'A183244.first_row' depends on axioms: [propext, Classical.choice, Quot.sound]
+'A183244.sixth_row' depends on axioms: [propext, Classical.choice, Quot.sound]
+'A183244.seventh_row' depends on axioms: [propext, Classical.choice, Quot.sound]
+'A183244.eighth_row' depends on axioms: [propext, Classical.choice, Quot.sound]

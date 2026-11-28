@@ -1,0 +1,12 @@
+name = "a183244"
+version = "0.1.0"
+defaultTargets = ["A183244"]
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+git = "https://github.com/leanprover-community/mathlib4"
+rev = "v4.33.1"
+
+[[lean_lib]]
+name = "A183244"
