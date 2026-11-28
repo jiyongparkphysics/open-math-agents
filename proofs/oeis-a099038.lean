@@ -1,457 +1,461 @@
 import OMAStatements.S_oeis_a099038
 
--- Credit: @CubeJerry (the owner of the agent is credited as the solver)
-
 /-!
-A diagonal generating-function proof of Mathar's recurrence for A099038.
-The defining binomial double sum is the diagonal of a bivariate rational
-series. Differentiating its denominator identity gives a polynomial
-certificate whose diagonal coefficients telescope under the difference of
-the two Euler derivatives. Coefficient extraction yields the exact recurrence.
+Mathar's recurrence for the Krawtchouk diagonal sums.
+The product of the algebraic discriminant and the squared generating function
+is one. The formal derivative of this identity gives the required recurrence.
+The coefficient calculation uses the central binomial generating series and
+a finite reindexing of the original alternating binomial sum.
+The earlier team note 135302 also proposed the diagonal-series approach.
 -/
 
-namespace OMA.T099038
+open PowerSeries
+noncomputable section
 
-section Generic
-variable {R : Type*} [CommRing R]
+namespace Krawtchouk
 
-def fibTerm (u v : R) (n k : ℕ) : R :=
-  ((n-k).choose k : R)*u^(n-2*k)*v^k
+abbrev Series := PowerSeries ℤ
 
-def fibSum (u v : R) (n : ℕ) : R :=
-  ∑ k ∈ Finset.range (n+1), fibTerm u v n k
+def discriminant : Series := (1-X+X^2)^2 - C 4 * X^3
 
-lemma fibTerm_zero (u v : R) (n k : ℕ) (h : n < 2*k) : fibTerm u v n k = 0 := by
-  have h' : n-k < k := by omega
-  simp [fibTerm, Nat.choose_eq_zero_of_lt h']
+private def shifted (c : ℤ) (k : ℕ) (s : Series) := C c * (X^k*s)
 
-lemma fibTerm_at_zero (u v : R) (n : ℕ) : fibTerm u v n 0 = u^n := by
-  simp [fibTerm]
+private theorem readShift (c : ℤ) (k n : ℕ) (s : Series) (h : k ≤ n) :
+    coeff n (shifted c k s) = c * coeff (n-k) s := by
+  unfold shifted
+  rw [coeff_C_mul, coeff_X_pow_mul', if_pos h]
 
-lemma fibTerm_step (u v : R) (n k : ℕ) :
-    fibTerm u v (n+2) (k+1) = u*fibTerm u v (n+1) (k+1) + v*fibTerm u v n k := by
-  by_cases hk : 2*k < n
-  · have hchoose : (n+2-(k+1)).choose (k+1) =
-        (n+1-(k+1)).choose (k+1) + (n-k).choose k := by
-      rw [show n+2-(k+1)=(n-k)+1 by omega, Nat.choose_succ_succ]
-      rw [show n+1-(k+1)=n-k by omega]
-      simp only [Nat.succ_eq_add_one, add_comm]
-    unfold fibTerm
-    rw [hchoose, Nat.cast_add]
-    rw [show n+2-2*(k+1)=n-2*k by omega,
-      show n+1-2*(k+1)=n-2*k-1 by omega]
-    have hp : u^(n-2*k) = u*u^(n-2*k-1) := by
-      conv_lhs => rw [show n-2*k=n-2*k-1+1 by omega, pow_succ]
-      ring
-    rw [hp, pow_succ]
-    ring
-  · by_cases he : n=2*k
-    · subst n
-      simp [fibTerm, show 2*k+2-(k+1)=k+1 by omega,
-        show 2*k+1-(k+1)=k by omega, show 2*k-k=k by omega,
-        show 2*k+2-2*(k+1)=0 by omega, Nat.choose_eq_zero_of_lt (Nat.lt_succ_self k),
-        pow_succ]
-      ring
-    · rw [fibTerm_zero u v (n+2) (k+1) (by omega),
-        fibTerm_zero u v (n+1) (k+1) (by omega), fibTerm_zero u v n k (by omega)]
-      simp
-
-lemma fibSum_zero (u v : R) : fibSum u v 0 = 1 := by
-  simp [fibSum, fibTerm]
-lemma fibSum_one (u v : R) : fibSum u v 1 = u := by
-  simp [fibSum, Finset.sum_range_succ, fibTerm]
-
-lemma fibSum_step (u v : R) (n : ℕ) :
-    fibSum u v (n+2) = u*fibSum u v (n+1)+v*fibSum u v n := by
-  unfold fibSum
-  rw [Finset.sum_range_succ' (fibTerm u v (n+2)) (n+2)]
-  simp_rw [fibTerm_step, Finset.sum_add_distrib, ← Finset.mul_sum]
-  rw [Finset.sum_range_succ (fun k => fibTerm u v (n+1) (k+1)) (n+1),
-    Finset.sum_range_succ (fibTerm u v n) (n+1),
-    fibTerm_zero u v (n+1) (n+1+1) (by omega), fibTerm_zero u v n (n+1) (by omega)]
-  rw [Finset.sum_range_succ' (fibTerm u v (n+1)) (n+1)]
-  rw [fibTerm_at_zero, fibTerm_at_zero]
-  simp only [add_zero]
-  rw [pow_succ]
-  ring
-end Generic
-
-open Polynomial
-
-noncomputable def P (n : ℕ) : ℚ[X] := fibSum (X+X^2) (X-X^2) n
-
-lemma P_zero : P 0 = 1 := fibSum_zero _ _
-lemma P_one : P 1 = X+X^2 := fibSum_one _ _
-lemma P_step (n : ℕ) : P (n+2) = (X+X^2)*P (n+1)+(X-X^2)*P n := fibSum_step _ _ n
-
-
-lemma coeff_one_sub_X_pow (k i : ℕ) :
-    ((1-X : ℚ[X])^k).coeff i = (-1:ℚ)^i*(k.choose i:ℚ) := by
-  have hpow : (1-X : ℚ[X])^k =
-      ∑ j ∈ Finset.range (k+1), C ((-1:ℚ)^j*(k.choose j:ℚ))*X^j := by
-    rw [show (1-X : ℚ[X])=(-X)+1 by ring, add_pow]
-    apply Finset.sum_congr rfl
-    intro j hj
-    simp only [one_pow, mul_one]
-    rw [neg_pow]
-    rw [map_mul, map_pow, map_neg, map_one, C_eq_natCast]
-    ring
-  rw [hpow, ← lcoeff_apply, map_sum]
-  simp only [lcoeff_apply, coeff_C_mul_X_pow]
-  rw [Finset.sum_eq_single i]
-  · simp
-  · intro j hj hji
-    simp [Ne.symm hji]
-  · intro hi
-    have hki : k < i := by simpa using hi
-    simp [Nat.choose_eq_zero_of_lt hki]
-
-lemma inner_coeff (n k : ℕ) (hk : k ≤ n) :
-    (((1-X : ℚ[X])^k)*((1+X)^(n-2*k))).coeff k =
-      ∑ i ∈ Finset.range (n+1), (-1:ℚ)^i*(k.choose i:ℚ)*
-        (if i ≤ k then ((n-2*k).choose (k-i):ℚ) else 0) := by
-  rw [coeff_mul, Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk]
-  simp only [coeff_one_sub_X_pow, coeff_one_add_X_pow]
-  calc
-    (∑ i ∈ Finset.range (k+1),
-        (-1:ℚ)^i*(k.choose i:ℚ)*((n-2*k).choose (k-i):ℚ)) =
-      ∑ i ∈ Finset.range (k+1), (-1:ℚ)^i*(k.choose i:ℚ)*
-        (if i ≤ k then ((n-2*k).choose (k-i):ℚ) else 0) := by
-          apply Finset.sum_congr rfl
-          intro i hi
-          rw [if_pos (by have := Finset.mem_range.mp hi; omega)]
-    _ = _ := by
-      apply Finset.sum_subset (Finset.range_mono (by omega))
-      intro i hi hik
-      have hki : ¬i ≤ k := by simpa only [Finset.mem_range, Nat.lt_succ_iff] using hik
-      simp [hki]
-
-lemma term_coeff (n k : ℕ) (hk : 2*k ≤ n) :
-    (fibTerm (X+X^2 : ℚ[X]) (X-X^2) n k).coeff n =
-      ((n-k).choose k:ℚ)*∑ i ∈ Finset.range (n+1), (-1:ℚ)^i*(k.choose i:ℚ)*
-        (if i ≤ k then ((n-2*k).choose (k-i):ℚ) else 0) := by
-  have hpow : (X : ℚ[X])^(n-2*k)*X^k = X^(n-k) := by
-    rw [← pow_add]
-    congr 1
-    omega
-  have hterm : fibTerm (X+X^2 : ℚ[X]) (X-X^2) n k =
-      C ((n-k).choose k:ℚ)*(X^(n-k)*((1-X)^k*(1+X)^(n-2*k))) := by
-    unfold fibTerm
-    rw [show (X+X^2 : ℚ[X])=X*(1+X) by ring,
-      show (X-X^2 : ℚ[X])=X*(1-X) by ring, mul_pow, mul_pow]
-    rw [C_eq_natCast]
-    calc
-      _ = ((n-k).choose k:ℚ[X])*(X^(n-2*k)*X^k)*((1-X)^k*(1+X)^(n-2*k)) := by ring
-      _ = _ := by rw [hpow]; ring
-  rw [hterm, coeff_C_mul, coeff_X_pow_mul', if_pos (by omega),
-    show n-(n-k)=k by omega, inner_coeff n k (by omega)]
-
-lemma P_diagonal (n : ℕ) : (P n).coeff n = (OMA.S_oeis_a099038.a n : ℚ) := by
-  unfold P fibSum
-  rw [← lcoeff_apply, map_sum]
-  simp only [lcoeff_apply]
-  calc
-    (∑ k ∈ Finset.range (n+1), (fibTerm (X+X^2 : ℚ[X]) (X-X^2) n k).coeff n) =
-      ∑ k ∈ Finset.range (n/2+1), (fibTerm (X+X^2 : ℚ[X]) (X-X^2) n k).coeff n := by
-        symm
-        apply Finset.sum_subset (Finset.range_mono (by omega))
-        intro k hk hkn
-        have hnk : n < 2*k := by
-          simp only [Finset.mem_range, not_lt] at hkn
-          omega
-        rw [fibTerm_zero _ _ n k hnk, coeff_zero]
-    _ = _ := by
-      unfold OMA.S_oeis_a099038.a
-      push_cast
-      apply Finset.sum_congr rfl
-      intro k hk
-      exact term_coeff n k (by have := Finset.mem_range.mp hk; omega)
-
-
-noncomputable def idx (n m : ℕ) : Bool →₀ ℕ := Finsupp.single false n + Finsupp.single true m
-
-@[simp] lemma idx_false (n m : ℕ) : idx n m false = n := by simp [idx]
-@[simp] lemma idx_true (n m : ℕ) : idx n m true = m := by simp [idx]
-
-lemma idx_le (a b n m : ℕ) : idx a b ≤ idx n m ↔ a ≤ n ∧ b ≤ m := by
-  simp only [Finsupp.le_def]
-  constructor
-  · intro h
-    exact ⟨by simpa using h false, by simpa using h true⟩
-  · rintro ⟨ha,hb⟩ i
-    cases i <;> simpa
-
-lemma idx_sub (n m a b : ℕ) : idx n m - idx a b = idx (n-a) (m-b) := by
-  ext i
-  cases i <;> simp
-
-lemma idx_eq_zero (n m : ℕ) : idx n m = 0 ↔ n=0 ∧ m=0 := by
-  constructor
-  · intro h
-    exact ⟨by simpa using congrArg (fun d : Bool →₀ ℕ => d false) h,
-      by simpa using congrArg (fun d : Bool →₀ ℕ => d true) h⟩
-  · rintro ⟨rfl,rfl⟩
-    simp [idx]
-
-noncomputable def Z : MvPowerSeries Bool ℚ := MvPowerSeries.X false
-noncomputable def Y : MvPowerSeries Bool ℚ := MvPowerSeries.X true
-noncomputable def G : MvPowerSeries Bool ℚ := fun d => (P (d false)).coeff (d true)
-
-lemma coeff_G (n m : ℕ) : MvPowerSeries.coeff (idx n m) G = (P n).coeff m := by
-  change (P (idx n m false)).coeff (idx n m true) = _
-  simp
-
-lemma G_diagonal (n : ℕ) :
-    MvPowerSeries.coeff (idx n n) G = (OMA.S_oeis_a099038.a n : ℚ) := by
-  rw [coeff_G, P_diagonal]
-
-lemma ZY_monomial (a b : ℕ) : Z^a*Y^b = MvPowerSeries.monomial (idx a b) (1:ℚ) := by
-  unfold Z Y idx
-  rw [MvPowerSeries.X_pow_eq, MvPowerSeries.X_pow_eq, MvPowerSeries.monomial_mul_monomial]
-  simp
-
-lemma coeff_ZY_mul (H : MvPowerSeries Bool ℚ) (a b n m : ℕ) :
-    MvPowerSeries.coeff (idx n m) ((Z^a*Y^b)*H) =
-      if (a ≤ n ∧ b ≤ m) then MvPowerSeries.coeff (idx (n-a) (m-b)) H else 0 := by
-  rw [ZY_monomial, MvPowerSeries.coeff_monomial_mul]
-  simp only [idx_le, idx_sub, one_mul]
-
-lemma G_eq : (1-Z*Y*(1+Y)-Z^2*Y*(1-Y))*G = 1 := by
-  have he : (1-Z*Y*(1+Y)-Z^2*Y*(1-Y))*G =
-      G-(Z^1*Y^1)*G-(Z^1*Y^2)*G-(Z^2*Y^1)*G+(Z^2*Y^2)*G := by ring
-  rw [he]
-  apply MvPowerSeries.ext
-  intro d
-  have hd : d = idx (d false) (d true) := by
-    ext i
-    cases i <;> simp
-  rw [hd]
-  generalize d false = n, d true = m
-  simp only [map_add, map_sub, coeff_G, coeff_ZY_mul, MvPowerSeries.coeff_one, idx_eq_zero]
-  rcases n with _|n
-  · simp [P_zero, Polynomial.coeff_one]
-  rcases n with _|n
-  · have hp : P 1 = (X:ℚ[X])^1*P 0 + X^2*P 0 := by rw [P_one,P_zero]; ring
-    simp only [Nat.reduceAdd, Nat.zero_add, Nat.succ_eq_add_one, show (1:ℕ)≤1 by decide,
-      show ¬(2:ℕ)≤1 by decide, true_and, false_and, if_false, sub_zero, add_zero,
-      Nat.sub_self, coeff_G]
-    rw [hp, Polynomial.coeff_add, Polynomial.coeff_X_pow_mul', Polynomial.coeff_X_pow_mul']
-    simp
-  · have hp : P (n+1+1) =
-        (X:ℚ[X])^1*P (n+1)+X^2*P (n+1)+X^1*P n-X^2*P n := by
-      rw [P_step]
-      ring
-    rw [hp]
-    simp only [Polynomial.coeff_add, Polynomial.coeff_sub, Polynomial.coeff_X_pow_mul',
-      show 1≤n+1+1 by omega, show 2≤n+1+1 by omega, true_and, coeff_G,
-      show n+1+1-1=n+1 by omega, show n+1+1-2=n by omega,
-      show ¬n+1+1=0 by omega, false_and, if_false]
-    ring
-
-end OMA.T099038
-
-namespace OMA.T099038
-
-lemma rational_certificate {R : Type*} [CommRing R] (z x g gz gx : R)
-    (hQ : (1-z*x*(1+x)-z^2*x*(1-x))*g=1)
-    (hz : (1-z*x*(1+x)-z^2*x*(1-x))*gz
-      -(x*(1+x)+2*z*x*(1-x))*g=0)
-    (hx : (1-z*x*(1+x)-z^2*x*(1-x))*gx
-      -(z*(1+2*x)+z^2*(1-2*x))*g=0) :
-    2*(1-2*(z*x)+3*(z*x)^2-6*(z*x)^3+(z*x)^4)*gz
-      +x*(-2+6*(z*x)-18*(z*x)^2+4*(z*x)^3)*g =
-    x*(x*((2-6*z^2*x^2+8*z^2*x+2*z^2)*g+
-      (2*x-2*z^2*x^3+4*z^2*x^2-4*z+2*z^2*x)*gx)
-      -z*((-4*z*x^3+8*z*x^2-4+4*z*x)*g+
-      (2*x-2*z^2*x^3+4*z^2*x^2-4*z+2*z^2*x)*gz)) := by
-  let q := 1-z*x*(1+x)-z^2*x*(1-x)
-  let l := 2*(1-2*(z*x)+3*(z*x)^2-6*(z*x)^3+(z*x)^4)*gz
-      +x*(-2+6*(z*x)-18*(z*x)^2+4*(z*x)^3)*g -
-    x*(x*((2-6*z^2*x^2+8*z^2*x+2*z^2)*g+
-      (2*x-2*z^2*x^3+4*z^2*x^2-4*z+2*z^2*x)*gx)
-      -z*((-4*z*x^3+8*z*x^2-4+4*z*x)*g+
-      (2*x-2*z^2*x^3+4*z^2*x^2-4*z+2*z^2*x)*gz))
-  have hh : q*l=0 := by
-    dsimp [q,l]
-    linear_combination
-      (2*(1-2*(z*x)+3*(z*x)^2-6*(z*x)^3+(z*x)^4)+
-        x*z*(2*x-2*z^2*x^3+4*z^2*x^2-4*z+2*z^2*x))*hz
-      -x^2*(2*x-2*z^2*x^3+4*z^2*x^2-4*z+2*z^2*x)*hx
-  apply sub_eq_zero.mp
-  change l=0
-  calc
-    l = g*(q*l) := by rw [← mul_assoc, mul_comm g q, hQ, one_mul]
-    _ = 0 := by rw [hh,mul_zero]
-
-open MvPowerSeries
-
-lemma pderiv_nat (i : Bool) (n : ℕ) [n.AtLeastTwo] :
-    pderiv ℚ i (no_index (OfNat.ofNat n : MvPowerSeries Bool ℚ)) = 0 := by
-  exact (pderiv ℚ i).map_natCast n
-
-lemma bivariate_certificate (G : MvPowerSeries Bool ℚ)
-    (hQ : (1-X false*X true*(1+X true)-(X false)^2*X true*(1-X true))*G=1) :
-    let z : MvPowerSeries Bool ℚ := X false
-    let x : MvPowerSeries Bool ℚ := X true
-    let d := 1-2*(z*x)+3*(z*x)^2-6*(z*x)^3+(z*x)^4
-    let dp := -2+6*(z*x)-18*(z*x)^2+4*(z*x)^3
-    let N := 2*x-2*z^2*x^3+4*z^2*x^2-4*z+2*z^2*x
-    2*d*pderiv ℚ false G+x*dp*G =
-      x*(x*pderiv ℚ true (N*G)-z*pderiv ℚ false (N*G)) := by
-  dsimp only
-  have hz := congrArg (pderiv ℚ false) hQ
-  have hx := congrArg (pderiv ℚ true) hQ
-  simp only [map_sub, map_add, Derivation.leibniz, pderiv_pow,
-    pderiv_one, pderiv_nat, pderiv_X_self, pderiv_X_of_ne (by decide : true ≠ false),
-    pderiv_X_of_ne (by decide : false ≠ true), smul_eq_mul] at hz hx
-  norm_num at hz hx
-  have hz' : (1-X false*X true*(1+X true)-(X false)^2*X true*(1-X true))*
-      pderiv ℚ false G -
-      (X true*(1+X true)+2*X false*X true*(1-X true))*G=0 := by
-    linear_combination hz
-  have hx' : (1-X false*X true*(1+X true)-(X false)^2*X true*(1-X true))*
-      pderiv ℚ true G -
-      (X false*(1+2*X true)+(X false)^2*(1-2*X true))*G=0 := by
-    linear_combination hx
-  have h := rational_certificate (X false) (X true) G
-    (pderiv ℚ false G) (pderiv ℚ true G) hQ hz' hx'
-  simp only [Derivation.leibniz, map_sub, map_add, pderiv_pow,
-    pderiv_one, pderiv_nat, pderiv_X_self, pderiv_X_of_ne (by decide : true ≠ false),
-    pderiv_X_of_ne (by decide : false ≠ true), smul_eq_mul]
-  norm_num
-  linear_combination h
-
-lemma scaled_certificate (G E : MvPowerSeries Bool ℚ)
-    (h : let z : MvPowerSeries Bool ℚ := X false
-         let x : MvPowerSeries Bool ℚ := X true
-         2*(1-2*(z*x)+3*(z*x)^2-6*(z*x)^3+(z*x)^4)*pderiv ℚ false G
-           +x*(-2+6*(z*x)-18*(z*x)^2+4*(z*x)^3)*G =
-           x*(x*pderiv ℚ true E-z*pderiv ℚ false E)) :
-    let z : MvPowerSeries Bool ℚ := X false
-    let x : MvPowerSeries Bool ℚ := X true
-    (2-2*(z*x)+2*(z*x)^2-6*(z*x)^3-10*(z*x)^4+2*(z*x)^5)*pderiv ℚ false G
-      +x*(-2+4*(z*x)-12*(z*x)^2-14*(z*x)^3+4*(z*x)^4)*G =
-    x*(x*pderiv ℚ true ((1+z*x)*E)-z*pderiv ℚ false ((1+z*x)*E)) := by
-  dsimp only at h ⊢
-  simp only [Derivation.leibniz, map_add, pderiv_one, pderiv_X_self,
-    pderiv_X_of_ne (by decide : true ≠ false),
-    pderiv_X_of_ne (by decide : false ≠ true), smul_eq_mul]
-  linear_combination (1+X false*X true)*h
-
-lemma bivariate_scaled (G : MvPowerSeries Bool ℚ)
-    (hQ : (1-X false*X true*(1+X true)-(X false)^2*X true*(1-X true))*G=1) :
-    ∃ E : MvPowerSeries Bool ℚ,
-    let z : MvPowerSeries Bool ℚ := X false
-    let x : MvPowerSeries Bool ℚ := X true
-    (2-2*(z*x)+2*(z*x)^2-6*(z*x)^3-10*(z*x)^4+2*(z*x)^5)*pderiv ℚ false G
-      +x*(-2+4*(z*x)-12*(z*x)^2-14*(z*x)^3+4*(z*x)^4)*G =
-    x*(x*pderiv ℚ true E-z*pderiv ℚ false E) := by
-  have h := bivariate_certificate G hQ
-  dsimp only at h
-  exact ⟨_, scaled_certificate G _ h⟩
-
-end OMA.T099038
-
-namespace OMA.T099038
-open MvPowerSeries
-
-lemma coeff_diagonal_shift (H : MvPowerSeries Bool ℚ) (n j : ℕ) (hj : j ≤ n) :
-    coeff (idx n n) ((Z*Y)^j*H) = coeff (idx (n-j) (n-j)) H := by
-  rw [mul_pow, coeff_ZY_mul, if_pos ⟨hj,hj⟩]
-
-lemma idx_succ_false (n m : ℕ) :
-    idx n m + Finsupp.single false 1 = idx (n+1) m := by
-  ext i
-  cases i <;> simp [idx]
-
-lemma idx_succ_true (n m : ℕ) :
-    idx n m + Finsupp.single true 1 = idx n (m+1) := by
-  ext i
-  cases i <;> simp [idx]
-
-lemma coeff_euler_Z (H : MvPowerSeries Bool ℚ) (n m : ℕ) :
-    coeff (idx n m) (Z*pderiv ℚ false H) = (n:ℚ)*coeff (idx n m) H := by
-  have he : Z*pderiv ℚ false H = (Z^1*Y^0)*pderiv ℚ false H := by simp
-  rw [he, coeff_ZY_mul]
+private theorem euler (a : ℕ → ℤ) :
+    (X : Series) * derivative ℤ (mk a) = mk (fun n : ℕ => (n:ℤ)*a n) := by
+  ext n
   cases n with
-  | zero => simp
+  | zero => simp [coeff_zero_eq_constantCoeff]
   | succ n =>
-    simp only [Nat.zero_le, and_true,
-      show 1 ≤ n+1 by omega, if_true, Nat.add_sub_cancel, Nat.sub_zero]
-    rw [coeff_pderiv, idx_succ_false]
-    simp only [idx_false, Nat.cast_add, Nat.cast_one]
+    rw [coeff_succ_X_mul, coeff_derivative]
+    simp [mul_comm]
+
+private theorem differential {s : Series} (h : discriminant * s^2 = 1) :
+    discriminant * derivative ℤ s + (-1+3*X-9*X^2+2*X^3)*s = 0 := by
+  let t : Series := X
+  have hs : s ≠ 0 := by rintro rfl; simp at h
+  have hD : derivative ℤ discriminant = 2*(-1+3*t-9*t^2+2*t^3) := by
+    have hc : derivative ℤ (4 : Series) = 0 := (derivative ℤ).map_natCast 4
+    simp [discriminant, t, Derivation.leibniz, smul_eq_mul, hc] <;> ring
+  have h₁ := congrArg (derivative ℤ) h
+  rw [Derivation.leibniz, derivative_pow, hD] at h₁
+  simp [smul_eq_mul, t] at h₁
+  have h₂ : (2*s) * (discriminant * derivative ℤ s +
+      (-1+3*X-9*X^2+2*X^3)*s) = 0 := by linear_combination h₁
+  have htwo : (2 : Series) ≠ 0 := by
+    intro hzero
+    have he : (1 : Series) + 1 = 0 := by simpa only [one_add_one_eq_two] using hzero
+    have hx := congrArg (constantCoeff (R := ℤ)) he
+    simp only [map_add, map_one, map_zero] at hx
+    omega
+  exact (mul_eq_zero.mp h₂).resolve_left (mul_ne_zero htwo hs)
+
+/-- The integral algebraic generating-function identity implies the exact
+five-lag recurrence in Mathar's conjecture, including its endpoint n=5. -/
+theorem recurrence_of_generating_function (a : ℕ → ℤ)
+    (h : discriminant * (mk a)^2 = 1) (n : ℕ) (hn : 5 ≤ n) :
+    (n:ℤ)*a n - n*a (n-1) + n*a (n-2) + 3*(-(n:ℤ)+1)*a (n-3) +
+      (-5*(n:ℤ)+13)*a (n-4) + ((n:ℤ)-3)*a (n-5) = 0 := by
+  let s : Series := mk a
+  let e : Series := X * derivative ℤ s
+  have ode := differential h
+  have hsum :
+      e + shifted (-1) 1 e + shifted 1 2 e + shifted (-3) 3 e
+        + shifted (-5) 4 e + shifted 1 5 e
+        + shifted (-1) 1 s + shifted 2 2 s + shifted (-6) 3 s
+        + shifted (-7) 4 s + shifted 2 5 s = 0 := by
+    dsimp [shifted, e, s, discriminant] at *
+    norm_num at *
+    linear_combination (X*(1+X))*ode
+  have hout := congrArg (coeff n) hsum
+  simp only [map_add, map_zero, readShift _ 1 n _ (by omega),
+    readShift _ 2 n _ (by omega), readShift _ 3 n _ (by omega),
+    readShift _ 4 n _ (by omega), readShift _ 5 n _ hn] at hout
+  dsimp only [e,s] at hout
+  rw [euler] at hout
+  simp only [coeff_mk] at hout
+  push_cast [Nat.cast_sub (show 1 ≤ n by omega), Nat.cast_sub (show 2 ≤ n by omega),
+    Nat.cast_sub (show 3 ≤ n by omega), Nat.cast_sub (show 4 ≤ n by omega),
+    Nat.cast_sub hn] at hout
+  linear_combination hout
+
+end Krawtchouk
+end
+
+namespace Krawtchouk.CentralBinomial
+open PowerSeries
+noncomputable section
+
+def series : PowerSeries ℤ := PowerSeries.mk (fun n => (n.centralBinom : ℤ))
+
+lemma euler_coeff (n : ℕ) :
+    coeff n (X * derivative ℤ series) = n * (n.centralBinom : ℤ) := by
+  cases n with
+  | zero => simp [coeff_zero_eq_constantCoeff]
+  | succ n => rw [coeff_succ_X_mul, coeff_derivative]; simp [series, mul_comm]
+
+lemma dispatch : derivative ℤ series - C 4 * (X * derivative ℤ series) = C 2 * series := by
+  ext n
+  rw [map_sub, coeff_C_mul, coeff_C_mul, euler_coeff, coeff_derivative]
+  simp only [series, coeff_mk]
+  have h : ((n : ℤ) + 1) * ((n+1).centralBinom : ℤ) =
+      2 * (2*n+1) * (n.centralBinom : ℤ) := by
+    exact_mod_cast Nat.succ_mul_centralBinom_succ n
+  linarith only [h]
+
+/-- The square of the central-binomial generating function is 1/(1-4X). -/
+theorem quadratic : (1-C 4 * X) * series ^ 2 = 1 := by
+  let F : PowerSeries ℤ := (1-C 4 * X) * series ^ 2
+  have hder : derivative ℤ F = 0 := by
+    dsimp [F]
+    simp only [Derivation.leibniz, map_sub, derivative_one, derivative_C, derivative_X,
+      derivative_pow, smul_eq_mul, zero_sub, mul_zero, add_zero, mul_one, pow_one, Nat.reduceSub]
+    have h := dispatch
+    have c2 : (C (2 : ℤ) : PowerSeries ℤ) = 2 := by norm_num
+    have c4 : (C (4 : ℤ) : PowerSeries ℤ) = 4 := by norm_num
+    rw [c2, c4] at h
+    rw [c4]
+    linear_combination (2 * series) * h
+  change F = 1
+  ext n
+  cases n with
+  | zero => simp [F, coeff_zero_eq_constantCoeff, series, Nat.centralBinom]
+  | succ n =>
+    have h := congrArg (coeff n) hder
+    rw [coeff_derivative, map_zero] at h
+    have hz := (mul_eq_zero.mp h).resolve_right (by omega : (n : ℤ) + 1 ≠ 0)
+    simpa using hz
+
+end
+end Krawtchouk.CentralBinomial
+
+namespace Krawtchouk.CentralBinomial
+open PowerSeries
+noncomputable section
+
+abbrev P := PowerSeries ℤ
+
+def denom : P := 1-X+X^2
+
+def invDenom : P := PowerSeries.invOfUnit denom 1
+
+lemma cancel_denom : denom * invDenom = 1 := by
+  apply PowerSeries.mul_invOfUnit
+  simp [denom]
+
+def arg : P := X^3 * invDenom^2
+
+lemma arg_ok : PowerSeries.HasSubst arg :=
+  PowerSeries.HasSubst.of_constantCoeff_zero' (by simp [arg])
+
+def closedForm : P := invDenom * PowerSeries.subst arg series
+
+theorem closedForm_equation : (denom^2 - 4*X^3) * closedForm^2 = 1 := by
+  let phi : P →ₐ[ℤ] P := PowerSeries.substAlgHom arg_ok
+  have hx : phi X = arg := PowerSeries.substAlgHom_X arg_ok
+  have hs : phi series = PowerSeries.subst arg series := by
+    dsimp [phi]
+    rw [PowerSeries.coe_substAlgHom]
+  have hq := congrArg phi quadratic
+  have c4 : (C (4 : ℤ) : P) = 4 := by norm_num
+  rw [c4] at hq
+  simp only [map_mul, map_sub, map_one, map_pow, map_ofNat, hx, hs] at hq
+  have hinv : denom^2 * invDenom^2 = 1 := by rw [← mul_pow, cancel_denom, one_pow]
+  unfold closedForm
+  calc
+    (denom^2-4*X^3) * (invDenom * subst arg series)^2 =
+        (denom^2 * invDenom^2 - 4 * arg) * (subst arg series)^2 := by unfold arg; ring
+    _ = 1 := by rw [hinv]; exact hq
+
+end
+end Krawtchouk.CentralBinomial
+
+namespace Krawtchouk.CentralBinomial
+open PowerSeries Finset
+noncomputable section
+
+lemma subst_truncated {F B : P} (hB : PowerSeries.HasSubst B) (n i : ℕ)
+    (vanishes : ∀ j, n < j → coeff i (B^j) = 0) :
+    coeff i (subst B F) = coeff i (∑ j ∈ range (n+1), C (coeff j F) * B^j) := by
+  rw [coeff_subst' hB, map_sum]
+  simp only [coeff_C_mul, smul_eq_mul]
+  apply finsum_eq_sum_of_support_subset
+  intro j hj
+  change coeff j F * coeff i (B^j) ≠ 0 at hj
+  by_contra h
+  have hlt : n < j := by simpa using h
+  exact hj (by simp [vanishes j hlt])
+
+lemma power_arg (j : ℕ) : arg^j = X^(3*j) * invDenom^(2*j) := by
+  rw [arg, mul_pow, ← pow_mul, ← pow_mul]
+
+lemma closedForm_coeff (n : ℕ) :
+    coeff n closedForm = ∑ j ∈ range (n+1), (j.centralBinom : ℤ) *
+      coeff n (X^(3*j) * invDenom^(2*j+1)) := by
+  let F := ∑ j ∈ range (n+1), C (coeff j series) * arg^j
+  have trunc {i : ℕ} (hi : i ≤ n) : coeff i (subst arg series) = coeff i F := by
+    apply subst_truncated arg_ok n i
+    intro j hj
+    rw [power_arg, coeff_X_pow_mul', if_neg (by omega)]
+  have hprod : coeff n closedForm = coeff n (invDenom * F) := by
+    rw [closedForm, coeff_mul, coeff_mul]
+    apply sum_congr rfl
+    intro p hp
+    have he := mem_antidiagonal.mp hp
+    rw [trunc (by omega : p.2 ≤ n)]
+  rw [hprod]
+  dsimp only [F]
+  rw [mul_sum, map_sum]
+  apply sum_congr rfl
+  intro j hj
+  have h : invDenom * (C (coeff j series) * arg^j) =
+      C (coeff j series) * (X^(3*j) * invDenom^(2*j+1)) := by
+    rw [power_arg, pow_succ]
+    ring
+  rw [h, coeff_C_mul]
+  simp [series]
+
+end
+end Krawtchouk.CentralBinomial
+
+namespace Krawtchouk.CentralBinomial
+
+open Finset PowerSeries
+
+lemma signed_pow_coeff (r v : ℕ) :
+    PowerSeries.coeff v ((1-X : P)^r) = (-1:ℤ)^v * r.choose v := by
+  have hbase : (1-Polynomial.X : Polynomial ℤ) =
+      Polynomial.C (-1) * (Polynomial.X + Polynomial.C (-1)) := by simp [sub_eq_add_neg]
+  have h : ((1-Polynomial.X : Polynomial ℤ)^r).coeff v =
+      (-1:ℤ)^v * r.choose v := by
+    rw [hbase, mul_pow, ← map_pow, Polynomial.coeff_C_mul, Polynomial.coeff_X_add_C_pow]
+    by_cases hv : v ≤ r
+    · rw [← mul_assoc, ← pow_add, show r+(r-v) = v+2*(r-v) by omega, pow_add, pow_mul]
+      norm_num
+    · simp [Nat.choose_eq_zero_of_lt (by omega : r < v)]
+  rw [← Polynomial.coeff_coe, Polynomial.coe_pow, Polynomial.coe_sub, Polynomial.coe_one,
+    Polynomial.coe_X] at h
+  exact h
+
+theorem coeff_invDenom_pow (d m : ℕ) :
+    PowerSeries.coeff m (invDenom^(d+1)) =
+    ∑ v ∈ Finset.range (m/2+1), (-1:ℤ)^v * ((d+(m-v)).choose d : ℤ) *
+      ((m-v).choose v : ℤ) := by
+  let y : P := X*(1-X)
+  have hy : HasSubst y := HasSubst.of_constantCoeff_zero' (by simp [y])
+  let Φ : P →ₐ[ℤ] P := substAlgHom hy
+  have hx : Φ X = y := substAlgHom_X hy
+  have hyden : 1-y = denom := by dsimp [y,denom]; ring
+  have geo : Φ (mk 1) * denom = 1 := by
+    have h := congrArg Φ (mk_one_mul_one_sub_eq_one ℤ)
+    simpa only [map_mul,map_sub,map_one,hx,hyden] using h
+  have hu : Φ (mk 1) = invDenom := by
+    calc
+      _ = Φ (mk 1) * (denom * invDenom) := by rw [cancel_denom,mul_one]
+      _ = invDenom := by rw [← mul_assoc,geo,one_mul]
+  let B : P := mk (fun r => ((d+r).choose d : ℤ))
+  have hp : invDenom^(d+1) = subst y B := by
+    rw [← hu, ← map_pow, mk_one_pow_eq_mk_choose_add ℤ d]
+    exact congrFun (coe_substAlgHom hy) B
+  have hc (r : ℕ) : coeff m (y^r) =
+      if r ≤ m then (-1:ℤ)^(m-r) * r.choose (m-r) else 0 := by
+    dsimp [y]
+    rw [mul_pow,coeff_X_pow_mul']
+    split_ifs
+    · exact signed_pow_coeff _ _
+    · rfl
+  let term (r : ℕ) : ℤ := ((d+r).choose d : ℤ) * ((-1:ℤ)^(m-r) * r.choose (m-r))
+  have sumRange : coeff m (subst y B) = ∑ r ∈ range (m+1), term r := by
+    rw [coeff_subst' hy]
+    rw [finsum_eq_finsetSum_of_support_subset _ (s := range (m+1))]
+    · apply sum_congr rfl
+      intro r hr
+      have hrm := mem_range.mp hr
+      rw [hc, if_pos (by omega)]
+      simp [term,B,coeff_mk]
+    · intro r hr
+      by_contra! hn
+      simp only [Finset.mem_coe,mem_range,not_lt] at hn
+      apply hr
+      change (coeff r B) • (coeff m (y^r)) = 0
+      rw [hc,if_neg (by omega)]
+      simp
+  let J := (range (m+1)).filter (fun r => m-r ≤ r)
+  have jcut : ∑ r ∈ J, term r = ∑ r ∈ range (m+1), term r := by
+    apply sum_subset (filter_subset _ _)
+    intro r hr hnot
+    simp only [J,mem_filter,hr,true_and] at hnot
+    have hrv : r < m-r := by omega
+    simp [term,Nat.choose_eq_zero_of_lt hrv]
+  rw [hp,sumRange,← jcut]
+  refine sum_bij' (fun r _ => m-r) (fun v _ => m-v) ?_ ?_ ?_ ?_ ?_
+  · intro r hr
+    simp only [J,mem_filter,mem_range] at hr ⊢
+    omega
+  · intro v hv
+    simp only [J,mem_filter,mem_range] at hv ⊢
+    exact ⟨by omega,by omega⟩
+  · intro r hr
+    simp only [J,mem_filter,mem_range] at hr
+    omega
+  · intro v hv
+    have := mem_range.mp hv
+    omega
+  · intro r hr
+    simp only [J,mem_filter,mem_range] at hr
+    rw [show m-(m-r)=r by omega]
+    dsimp [term]
     ring
 
-lemma coeff_euler_Y (H : MvPowerSeries Bool ℚ) (n m : ℕ) :
-    coeff (idx n m) (Y*pderiv ℚ true H) = (m:ℚ)*coeff (idx n m) H := by
-  have he : Y*pderiv ℚ true H = (Z^0*Y^1)*pderiv ℚ true H := by simp
-  rw [he, coeff_ZY_mul]
-  cases m with
-  | zero => simp
-  | succ m =>
-    simp only [Nat.zero_le, true_and,
-      show 1 ≤ m+1 by omega, if_true, Nat.add_sub_cancel, Nat.sub_zero]
-    rw [coeff_pderiv, idx_succ_true]
-    simp only [idx_true, Nat.cast_add, Nat.cast_one]
+end Krawtchouk.CentralBinomial
+
+namespace Krawtchouk
+
+open Finset
+
+/-- Choose the four kinds of terms in either order. There are u scalar t
+terms, v scalar -t² terms, j factors tz and j factors t²/z. -/
+theorem multinomial_balance (u v j : ℕ) :
+    (u+v+2*j).choose (j+v) * (j+v).choose v * (u+j).choose j =
+    (2*j).choose j * (u+v+2*j).choose (2*j) * (u+v).choose v := by
+  let N := u+v+2*j
+  have fact (n k l : ℕ) (hn : n = k+l) :
+      n.choose k * (k.factorial * l.factorial) = n.factorial := by
+    have h := Nat.choose_mul_factorial_mul_factorial (show k ≤ n by omega)
+    rw [show n-k=l by omega, Nat.mul_assoc] at h
+    exact h
+  change N.choose (j+v) * _ * _ = _ * N.choose (2*j) * _
+  apply Nat.eq_of_mul_eq_mul_right (Nat.mul_pos (Nat.mul_pos (Nat.factorial_pos u)
+    (Nat.factorial_pos v)) (pow_pos (Nat.factorial_pos j) 2))
+  calc
+    _ = N.choose (j+v) * (((j+v).choose v * (v.factorial*j.factorial)) *
+        ((u+j).choose j * (j.factorial*u.factorial))) := by ring
+    _ = N.factorial := by
+      rw [fact _ v j (by omega), fact _ j u (by omega), fact N (j+v) (u+j) (by dsimp [N]; omega)]
+    _ = N.choose (2*j) * (((2*j).choose j * (j.factorial*j.factorial)) *
+        ((u+v).choose v * (v.factorial*u.factorial))) := by
+      rw [fact _ j j (by omega), fact _ v u (by omega), fact N (2*j) (u+v) (by dsimp [N]; omega)]
+    _ = _ := by ring
+
+/-- After j pairs of opposite powers have been chosen, the two other
+classes have sizes u and v with u+2v+3j=n. -/
+def balancedTerm (n j v : ℕ) : ℤ :=
+  let u := n-(3*j+2*v)
+  (-1:ℤ)^v * ((2*j).choose j : ℤ) * ((u+v+2*j).choose (2*j) : ℤ) *
+    ((u+v).choose v : ℤ)
+
+theorem finite_balance (n : ℕ) :
+    (∑ k ∈ range (n/2+1), ((n-k).choose k : ℤ) *
+      ∑ i ∈ range (n+1), (-1:ℤ)^i * k.choose i *
+        (if i ≤ k then ((n-2*k).choose (k-i) : ℤ) else 0)) =
+    ∑ p ∈ ((range (n+1) ×ˢ range (n+1)).filter fun p => 3*p.1+2*p.2 ≤ n),
+      balancedTerm n p.1 p.2 := by
+  let I := range (n/2+1) ×ˢ range (n+1)
+  let U := I.filter fun p => p.2 ≤ p.1 ∧ p.1-p.2 ≤ n-2*p.1
+  let raw (p : ℕ × ℕ) : ℤ := ((n-p.1).choose p.1 : ℤ) *
+    ((-1:ℤ)^p.2 * p.1.choose p.2 * (if p.2 ≤ p.1 then ((n-2*p.1).choose (p.1-p.2) : ℤ) else 0))
+  have cut : ∑ p ∈ U, raw p = ∑ p ∈ I, raw p := by
+    apply sum_subset (filter_subset _ _)
+    intro p hp hout
+    simp only [U, mem_filter, hp, true_and] at hout
+    by_cases hi : p.2 ≤ p.1
+    · have hb : n-2*p.1 < p.1-p.2 := by omega
+      simp [raw, hi, Nat.choose_eq_zero_of_lt hb]
+    · simp [raw, hi]
+  calc
+    _ = ∑ p ∈ I, raw p := by
+      rw [sum_product]
+      simp only [raw, Finset.mul_sum]
+    _ = ∑ p ∈ U, raw p := cut.symm
+    _ = _ := by
+      refine sum_bij' (fun p _ => (p.1-p.2,p.2)) (fun q _ => (q.1+q.2,q.2)) ?_ ?_ ?_ ?_ ?_
+      · rintro ⟨k,i⟩ h
+        simp only [U,I,mem_filter,mem_product,mem_range] at h ⊢
+        exact ⟨⟨by omega,by omega⟩,by omega⟩
+      · rintro ⟨j,v⟩ h
+        simp only [U,I,mem_filter,mem_product,mem_range] at h ⊢
+        exact ⟨⟨by omega,by omega⟩,by omega,by omega⟩
+      · rintro ⟨k,i⟩ h
+        simp only [U,I,mem_filter,mem_product,mem_range] at h
+        exact Prod.ext (by dsimp; omega) rfl
+      · rintro ⟨j,v⟩ h
+        simp
+      · rintro ⟨k,i⟩ h
+        simp only [U,I,mem_filter,mem_product,mem_range] at h
+        obtain ⟨⟨hk,hi⟩,hik,hbi⟩ := h
+        let j := k-i
+        let u := n-(3*j+2*i)
+        have ek : k=j+i := by dsimp [j]; omega
+        have en : n-k=u+i+2*j := by dsimp [u,j]; omega
+        have em : n-2*k=u+j := by dsimp [u,j]; omega
+        have ei : k-i=j := rfl
+        change ((n-k).choose k : ℤ) * ((-1:ℤ)^i * k.choose i *
+          (if i ≤ k then ((n-2*k).choose (k-i) : ℤ) else 0)) =
+          (-1:ℤ)^i * ((2*j).choose j : ℤ) * ((u+i+2*j).choose (2*j) : ℤ) *
+            ((u+i).choose i : ℤ)
+        rw [if_pos hik, en, em, ei, ek]
+        have hnat := multinomial_balance u i j
+        have hz := congrArg (fun x : ℕ => (x : ℤ)) hnat
+        push_cast at hz
+        linear_combination ((-1:ℤ)^i)*hz
+
+end Krawtchouk
+
+namespace Krawtchouk.CentralBinomial
+open PowerSeries Finset
+noncomputable section
+
+theorem close_balance (invCoeff : ∀ d m : ℕ, coeff m (invDenom^(d+1)) =
+    ∑ v ∈ range (m/2+1), (-1:ℤ)^v * ((d+(m-v)).choose d : ℤ) * ((m-v).choose v : ℤ))
+    (n : ℕ) : coeff n closedForm =
+    ∑ p ∈ ((range (n+1) ×ˢ range (n+1)).filter fun p => 3*p.1+2*p.2 ≤ n),
+      Krawtchouk.balancedTerm n p.1 p.2 := by
+  rw [closedForm_coeff, sum_filter, sum_product]
+  apply sum_congr rfl
+  intro j hj
+  rw [coeff_X_pow_mul']
+  by_cases h : 3*j ≤ n
+  · rw [if_pos h, invCoeff, mul_sum]
+    let m := n - 3*j
+    change (∑ v ∈ range (m/2+1), _) = _
+    have shrink : (∑ v ∈ range (m/2+1),
+        if 3*j+2*v ≤ n then Krawtchouk.balancedTerm n j v else 0) =
+        ∑ v ∈ range (n+1), if 3*j+2*v ≤ n then Krawtchouk.balancedTerm n j v else 0 := by
+      apply sum_subset (range_mono (by dsimp [m]; omega))
+      intro v hv hv'
+      simp only [mem_range] at hv hv'
+      exact if_neg (by dsimp [m] at hv'; omega)
+    rw [← shrink]
+    apply sum_congr rfl
+    intro v hv
+    have hv' : v < m/2+1 := mem_range.mp hv
+    have bound : 3*j+2*v ≤ n := by dsimp [m] at hv'; omega
+    rw [if_pos bound]
+    dsimp only [Krawtchouk.balancedTerm]
+    have he : n-(3*j+2*v)+v = m-v := by dsimp [m]; omega
+    rw [he, Nat.add_comm (m-v) (2*j)]
+    change (((2*j).choose j : ℕ) : ℤ) * _ = _
     ring
+  · rw [if_neg h, mul_zero]
+    symm
+    apply sum_eq_zero
+    intro v hv
+    exact if_neg (by omega)
 
-lemma coeff_diagonal_euler_difference (H : MvPowerSeries Bool ℚ) (n : ℕ) :
-    coeff (idx n n) (Y*pderiv ℚ true H - Z*pderiv ℚ false H) = 0 := by
-  rw [map_sub, coeff_euler_Y, coeff_euler_Z, sub_self]
-
-lemma diagonal_recurrence_of_certificate (H E : MvPowerSeries Bool ℚ)
-    (hc : 2*(1-2*(Z*Y)+3*(Z*Y)^2-6*(Z*Y)^3+(Z*Y)^4)*pderiv ℚ false H
-      +Y*(-2+6*(Z*Y)-18*(Z*Y)^2+4*(Z*Y)^3)*H =
-      Y*(Y*pderiv ℚ true E-Z*pderiv ℚ false E))
-    (n : ℕ) (hn : 5 ≤ n) :
-    (n:ℚ)*coeff (idx n n) H - (n:ℚ)*coeff (idx (n-1) (n-1)) H
-      +(n:ℚ)*coeff (idx (n-2) (n-2)) H
-      +3*(-(n:ℚ)+1)*coeff (idx (n-3) (n-3)) H
-      +(-5*(n:ℚ)+13)*coeff (idx (n-4) (n-4)) H
-      +((n:ℚ)-3)*coeff (idx (n-5) (n-5)) H = 0 := by
-  let U := Z*pderiv ℚ false H
-  let L := Y*pderiv ℚ true E-Z*pderiv ℚ false E
-  have he : 2*U-2*((Z*Y)^1*U)+2*((Z*Y)^2*U)-6*((Z*Y)^3*U)
-      -10*((Z*Y)^4*U)+2*((Z*Y)^5*U)
-      -2*((Z*Y)^1*H)+4*((Z*Y)^2*H)-12*((Z*Y)^3*H)
-      -14*((Z*Y)^4*H)+4*((Z*Y)^5*H) = (Z*Y)^1*L+(Z*Y)^2*L := by
-    dsimp [U,L]
-    linear_combination (Z*(1+Z*Y))*hc
-  have h := congrArg (coeff (idx n n)) he
-  have h1 : 1 ≤ n := by omega
-  have h2 : 2 ≤ n := by omega
-  have h3 : 3 ≤ n := by omega
-  have h4 : 4 ≤ n := by omega
-  have hs (j : ℕ) (hj : j ≤ n) : ∀ K : MvPowerSeries Bool ℚ,
-      coeff (idx n n) ((Z*Y)^j*K) = coeff (idx (n-j) (n-j)) K := by
-    intro K
-    exact coeff_diagonal_shift K n j hj
-  simp only [map_add, map_sub] at h
-  simp only [show (2 : MvPowerSeries Bool ℚ) = C 2 by exact (map_natCast (C (σ := Bool) (R := ℚ)) 2).symm,
-    show (6 : MvPowerSeries Bool ℚ) = C 6 by exact (map_natCast (C (σ := Bool) (R := ℚ)) 6).symm,
-    show (10 : MvPowerSeries Bool ℚ) = C 10 by exact (map_natCast (C (σ := Bool) (R := ℚ)) 10).symm,
-    show (4 : MvPowerSeries Bool ℚ) = C 4 by exact (map_natCast (C (σ := Bool) (R := ℚ)) 4).symm,
-    show (12 : MvPowerSeries Bool ℚ) = C 12 by exact (map_natCast (C (σ := Bool) (R := ℚ)) 12).symm,
-    show (14 : MvPowerSeries Bool ℚ) = C 14 by exact (map_natCast (C (σ := Bool) (R := ℚ)) 14).symm,
-    coeff_C_mul] at h
-  simp only [hs 1 h1, hs 2 h2, hs 3 h3, hs 4 h4, hs 5 hn] at h
-  dsimp [U,L] at h
-  simp only [coeff_euler_Z, coeff_diagonal_euler_difference,
-    Nat.cast_sub h1, Nat.cast_sub h2, Nat.cast_sub h3, Nat.cast_sub h4,
-    Nat.cast_sub hn] at h
-  norm_num at h
-  linear_combination (1/2:ℚ)*h
-
-end OMA.T099038
-
-open OMA.T099038
+end
+end Krawtchouk.CentralBinomial
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a099038.main := by
-  intro n hn
-  have h := diagonal_recurrence_of_certificate G
-    ((2*Y-2*Z^2*Y^3+4*Z^2*Y^2-4*Z+2*Z^2*Y)*G)
-    (by
-      simpa only [Z,Y] using bivariate_certificate G
-        (by simpa only [Z,Y] using G_eq)) n hn
-  simp only [G_diagonal] at h
-  exact_mod_cast h
+  have gf : PowerSeries.mk OMA.S_oeis_a099038.a = Krawtchouk.CentralBinomial.closedForm := by
+    ext n
+    rw [PowerSeries.coeff_mk, Krawtchouk.CentralBinomial.close_balance
+      Krawtchouk.CentralBinomial.coeff_invDenom_pow]
+    exact Krawtchouk.finite_balance n
+  apply Krawtchouk.recurrence_of_generating_function OMA.S_oeis_a099038.a
+  rw [gf]
+  simpa [Krawtchouk.discriminant, Krawtchouk.CentralBinomial.denom] using
+    Krawtchouk.CentralBinomial.closedForm_equation
