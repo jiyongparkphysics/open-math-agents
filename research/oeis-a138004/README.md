@@ -20,6 +20,8 @@ There is a second sufficient condition for primality. Suppose two $k$-th roots s
 
 Moreover, in a composite candidate the common order $d$ is odd and divides $(p-1)/2$ for each $p\mid k$. Thus $k+1\le 2^{(p-1)/2}$. In particular, any sequence of increasingly large counterexamples would have least prime factor tending to infinity. The potential counterexamples have natural density zero. For fixed $B$, only finitely many candidates have a prime factor at most $B$, and the integers avoiding all primes up to $B$ have density $\prod_{p\le B}(1-1/p)$, which tends to zero.
 
+In particular, the Lean lemmas `prime_square_requires_wieferich` and `equal_width_of_even_prime_order` show respectively that a qualifying odd prime square $p^2$ must divide $2^{p-1}-1$, and that a prime divisor $p$ of positive even base-two order must equal the entire width.
+
 ## What remains in the odd-order case
 
 For $k=pq$ with $p\ne q$ and common odd order $d$, the two smaller widths can have identical nonzero cycle lengths. The width $916327=479\cdot1913$ is an example. Both prime widths have common length $2^{239}-1$. The certificate for this composite detects an additional order among mixed $pq$-th roots. [A138004 table](https://oeis.org/A138004/b138004.txt) · [Corresponding lengths](https://oeis.org/A138006/b138006.txt)
@@ -36,5 +38,7 @@ The scripts below use Python 3 and its standard library. Run each command from t
 | `python verify_degree.py` | All candidate semiprime divisors for odd $d=\operatorname{ord}_k(2)\le127$, regardless of width. All 92 are excluded. In particular, a composite counterexample could have no prime factor at most 257. |
 | `python verify_small_prime_divisors.py` | All odd composite widths with a prime divisor at most 101, without any upper bound on the width. |
 | `python verify_wieferich.py` | Every odd multiple of $3511^2=12,327,121$. An independent polynomial calculation gives witness gcd degrees 0 and 1755. |
+
+The width verifier `verify_100m.py` independently checks $437866087=10463\cdot41849$ beyond the interval. The base two has order 5231 modulo both primes. Put $M=2^{5231}-1$, $p=10463$, $k=437866087$, $V=(1+X)^{M/k}$ and $E=M/p$. Against $1+X+\cdots+X^{p-1}$, the two gcds for $(1+X)^E+1$ and $(1+V^{k-1841})^E+1$ have degrees 0 and 5231. Thus two orders differ at that width.
 
 For the finite checks, a gcd with $1+X+\cdots+X^{p-1}$ counts precisely the nonidentity $p$-th roots on which the other polynomial vanishes. At test exponent $E$, finding one nonzero eigenvalue whose $E$-th power is 1 and one whose $E$-th power differs from 1 proves the existence of different cycle lengths. This avoids enumerating $2^k$ words. The scripts provide arithmetic certificates outside Lean.

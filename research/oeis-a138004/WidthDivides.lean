@@ -1,5 +1,6 @@
 import OMAReductions.R_oeis_a138004_R1
 import Mathlib.Data.Fin.Basic
+import Mathlib.FieldTheory.Finite.Basic
 
 /-! # A width divisor of every common binary Ducci cycle length
 On odd rings the zero-sum rows are periodic. A row with a single zero is
@@ -267,6 +268,37 @@ theorem equal_width_of_reciprocal {k m d r : ℕ} (hk : Odd k) (hk1 : 1 < k)
     omega
   exact Nat.dvd_antisymm (hcop.dvd_of_dvd_mul_left
     (width_dvd_product_of_reciprocal hk hk1 hd hdk hdr hu)) hdk
+
+/-- Any qualifying square of an odd prime would have to be a base-two
+Wieferich prime square. -/
+theorem prime_square_requires_wieferich {p m : ℕ} (hp : Nat.Prime p) (ho : Odd p)
+    (hu : nontrivialCycleLengths (p*p) = {m}) : p*p ∣ 2^(p-1)-1 := by
+  have hf := Nat.ModEq.pow_totient ho.coprime_two_left
+  rw [Nat.totient_prime hp] at hf
+  have hdiv := (Nat.modEq_iff_dvd' (Nat.pow_pos (by decide : 0 < 2))).mp hf.symm
+  exact width_dvd_mersenne_of_divisor (ho.mul ho)
+    (hp.one_lt.trans_le (Nat.le_mul_of_pos_right _ hp.pos)) hp.one_lt (dvd_mul_right ..) hdiv hu
+
+/-- A prime divisor where 2 has positive even multiplicative order must
+be the entire width. The order is computed in the multiplicative monoid
+of the prime field. -/
+theorem equal_width_of_even_prime_order {k p m a : ℕ} (hk : Odd k) (hk1 : 1 < k)
+    (hp : Nat.Prime p) (hpk : p ∣ k) (ha : 0 < a)
+    (horder : orderOf (2 : ZMod p) = a*2) (hu : nontrivialCycleLengths k = {m}) :
+    k = p := by
+  let : Fact (Nat.Prime p) := ⟨hp⟩
+  have hpow := pow_orderOf_eq_one (2 : ZMod p)
+  rw [horder, pow_mul] at hpow
+  have hneg : (2 : ZMod p)^a = -1 := by
+    rcases sq_eq_one_iff.mp hpow with hone | hneg
+    · have hdiv := orderOf_dvd_of_pow_eq_one hone
+      rw [horder] at hdiv
+      have := Nat.le_of_dvd ha hdiv
+      omega
+    · exact hneg
+  apply equal_width_of_reciprocal (r := a) hk hk1 hp.one_lt hpk _ hu
+  apply (ZMod.natCast_eq_zero_iff _ _).mp
+  simp [hneg]
 
 end DucciWidthObstruction
 

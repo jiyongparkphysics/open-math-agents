@@ -215,6 +215,11 @@ def main():
         checked.add(k)
     assert checked == set(witnesses) and len(checked) == 55
     print("Verified 55 semiprime certificates; all odd composite widths through 100000000 excluded.")
+    p, q, d = 10463, 41849, 5231
+    assert is_prime(p) and is_prime(q) and order_of_two(p) == order_of_two(q) == d
+    assert p * q == 437866087
+    verify(p, q, d, p, p * q - 1841)
+    print("Verified additional mixed-root witness at width 437866087.")
 
 
 if __name__ == "__main__":
