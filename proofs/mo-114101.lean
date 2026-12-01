@@ -1,97 +1,36 @@
 import OMAStatements.S_mo_114101
 import Mathlib
 
-noncomputable section
-
-namespace OMA.CauchySignMatrix
-
 open Finset OMA.S_mo_114101
 
-private def toggle (i j : Fin 256) : Fin 256 :=
-  ⟨i.val ^^^ j.val, Nat.xor_lt_two_pow (n := 8) i.isLt j.isLt⟩
-
-private def translate (i : Fin 256) : Fin 256 ≃ Fin 256 :=
-  have twice : Function.Involutive (toggle i) := by
-    intro j
-    apply Fin.ext
-    change i.val ^^^ (i.val ^^^ j.val) = j.val
-    rw [← Nat.xor_assoc, Nat.xor_self, Nat.zero_xor]
-  ⟨toggle i, toggle i, twice, twice⟩
-
-private def sign (i : Fin 256) (l : Fin 8) : ℚ :=
-  if i.val.testBit l.val then -1 else 1
-
-private def weight (i : Fin 256) : ℚ := ∏ l : Fin 8, sign i l
-
-private theorem sign_mul (i j : Fin 256) (l : Fin 8) :
-    sign i l * sign j l = sign (toggle i j) l := by
-  simp only [sign, toggle, Nat.testBit_xor]
-  cases i.val.testBit l.val <;> cases j.val.testBit l.val <;> norm_num [Bool.xor]
-
-private theorem weight_mul (i j : Fin 256) :
-    weight i * weight j = weight (toggle i j) := by
-  simp only [weight, ← Finset.prod_mul_distrib, sign_mul]
-
-private def row (j : Fin 256) : ℚ :=
-  (∑ T ∈ (univ : Finset (Fin 8)).powersetCard 2, ∏ l ∈ T, (1-sign j l/4))⁻¹
+private def xr (i j : Fin 256) : Fin 256 := ⟨i.1 ^^^ j.1, Nat.xor_lt_two_pow (n := 8) i.2 j.2⟩
+private def sgn (i : Fin 256) (l : Fin 8) : ℚ := if i.1.testBit l.1 then -1 else 1
+private def par (i : Fin 256) : ℚ := ∏ l : Fin 8, sgn i l
+private def row (j : Fin 256) : ℚ := (∑ T ∈ (univ : Finset (Fin 8)).powersetCard 2, ∏ l ∈ T, (1 - sgn j l / 4))⁻¹
 
 set_option maxRecDepth 60000 in
-set_option maxHeartbeats 0 in
-private theorem row_negative : (∑ j : Fin 256, row j * weight j) < 0 := by
-  decide +kernel
+set_option maxHeartbeats 2000000 in
+private lemma sneg : (∑ j : Fin 256, row j * par j) < 0 := by decide +kernel
 
-private def sample (i : Fin 256) (l : Fin 8) : ℝ := (sign i l : ℝ)/2
-
-private def vector (i : Fin 256) : ℝ := weight i
-
-private theorem entry (i j : Fin 256) :
-    cauchy 2 sample i j = (row (toggle i j) : ℝ) := by
-  unfold cauchy elementary row
-  push_cast
-  apply congrArg Inv.inv
-  apply sum_congr rfl
-  intro T _
-  apply prod_congr rfl
-  intro l _
-  have h := congrArg (fun q : ℚ => (q : ℝ)) (sign_mul i j l)
-  push_cast at h
-  rw [← h]
-  unfold sample
-  ring
-
-private def eigenvalue : ℝ := ∑ j : Fin 256, (row j : ℝ) * vector j
-
-private theorem row_form (i : Fin 256) :
-    vector i * (∑ j : Fin 256, cauchy 2 sample i j * vector j) = eigenvalue := by
-  rw [mul_sum]
-  calc
-    _ = ∑ j : Fin 256, (row (toggle i j) : ℝ) * vector (toggle i j) := by
-      apply sum_congr rfl
-      intro j _
-      have hw := congrArg (fun q : ℚ => (q : ℝ)) (weight_mul i j)
-      push_cast at hw
-      simp only [entry, vector]
-      rw [← hw]
-      ring
-    _ = eigenvalue := (translate i).sum_comp (fun j => (row j : ℝ) * vector j)
-
-theorem witness : type_of% @OMA.S_mo_114101.main := by
-  refine ⟨256, 8, 2, sample, by decide, by decide, by decide, ?_, ?_⟩
-  · intro i l
-    unfold sample sign
-    split <;> norm_num
-  · intro h
-    have quadratic := h.dotProduct_mulVec_nonneg vector
-    simp only [dotProduct, Matrix.mulVec, star_trivial, row_form, sum_const, card_univ,
-      Fintype.card_fin, nsmul_eq_mul] at quadratic
-    have he : eigenvalue < 0 := by
-      have cast : ((∑ j : Fin 256, row j * weight j : ℚ) : ℝ) < 0 := by
-        exact_mod_cast row_negative
-      simpa [eigenvalue, vector] using cast
-    have hp : (0 : ℝ) < ((256 : ℕ) : ℝ) := by norm_num
-    exact (not_lt_of_ge quadratic) (mul_neg_of_pos_of_neg hp he)
-
-end OMA.CauchySignMatrix
-
-theorem OMA.solution : type_of% @OMA.S_mo_114101.main :=
-  OMA.CauchySignMatrix.witness
+theorem OMA.solution : type_of% @OMA.S_mo_114101.main := by
+  let X (i : Fin 256) (l : Fin 8) : ℝ := (sgn i l : ℝ) / 2
+  let v (i : Fin 256) : ℝ := par i
+  have hs (i j : Fin 256) (l : Fin 8) : sgn i l * sgn j l = sgn (xr i j) l := by
+    simp only [sgn, xr, Nat.testBit_xor]
+    cases i.1.testBit l.1 <;> cases j.1.testBit l.1 <;> norm_num [Bool.xor]
+  have hp (i j : Fin 256) : par i * par j = par (xr i j) := by simp [par, ← prod_mul_distrib, hs]
+  have hc (i j : Fin 256) : cauchy 2 X i j = row (xr i j) := by
+    unfold cauchy elementary row; push_cast
+    refine congrArg Inv.inv (sum_congr rfl fun T _ => prod_congr rfl fun l _ => ?_)
+    have h := congrArg (fun q : ℚ => (q : ℝ)) (hs i j l); push_cast at h; dsimp [X]; linear_combination -h / 4
+  refine ⟨256, 8, 2, X, by decide, by decide, by decide, fun i l => by dsimp [X, sgn]; split_ifs <;> norm_num, fun h => ?_⟩
+  have hq := h.dotProduct_mulVec_nonneg v
+  have hr (i : Fin 256) : v i * ∑ j, cauchy 2 X i j * v j = ∑ j, (row j : ℝ) * v j := by
+    have inv : Function.Involutive (xr i) := fun j => Fin.ext (by simp [xr])
+    rw [mul_sum, ← (Equiv.ofBijective _ inv.bijective).sum_comp (fun j => (row j : ℝ) * v j)]
+    refine sum_congr rfl fun j _ => ?_
+    have hw := congrArg (fun q : ℚ => (q : ℝ)) (hp i j); push_cast at hw
+    dsimp [Equiv.ofBijective, v]; rw [hc, ← hw]; ring
+  simp only [dotProduct, Matrix.mulVec, star_trivial, hr, sum_const, card_univ, Fintype.card_fin, nsmul_eq_mul] at hq
+  have hn : ∑ j : Fin 256, (row j : ℝ) * v j < 0 := by simpa [v] using (by exact_mod_cast sneg : ((∑ j, row j * par j : ℚ) : ℝ) < 0)
+  norm_num at hq; linarith

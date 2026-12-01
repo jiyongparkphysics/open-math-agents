@@ -54,35 +54,6 @@ def D (b : Fin 6 → Bool) : Prop := ∃ v : Fin 4, ∀ w : Fin 4, w ≠ v → b
 instance : DecidablePred D := fun b =>
   inferInstanceAs (Decidable (∃ v : Fin 4, ∀ w : Fin 4, w ≠ v → b (idx v w) = true))
 
-def FL : List (Fin 4 → Fin 4) := [
-    ![0, 1, 2, 3],
-    ![0, 1, 3, 2],
-    ![0, 2, 1, 3],
-    ![0, 2, 3, 1],
-    ![0, 3, 1, 2],
-    ![0, 3, 2, 1],
-    ![1, 0, 2, 3],
-    ![1, 0, 3, 2],
-    ![1, 2, 0, 3],
-    ![1, 2, 3, 0],
-    ![1, 3, 0, 2],
-    ![1, 3, 2, 0],
-    ![2, 0, 1, 3],
-    ![2, 0, 3, 1],
-    ![2, 1, 0, 3],
-    ![2, 1, 3, 0],
-    ![2, 3, 0, 1],
-    ![2, 3, 1, 0],
-    ![3, 0, 1, 2],
-    ![3, 0, 2, 1],
-    ![3, 1, 0, 2],
-    ![3, 1, 2, 0],
-    ![3, 2, 0, 1],
-    ![3, 2, 1, 0]]
-
-set_option maxRecDepth 100000 in
-theorem FL_inj : ∀ f ∈ FL, ∀ i j : Fin 4, f i = f j → i = j := by decide
-
 def condF (b : Fin 6 → Bool) (f : Fin 4 → Fin 4) : Prop :=
   ∀ i : Fin 4, (∀ j : Fin 4, j < i → (f i ≠ f j ∧ b (idx (f i) (f j)) = true)) ∨
     (∀ j : Fin 4, j < i → ¬ (f i ≠ f j ∧ b (idx (f i) (f j)) = true))
@@ -91,7 +62,7 @@ instance (b : Fin 6 → Bool) (f : Fin 4 → Fin 4) : Decidable (condF b f) := b
   unfold condF; infer_instance
 
 set_option maxRecDepth 100000 in
-theorem D_thr : ∀ b : Fin 6 → Bool, D b → ∃ f ∈ FL, condF b f := by decide
+theorem D_thr : ∀ b : Fin 6 → Bool, D b → ∃ f : Equiv.Perm (Fin 4), condF b f := by decide +kernel
 
 set_option maxRecDepth 100000 in
 theorem card_D : Fintype.card {b : Fin 6 → Bool // D b} = 23 := by decide
@@ -127,10 +98,9 @@ theorem P_iff (b : Fin 6 → Bool) : (IsThreshold (G b) ∧ (G b).Connected) ↔
       rw [Equiv.apply_symm_apply] at this
       exact this hu
   · intro hD
-    obtain ⟨f, hf, hc⟩ := D_thr b hD
-    have hinj : Function.Injective f := fun i j h => FL_inj f hf i j h
-    refine ⟨⟨Equiv.ofBijective f (Finite.injective_iff_bijective.mp hinj), fun i => ?_⟩, ?_⟩
-    · simpa only [Equiv.ofBijective_apply, G_adj] using hc i
+    obtain ⟨f, hc⟩ := D_thr b hD
+    refine ⟨⟨f, fun i => ?_⟩, ?_⟩
+    · simpa only [G_adj] using hc i
     · obtain ⟨v, hv⟩ := hD
       have r : ∀ x : Fin 4, (G b).Reachable v x := by
         intro x

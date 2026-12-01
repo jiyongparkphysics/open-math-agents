@@ -159,6 +159,13 @@ private lemma adj_of_mem_E {x y : ℤ} {s s' : Fin 12} {dx dy : ℤ}
   have h3 : s = s' := congrArg (fun p => p.2.2) heq
   simp only [Prod.mk.injEq]; exact ⟨h3.symm, by omega, by omega⟩
 
+private lemma step (dx dy : ℤ) (s s' : Fin 12) {x y : ℤ}
+    (hd : distF (x + dx, y + dy, s') + 1 = distF (x, y, s))
+    (hmem : (s, s', dx, dy) ∈ E := by decide)
+    (hne : (s', dx, dy) ≠ (s, 0, 0) := by decide) :
+    ∃ u : ℤ × ℤ × Fin 12, G.Adj (x, y, s) u ∧ distF u + 1 = distF (x, y, s) :=
+  ⟨(x + dx, y + dy, s'), adj_of_mem_E hmem hne, hd⟩
+
 private lemma descent_0 (x y : ℤ) (hpos : 0 < distF (x, y, 0)) :
     ∃ u : ℤ × ℤ × Fin 12, G.Adj (x, y, 0) u ∧ distF u + 1 = distF (x, y, 0) := by
   rw [distF_eval_0] at hpos; unfold imax at hpos
@@ -166,35 +173,35 @@ private lemma descent_0 (x y : ℤ) (hpos : 0 < distF (x, y, 0)) :
   · set lo : ℤ := (7 * y + -6) - (12 * y + -10)
     set hi : ℤ := (12 * y + -10) - (8 * y + -7)
     by_cases h_0 : hi < x
-    · exact ⟨(x + -1, y + 0, 0), adj_of_mem_E (s := 0) (s' := 0) (dx := -1) (dy := 0) (by decide) (by decide), by rw [distF_eval_0, distF_eval_0]; unfold imax; omega⟩
+    · exact step (-1) 0 0 0 (by rw [distF_eval_0, distF_eval_0]; unfold imax; omega)
     ·
       by_cases h_1 : x < lo
-      · exact ⟨(x + 1, y + 0, 0), adj_of_mem_E (s := 0) (s' := 0) (dx := 1) (dy := 0) (by decide) (by decide), by rw [distF_eval_0, distF_eval_0]; unfold imax; omega⟩
+      · exact step 1 0 0 0 (by rw [distF_eval_0, distF_eval_0]; unfold imax; omega)
       ·
         by_cases h_2 : x = lo
-        · exact ⟨(x + 0, y + -1, 2), adj_of_mem_E (s := 0) (s' := 2) (dx := 0) (dy := -1) (by decide) (by decide), by rw [distF_eval_2, distF_eval_0]; unfold imax; omega⟩
+        · exact step 0 (-1) 0 2 (by rw [distF_eval_2, distF_eval_0]; unfold imax; omega)
         ·
-          exact ⟨(x + -1, y + -1, 2), adj_of_mem_E (s := 0) (s' := 2) (dx := -1) (dy := -1) (by decide) (by decide), by rw [distF_eval_2, distF_eval_0]; unfold imax; omega⟩
+          exact step (-1) (-1) 0 2 (by rw [distF_eval_2, distF_eval_0]; unfold imax; omega)
   · by_cases hy_neg : y ≤ -1
     · set lo : ℤ := (-8 * y + 7) - (-12 * y + 10)
       set hi : ℤ := (-12 * y + 10) - (-7 * y + 6)
       by_cases h_0 : hi < x
-      · exact ⟨(x + -1, y + 0, 0), adj_of_mem_E (s := 0) (s' := 0) (dx := -1) (dy := 0) (by decide) (by decide), by rw [distF_eval_0, distF_eval_0]; unfold imax; omega⟩
+      · exact step (-1) 0 0 0 (by rw [distF_eval_0, distF_eval_0]; unfold imax; omega)
       ·
         by_cases h_1 : x < lo
-        · exact ⟨(x + 1, y + 0, 0), adj_of_mem_E (s := 0) (s' := 0) (dx := 1) (dy := 0) (by decide) (by decide), by rw [distF_eval_0, distF_eval_0]; unfold imax; omega⟩
+        · exact step 1 0 0 0 (by rw [distF_eval_0, distF_eval_0]; unfold imax; omega)
         ·
-          exact ⟨(x + -1, y + 0, 1), adj_of_mem_E (s := 0) (s' := 1) (dx := -1) (dy := 0) (by decide) (by decide), by rw [distF_eval_1, distF_eval_0]; unfold imax; omega⟩
+          exact step (-1) 0 0 1 (by rw [distF_eval_1, distF_eval_0]; unfold imax; omega)
     · have hy0 : y = 0 := by omega
       set lo : ℤ := -3
       set hi : ℤ := 4
       by_cases h_0 : hi < x
-      · exact ⟨(x + -1, y + 0, 0), adj_of_mem_E (s := 0) (s' := 0) (dx := -1) (dy := 0) (by decide) (by decide), by rw [distF_eval_0, distF_eval_0]; unfold imax; omega⟩
+      · exact step (-1) 0 0 0 (by rw [distF_eval_0, distF_eval_0]; unfold imax; omega)
       ·
         by_cases h_1 : x < lo
-        · exact ⟨(x + 1, y + 0, 0), adj_of_mem_E (s := 0) (s' := 0) (dx := 1) (dy := 0) (by decide) (by decide), by rw [distF_eval_0, distF_eval_0]; unfold imax; omega⟩
+        · exact step 1 0 0 0 (by rw [distF_eval_0, distF_eval_0]; unfold imax; omega)
         ·
-          exact ⟨(x + -1, y + 0, 1), adj_of_mem_E (s := 0) (s' := 1) (dx := -1) (dy := 0) (by decide) (by decide), by rw [distF_eval_1, distF_eval_0]; unfold imax; omega⟩
+          exact step (-1) 0 0 1 (by rw [distF_eval_1, distF_eval_0]; unfold imax; omega)
 
 private lemma descent_1 (x y : ℤ) (hpos : 0 < distF (x, y, 1)) :
     ∃ u : ℤ × ℤ × Fin 12, G.Adj (x, y, 1) u ∧ distF u + 1 = distF (x, y, 1) := by
@@ -202,33 +209,33 @@ private lemma descent_1 (x y : ℤ) (hpos : 0 < distF (x, y, 1)) :
   by_cases hy_pos : 1 ≤ y
   · set lo : ℤ := (7 * y + -6) - (12 * y + -9)
     set hi : ℤ := (12 * y + -9) - (8 * y + -5)
-    exact ⟨(x + 1, y + 0, 0), adj_of_mem_E (s := 1) (s' := 0) (dx := 1) (dy := 0) (by decide) (by decide), by rw [distF_eval_0, distF_eval_1]; unfold imax; omega⟩
+    exact step 1 0 1 0 (by rw [distF_eval_0, distF_eval_1]; unfold imax; omega)
   · by_cases hy_neg : y ≤ -1
     · set lo : ℤ := (-8 * y + 5) - (-12 * y + 9)
       set hi : ℤ := (-12 * y + 9) - (-7 * y + 6)
       by_cases h_0 : hi < x
-      · exact ⟨(x + -1, y + 0, 1), adj_of_mem_E (s := 1) (s' := 1) (dx := -1) (dy := 0) (by decide) (by decide), by rw [distF_eval_1, distF_eval_1]; unfold imax; omega⟩
+      · exact step (-1) 0 1 1 (by rw [distF_eval_1, distF_eval_1]; unfold imax; omega)
       ·
         by_cases h_1 : x < lo
-        · exact ⟨(x + 1, y + 0, 1), adj_of_mem_E (s := 1) (s' := 1) (dx := 1) (dy := 0) (by decide) (by decide), by rw [distF_eval_1, distF_eval_1]; unfold imax; omega⟩
+        · exact step 1 0 1 1 (by rw [distF_eval_1, distF_eval_1]; unfold imax; omega)
         ·
           by_cases h_2 : x = lo
-          · exact ⟨(x + 1, y + 0, 3), adj_of_mem_E (s := 1) (s' := 3) (dx := 1) (dy := 0) (by decide) (by decide), by rw [distF_eval_3, distF_eval_1]; unfold imax; omega⟩
+          · exact step 1 0 1 3 (by rw [distF_eval_3, distF_eval_1]; unfold imax; omega)
           ·
-            exact ⟨(x + 0, y + 0, 3), adj_of_mem_E (s := 1) (s' := 3) (dx := 0) (dy := 0) (by decide) (by decide), by rw [distF_eval_3, distF_eval_1]; unfold imax; omega⟩
+            exact step 0 0 1 3 (by rw [distF_eval_3, distF_eval_1]; unfold imax; omega)
     · have hy0 : y = 0 := by omega
       set lo : ℤ := -4
       set hi : ℤ := 3
       by_cases h_0 : hi < x
-      · exact ⟨(x + -1, y + 0, 1), adj_of_mem_E (s := 1) (s' := 1) (dx := -1) (dy := 0) (by decide) (by decide), by rw [distF_eval_1, distF_eval_1]; unfold imax; omega⟩
+      · exact step (-1) 0 1 1 (by rw [distF_eval_1, distF_eval_1]; unfold imax; omega)
       ·
         by_cases h_1 : x < lo
-        · exact ⟨(x + 1, y + 0, 1), adj_of_mem_E (s := 1) (s' := 1) (dx := 1) (dy := 0) (by decide) (by decide), by rw [distF_eval_1, distF_eval_1]; unfold imax; omega⟩
+        · exact step 1 0 1 1 (by rw [distF_eval_1, distF_eval_1]; unfold imax; omega)
         ·
           by_cases h_2 : x = lo
-          · exact ⟨(x + 1, y + 0, 3), adj_of_mem_E (s := 1) (s' := 3) (dx := 1) (dy := 0) (by decide) (by decide), by rw [distF_eval_3, distF_eval_1]; unfold imax; omega⟩
+          · exact step 1 0 1 3 (by rw [distF_eval_3, distF_eval_1]; unfold imax; omega)
           ·
-            exact ⟨(x + 0, y + 0, 3), adj_of_mem_E (s := 1) (s' := 3) (dx := 0) (dy := 0) (by decide) (by decide), by rw [distF_eval_3, distF_eval_1]; unfold imax; omega⟩
+            exact step 0 0 1 3 (by rw [distF_eval_3, distF_eval_1]; unfold imax; omega)
 
 private lemma descent_2 (x y : ℤ) (hpos : 0 < distF (x, y, 2)) :
     ∃ u : ℤ × ℤ × Fin 12, G.Adj (x, y, 2) u ∧ distF u + 1 = distF (x, y, 2) := by
@@ -237,38 +244,38 @@ private lemma descent_2 (x y : ℤ) (hpos : 0 < distF (x, y, 2)) :
   · set lo : ℤ := (7 * y + 0) - (12 * y + 1)
     set hi : ℤ := (12 * y + 1) - (8 * y + 1)
     by_cases h_0 : hi < x
-    · exact ⟨(x + -1, y + 0, 2), adj_of_mem_E (s := 2) (s' := 2) (dx := -1) (dy := 0) (by decide) (by decide), by rw [distF_eval_2, distF_eval_2]; unfold imax; omega⟩
+    · exact step (-1) 0 2 2 (by rw [distF_eval_2, distF_eval_2]; unfold imax; omega)
     ·
       by_cases h_1 : x < lo
-      · exact ⟨(x + 1, y + 0, 2), adj_of_mem_E (s := 2) (s' := 2) (dx := 1) (dy := 0) (by decide) (by decide), by rw [distF_eval_2, distF_eval_2]; unfold imax; omega⟩
+      · exact step 1 0 2 2 (by rw [distF_eval_2, distF_eval_2]; unfold imax; omega)
       ·
         by_cases h_2 : x = lo
-        · exact ⟨(x + 1, y + 0, 4), adj_of_mem_E (s := 2) (s' := 4) (dx := 1) (dy := 0) (by decide) (by decide), by rw [distF_eval_4, distF_eval_2]; unfold imax; omega⟩
+        · exact step 1 0 2 4 (by rw [distF_eval_4, distF_eval_2]; unfold imax; omega)
         ·
-          exact ⟨(x + 0, y + 0, 4), adj_of_mem_E (s := 2) (s' := 4) (dx := 0) (dy := 0) (by decide) (by decide), by rw [distF_eval_4, distF_eval_2]; unfold imax; omega⟩
+          exact step 0 0 2 4 (by rw [distF_eval_4, distF_eval_2]; unfold imax; omega)
   · by_cases hy_neg : y ≤ -1
     · set lo : ℤ := (-8 * y + -1) - (-12 * y + -1)
       set hi : ℤ := (-12 * y + -1) - (-7 * y + 0)
       by_cases h_0 : x < lo
-      · exact ⟨(x + 1, y + 1, 0), adj_of_mem_E (s := 2) (s' := 0) (dx := 1) (dy := 1) (by decide) (by decide), by rw [distF_eval_0, distF_eval_2]; unfold imax; omega⟩
+      · exact step 1 1 2 0 (by rw [distF_eval_0, distF_eval_2]; unfold imax; omega)
       ·
         by_cases h_1 : x = lo
-        · exact ⟨(x + 1, y + 1, 0), adj_of_mem_E (s := 2) (s' := 0) (dx := 1) (dy := 1) (by decide) (by decide), by rw [distF_eval_0, distF_eval_2]; unfold imax; omega⟩
+        · exact step 1 1 2 0 (by rw [distF_eval_0, distF_eval_2]; unfold imax; omega)
         ·
-          exact ⟨(x + 0, y + 1, 0), adj_of_mem_E (s := 2) (s' := 0) (dx := 0) (dy := 1) (by decide) (by decide), by rw [distF_eval_0, distF_eval_2]; unfold imax; omega⟩
+          exact step 0 1 2 0 (by rw [distF_eval_0, distF_eval_2]; unfold imax; omega)
     · have hy0 : y = 0 := by omega
       set lo : ℤ := -1
       set hi : ℤ := 0
       by_cases h_0 : hi < x
-      · exact ⟨(x + -1, y + 0, 2), adj_of_mem_E (s := 2) (s' := 2) (dx := -1) (dy := 0) (by decide) (by decide), by rw [distF_eval_2, distF_eval_2]; unfold imax; omega⟩
+      · exact step (-1) 0 2 2 (by rw [distF_eval_2, distF_eval_2]; unfold imax; omega)
       ·
         by_cases h_1 : x < lo
-        · exact ⟨(x + 1, y + 0, 2), adj_of_mem_E (s := 2) (s' := 2) (dx := 1) (dy := 0) (by decide) (by decide), by rw [distF_eval_2, distF_eval_2]; unfold imax; omega⟩
+        · exact step 1 0 2 2 (by rw [distF_eval_2, distF_eval_2]; unfold imax; omega)
         ·
           by_cases h_2 : x = lo
-          · exact ⟨(x + 1, y + 0, 4), adj_of_mem_E (s := 2) (s' := 4) (dx := 1) (dy := 0) (by decide) (by decide), by rw [distF_eval_4, distF_eval_2]; unfold imax; omega⟩
+          · exact step 1 0 2 4 (by rw [distF_eval_4, distF_eval_2]; unfold imax; omega)
           ·
-            exact ⟨(x + 0, y + 0, 4), adj_of_mem_E (s := 2) (s' := 4) (dx := 0) (dy := 0) (by decide) (by decide), by rw [distF_eval_4, distF_eval_2]; unfold imax; omega⟩
+            exact step 0 0 2 4 (by rw [distF_eval_4, distF_eval_2]; unfold imax; omega)
 
 private lemma descent_3 (x y : ℤ) (hpos : 0 < distF (x, y, 3)) :
     ∃ u : ℤ × ℤ × Fin 12, G.Adj (x, y, 3) u ∧ distF u + 1 = distF (x, y, 3) := by
@@ -277,38 +284,38 @@ private lemma descent_3 (x y : ℤ) (hpos : 0 < distF (x, y, 3)) :
   · set lo : ℤ := (7 * y + -5) - (12 * y + -8)
     set hi : ℤ := (12 * y + -8) - (8 * y + -5)
     by_cases h_0 : x < lo
-    · exact ⟨(x + 0, y + 0, 1), adj_of_mem_E (s := 3) (s' := 1) (dx := 0) (dy := 0) (by decide) (by decide), by rw [distF_eval_1, distF_eval_3]; unfold imax; omega⟩
+    · exact step 0 0 3 1 (by rw [distF_eval_1, distF_eval_3]; unfold imax; omega)
     ·
       by_cases h_1 : x = lo
-      · exact ⟨(x + 0, y + 0, 1), adj_of_mem_E (s := 3) (s' := 1) (dx := 0) (dy := 0) (by decide) (by decide), by rw [distF_eval_1, distF_eval_3]; unfold imax; omega⟩
+      · exact step 0 0 3 1 (by rw [distF_eval_1, distF_eval_3]; unfold imax; omega)
       ·
-        exact ⟨(x + -1, y + 0, 1), adj_of_mem_E (s := 3) (s' := 1) (dx := -1) (dy := 0) (by decide) (by decide), by rw [distF_eval_1, distF_eval_3]; unfold imax; omega⟩
+        exact step (-1) 0 3 1 (by rw [distF_eval_1, distF_eval_3]; unfold imax; omega)
   · by_cases hy_neg : y ≤ -1
     · set lo : ℤ := (-8 * y + 5) - (-12 * y + 8)
       set hi : ℤ := (-12 * y + 8) - (-7 * y + 5)
       by_cases h_0 : hi < x
-      · exact ⟨(x + -1, y + 0, 3), adj_of_mem_E (s := 3) (s' := 3) (dx := -1) (dy := 0) (by decide) (by decide), by rw [distF_eval_3, distF_eval_3]; unfold imax; omega⟩
+      · exact step (-1) 0 3 3 (by rw [distF_eval_3, distF_eval_3]; unfold imax; omega)
       ·
         by_cases h_1 : x < lo
-        · exact ⟨(x + 1, y + 0, 3), adj_of_mem_E (s := 3) (s' := 3) (dx := 1) (dy := 0) (by decide) (by decide), by rw [distF_eval_3, distF_eval_3]; unfold imax; omega⟩
+        · exact step 1 0 3 3 (by rw [distF_eval_3, distF_eval_3]; unfold imax; omega)
         ·
           by_cases h_2 : x = lo
-          · exact ⟨(x + 0, y + 0, 5), adj_of_mem_E (s := 3) (s' := 5) (dx := 0) (dy := 0) (by decide) (by decide), by rw [distF_eval_5, distF_eval_3]; unfold imax; omega⟩
+          · exact step 0 0 3 5 (by rw [distF_eval_5, distF_eval_3]; unfold imax; omega)
           ·
-            exact ⟨(x + -1, y + 0, 5), adj_of_mem_E (s := 3) (s' := 5) (dx := -1) (dy := 0) (by decide) (by decide), by rw [distF_eval_5, distF_eval_3]; unfold imax; omega⟩
+            exact step (-1) 0 3 5 (by rw [distF_eval_5, distF_eval_3]; unfold imax; omega)
     · have hy0 : y = 0 := by omega
       set lo : ℤ := -3
       set hi : ℤ := 3
       by_cases h_0 : hi < x
-      · exact ⟨(x + -1, y + 0, 3), adj_of_mem_E (s := 3) (s' := 3) (dx := -1) (dy := 0) (by decide) (by decide), by rw [distF_eval_3, distF_eval_3]; unfold imax; omega⟩
+      · exact step (-1) 0 3 3 (by rw [distF_eval_3, distF_eval_3]; unfold imax; omega)
       ·
         by_cases h_1 : x < lo
-        · exact ⟨(x + 1, y + 0, 3), adj_of_mem_E (s := 3) (s' := 3) (dx := 1) (dy := 0) (by decide) (by decide), by rw [distF_eval_3, distF_eval_3]; unfold imax; omega⟩
+        · exact step 1 0 3 3 (by rw [distF_eval_3, distF_eval_3]; unfold imax; omega)
         ·
           by_cases h_2 : x = lo
-          · exact ⟨(x + 0, y + 0, 5), adj_of_mem_E (s := 3) (s' := 5) (dx := 0) (dy := 0) (by decide) (by decide), by rw [distF_eval_5, distF_eval_3]; unfold imax; omega⟩
+          · exact step 0 0 3 5 (by rw [distF_eval_5, distF_eval_3]; unfold imax; omega)
           ·
-            exact ⟨(x + -1, y + 0, 5), adj_of_mem_E (s := 3) (s' := 5) (dx := -1) (dy := 0) (by decide) (by decide), by rw [distF_eval_5, distF_eval_3]; unfold imax; omega⟩
+            exact step (-1) 0 3 5 (by rw [distF_eval_5, distF_eval_3]; unfold imax; omega)
 
 private lemma descent_4 (x y : ℤ) (hpos : 0 < distF (x, y, 4)) :
     ∃ u : ℤ × ℤ × Fin 12, G.Adj (x, y, 4) u ∧ distF u + 1 = distF (x, y, 4) := by
@@ -317,29 +324,29 @@ private lemma descent_4 (x y : ℤ) (hpos : 0 < distF (x, y, 4)) :
   · set lo : ℤ := (7 * y + 0) - (12 * y + 0)
     set hi : ℤ := (12 * y + 0) - (8 * y + 0)
     by_cases h_0 : hi < x
-    · exact ⟨(x + -1, y + 0, 4), adj_of_mem_E (s := 4) (s' := 4) (dx := -1) (dy := 0) (by decide) (by decide), by rw [distF_eval_4, distF_eval_4]; unfold imax; omega⟩
+    · exact step (-1) 0 4 4 (by rw [distF_eval_4, distF_eval_4]; unfold imax; omega)
     ·
       by_cases h_1 : x < lo
-      · exact ⟨(x + 1, y + 0, 4), adj_of_mem_E (s := 4) (s' := 4) (dx := 1) (dy := 0) (by decide) (by decide), by rw [distF_eval_4, distF_eval_4]; unfold imax; omega⟩
+      · exact step 1 0 4 4 (by rw [distF_eval_4, distF_eval_4]; unfold imax; omega)
       ·
-        exact ⟨(x + 0, y + 0, 6), adj_of_mem_E (s := 4) (s' := 6) (dx := 0) (dy := 0) (by decide) (by decide), by rw [distF_eval_6, distF_eval_4]; unfold imax; omega⟩
+        exact step 0 0 4 6 (by rw [distF_eval_6, distF_eval_4]; unfold imax; omega)
   · by_cases hy_neg : y ≤ -1
     · set lo : ℤ := (-8 * y + 0) - (-12 * y + 0)
       set hi : ℤ := (-12 * y + 0) - (-7 * y + 0)
       by_cases h_0 : x < lo
-      · exact ⟨(x + 0, y + 0, 2), adj_of_mem_E (s := 4) (s' := 2) (dx := 0) (dy := 0) (by decide) (by decide), by rw [distF_eval_2, distF_eval_4]; unfold imax; omega⟩
+      · exact step 0 0 4 2 (by rw [distF_eval_2, distF_eval_4]; unfold imax; omega)
       ·
         by_cases h_1 : x = lo
-        · exact ⟨(x + 0, y + 0, 2), adj_of_mem_E (s := 4) (s' := 2) (dx := 0) (dy := 0) (by decide) (by decide), by rw [distF_eval_2, distF_eval_4]; unfold imax; omega⟩
+        · exact step 0 0 4 2 (by rw [distF_eval_2, distF_eval_4]; unfold imax; omega)
         ·
-          exact ⟨(x + -1, y + 0, 2), adj_of_mem_E (s := 4) (s' := 2) (dx := -1) (dy := 0) (by decide) (by decide), by rw [distF_eval_2, distF_eval_4]; unfold imax; omega⟩
+          exact step (-1) 0 4 2 (by rw [distF_eval_2, distF_eval_4]; unfold imax; omega)
     · have hy0 : y = 0 := by omega
       set lo : ℤ := 0
       set hi : ℤ := 0
       by_cases h_0 : x < lo
-      · exact ⟨(x + 1, y + 0, 4), adj_of_mem_E (s := 4) (s' := 4) (dx := 1) (dy := 0) (by decide) (by decide), by rw [distF_eval_4, distF_eval_4]; unfold imax; omega⟩
+      · exact step 1 0 4 4 (by rw [distF_eval_4, distF_eval_4]; unfold imax; omega)
       ·
-        exact ⟨(x + -1, y + 0, 4), adj_of_mem_E (s := 4) (s' := 4) (dx := -1) (dy := 0) (by decide) (by decide), by rw [distF_eval_4, distF_eval_4]; unfold imax; omega⟩
+        exact step (-1) 0 4 4 (by rw [distF_eval_4, distF_eval_4]; unfold imax; omega)
 
 private lemma descent_5 (x y : ℤ) (hpos : 0 < distF (x, y, 5)) :
     ∃ u : ℤ × ℤ × Fin 12, G.Adj (x, y, 5) u ∧ distF u + 1 = distF (x, y, 5) := by
@@ -348,32 +355,32 @@ private lemma descent_5 (x y : ℤ) (hpos : 0 < distF (x, y, 5)) :
   · set lo : ℤ := (7 * y + -5) - (12 * y + -7)
     set hi : ℤ := (12 * y + -7) - (8 * y + -4)
     by_cases h_0 : x < lo
-    · exact ⟨(x + 1, y + 0, 3), adj_of_mem_E (s := 5) (s' := 3) (dx := 1) (dy := 0) (by decide) (by decide), by rw [distF_eval_3, distF_eval_5]; unfold imax; omega⟩
+    · exact step 1 0 5 3 (by rw [distF_eval_3, distF_eval_5]; unfold imax; omega)
     ·
       by_cases h_1 : x = lo
-      · exact ⟨(x + 1, y + 0, 3), adj_of_mem_E (s := 5) (s' := 3) (dx := 1) (dy := 0) (by decide) (by decide), by rw [distF_eval_3, distF_eval_5]; unfold imax; omega⟩
+      · exact step 1 0 5 3 (by rw [distF_eval_3, distF_eval_5]; unfold imax; omega)
       ·
-        exact ⟨(x + 0, y + 0, 3), adj_of_mem_E (s := 5) (s' := 3) (dx := 0) (dy := 0) (by decide) (by decide), by rw [distF_eval_3, distF_eval_5]; unfold imax; omega⟩
+        exact step 0 0 5 3 (by rw [distF_eval_3, distF_eval_5]; unfold imax; omega)
   · by_cases hy_neg : y ≤ -1
     · set lo : ℤ := (-8 * y + 4) - (-12 * y + 7)
       set hi : ℤ := (-12 * y + 7) - (-7 * y + 5)
       by_cases h_0 : hi < x
-      · exact ⟨(x + -1, y + 0, 5), adj_of_mem_E (s := 5) (s' := 5) (dx := -1) (dy := 0) (by decide) (by decide), by rw [distF_eval_5, distF_eval_5]; unfold imax; omega⟩
+      · exact step (-1) 0 5 5 (by rw [distF_eval_5, distF_eval_5]; unfold imax; omega)
       ·
         by_cases h_1 : x < lo
-        · exact ⟨(x + 1, y + 0, 5), adj_of_mem_E (s := 5) (s' := 5) (dx := 1) (dy := 0) (by decide) (by decide), by rw [distF_eval_5, distF_eval_5]; unfold imax; omega⟩
+        · exact step 1 0 5 5 (by rw [distF_eval_5, distF_eval_5]; unfold imax; omega)
         ·
-          exact ⟨(x + 0, y + 0, 7), adj_of_mem_E (s := 5) (s' := 7) (dx := 0) (dy := 0) (by decide) (by decide), by rw [distF_eval_7, distF_eval_5]; unfold imax; omega⟩
+          exact step 0 0 5 7 (by rw [distF_eval_7, distF_eval_5]; unfold imax; omega)
     · have hy0 : y = 0 := by omega
       set lo : ℤ := -3
       set hi : ℤ := 2
       by_cases h_0 : hi < x
-      · exact ⟨(x + -1, y + 0, 5), adj_of_mem_E (s := 5) (s' := 5) (dx := -1) (dy := 0) (by decide) (by decide), by rw [distF_eval_5, distF_eval_5]; unfold imax; omega⟩
+      · exact step (-1) 0 5 5 (by rw [distF_eval_5, distF_eval_5]; unfold imax; omega)
       ·
         by_cases h_1 : x < lo
-        · exact ⟨(x + 1, y + 0, 5), adj_of_mem_E (s := 5) (s' := 5) (dx := 1) (dy := 0) (by decide) (by decide), by rw [distF_eval_5, distF_eval_5]; unfold imax; omega⟩
+        · exact step 1 0 5 5 (by rw [distF_eval_5, distF_eval_5]; unfold imax; omega)
         ·
-          exact ⟨(x + 0, y + 0, 7), adj_of_mem_E (s := 5) (s' := 7) (dx := 0) (dy := 0) (by decide) (by decide), by rw [distF_eval_7, distF_eval_5]; unfold imax; omega⟩
+          exact step 0 0 5 7 (by rw [distF_eval_7, distF_eval_5]; unfold imax; omega)
 
 private lemma descent_6 (x y : ℤ) (hpos : 0 < distF (x, y, 6)) :
     ∃ u : ℤ × ℤ × Fin 12, G.Adj (x, y, 6) u ∧ distF u + 1 = distF (x, y, 6) := by
@@ -382,23 +389,23 @@ private lemma descent_6 (x y : ℤ) (hpos : 0 < distF (x, y, 6)) :
   · set lo : ℤ := (7 * y + -1) - (12 * y + -1)
     set hi : ℤ := (12 * y + -1) - (8 * y + -1)
     by_cases h_0 : hi < x
-    · exact ⟨(x + -1, y + 0, 6), adj_of_mem_E (s := 6) (s' := 6) (dx := -1) (dy := 0) (by decide) (by decide), by rw [distF_eval_6, distF_eval_6]; unfold imax; omega⟩
+    · exact step (-1) 0 6 6 (by rw [distF_eval_6, distF_eval_6]; unfold imax; omega)
     ·
       by_cases h_1 : x < lo
-      · exact ⟨(x + 1, y + 0, 6), adj_of_mem_E (s := 6) (s' := 6) (dx := 1) (dy := 0) (by decide) (by decide), by rw [distF_eval_6, distF_eval_6]; unfold imax; omega⟩
+      · exact step 1 0 6 6 (by rw [distF_eval_6, distF_eval_6]; unfold imax; omega)
       ·
         by_cases h_2 : x = lo
-        · exact ⟨(x + 0, y + 0, 8), adj_of_mem_E (s := 6) (s' := 8) (dx := 0) (dy := 0) (by decide) (by decide), by rw [distF_eval_8, distF_eval_6]; unfold imax; omega⟩
+        · exact step 0 0 6 8 (by rw [distF_eval_8, distF_eval_6]; unfold imax; omega)
         ·
-          exact ⟨(x + -1, y + 0, 8), adj_of_mem_E (s := 6) (s' := 8) (dx := -1) (dy := 0) (by decide) (by decide), by rw [distF_eval_8, distF_eval_6]; unfold imax; omega⟩
+          exact step (-1) 0 6 8 (by rw [distF_eval_8, distF_eval_6]; unfold imax; omega)
   · by_cases hy_neg : y ≤ -1
     · set lo : ℤ := (-8 * y + 1) - (-12 * y + 1)
       set hi : ℤ := (-12 * y + 1) - (-7 * y + 1)
-      exact ⟨(x + 0, y + 0, 4), adj_of_mem_E (s := 6) (s' := 4) (dx := 0) (dy := 0) (by decide) (by decide), by rw [distF_eval_4, distF_eval_6]; unfold imax; omega⟩
+      exact step 0 0 6 4 (by rw [distF_eval_4, distF_eval_6]; unfold imax; omega)
     · have hy0 : y = 0 := by omega
       set lo : ℤ := 0
       set hi : ℤ := 0
-      exact ⟨(x + 0, y + 0, 4), adj_of_mem_E (s := 6) (s' := 4) (dx := 0) (dy := 0) (by decide) (by decide), by rw [distF_eval_4, distF_eval_6]; unfold imax; omega⟩
+      exact step 0 0 6 4 (by rw [distF_eval_4, distF_eval_6]; unfold imax; omega)
 
 private lemma descent_7 (x y : ℤ) (hpos : 0 < distF (x, y, 7)) :
     ∃ u : ℤ × ℤ × Fin 12, G.Adj (x, y, 7) u ∧ distF u + 1 = distF (x, y, 7) := by
@@ -406,33 +413,33 @@ private lemma descent_7 (x y : ℤ) (hpos : 0 < distF (x, y, 7)) :
   by_cases hy_pos : 1 ≤ y
   · set lo : ℤ := (7 * y + -4) - (12 * y + -6)
     set hi : ℤ := (12 * y + -6) - (8 * y + -3)
-    exact ⟨(x + 0, y + 0, 5), adj_of_mem_E (s := 7) (s' := 5) (dx := 0) (dy := 0) (by decide) (by decide), by rw [distF_eval_5, distF_eval_7]; unfold imax; omega⟩
+    exact step 0 0 7 5 (by rw [distF_eval_5, distF_eval_7]; unfold imax; omega)
   · by_cases hy_neg : y ≤ -1
     · set lo : ℤ := (-8 * y + 3) - (-12 * y + 6)
       set hi : ℤ := (-12 * y + 6) - (-7 * y + 4)
       by_cases h_0 : hi < x
-      · exact ⟨(x + -1, y + 0, 7), adj_of_mem_E (s := 7) (s' := 7) (dx := -1) (dy := 0) (by decide) (by decide), by rw [distF_eval_7, distF_eval_7]; unfold imax; omega⟩
+      · exact step (-1) 0 7 7 (by rw [distF_eval_7, distF_eval_7]; unfold imax; omega)
       ·
         by_cases h_1 : x < lo
-        · exact ⟨(x + 1, y + 0, 7), adj_of_mem_E (s := 7) (s' := 7) (dx := 1) (dy := 0) (by decide) (by decide), by rw [distF_eval_7, distF_eval_7]; unfold imax; omega⟩
+        · exact step 1 0 7 7 (by rw [distF_eval_7, distF_eval_7]; unfold imax; omega)
         ·
           by_cases h_2 : x = lo
-          · exact ⟨(x + 1, y + 0, 9), adj_of_mem_E (s := 7) (s' := 9) (dx := 1) (dy := 0) (by decide) (by decide), by rw [distF_eval_9, distF_eval_7]; unfold imax; omega⟩
+          · exact step 1 0 7 9 (by rw [distF_eval_9, distF_eval_7]; unfold imax; omega)
           ·
-            exact ⟨(x + 0, y + 0, 9), adj_of_mem_E (s := 7) (s' := 9) (dx := 0) (dy := 0) (by decide) (by decide), by rw [distF_eval_9, distF_eval_7]; unfold imax; omega⟩
+            exact step 0 0 7 9 (by rw [distF_eval_9, distF_eval_7]; unfold imax; omega)
     · have hy0 : y = 0 := by omega
       set lo : ℤ := -3
       set hi : ℤ := 2
       by_cases h_0 : hi < x
-      · exact ⟨(x + -1, y + 0, 7), adj_of_mem_E (s := 7) (s' := 7) (dx := -1) (dy := 0) (by decide) (by decide), by rw [distF_eval_7, distF_eval_7]; unfold imax; omega⟩
+      · exact step (-1) 0 7 7 (by rw [distF_eval_7, distF_eval_7]; unfold imax; omega)
       ·
         by_cases h_1 : x < lo
-        · exact ⟨(x + 1, y + 0, 7), adj_of_mem_E (s := 7) (s' := 7) (dx := 1) (dy := 0) (by decide) (by decide), by rw [distF_eval_7, distF_eval_7]; unfold imax; omega⟩
+        · exact step 1 0 7 7 (by rw [distF_eval_7, distF_eval_7]; unfold imax; omega)
         ·
           by_cases h_2 : x = lo
-          · exact ⟨(x + 1, y + 0, 9), adj_of_mem_E (s := 7) (s' := 9) (dx := 1) (dy := 0) (by decide) (by decide), by rw [distF_eval_9, distF_eval_7]; unfold imax; omega⟩
+          · exact step 1 0 7 9 (by rw [distF_eval_9, distF_eval_7]; unfold imax; omega)
           ·
-            exact ⟨(x + 0, y + 0, 9), adj_of_mem_E (s := 7) (s' := 9) (dx := 0) (dy := 0) (by decide) (by decide), by rw [distF_eval_9, distF_eval_7]; unfold imax; omega⟩
+            exact step 0 0 7 9 (by rw [distF_eval_9, distF_eval_7]; unfold imax; omega)
 
 private lemma descent_8 (x y : ℤ) (hpos : 0 < distF (x, y, 8)) :
     ∃ u : ℤ × ℤ × Fin 12, G.Adj (x, y, 8) u ∧ distF u + 1 = distF (x, y, 8) := by
@@ -441,35 +448,35 @@ private lemma descent_8 (x y : ℤ) (hpos : 0 < distF (x, y, 8)) :
   · set lo : ℤ := (7 * y + -2) - (12 * y + -2)
     set hi : ℤ := (12 * y + -2) - (8 * y + -1)
     by_cases h_0 : hi < x
-    · exact ⟨(x + -1, y + 0, 8), adj_of_mem_E (s := 8) (s' := 8) (dx := -1) (dy := 0) (by decide) (by decide), by rw [distF_eval_8, distF_eval_8]; unfold imax; omega⟩
+    · exact step (-1) 0 8 8 (by rw [distF_eval_8, distF_eval_8]; unfold imax; omega)
     ·
       by_cases h_1 : x < lo
-      · exact ⟨(x + 1, y + 0, 8), adj_of_mem_E (s := 8) (s' := 8) (dx := 1) (dy := 0) (by decide) (by decide), by rw [distF_eval_8, distF_eval_8]; unfold imax; omega⟩
+      · exact step 1 0 8 8 (by rw [distF_eval_8, distF_eval_8]; unfold imax; omega)
       ·
         by_cases h_2 : x = lo
-        · exact ⟨(x + 1, y + 0, 10), adj_of_mem_E (s := 8) (s' := 10) (dx := 1) (dy := 0) (by decide) (by decide), by rw [distF_eval_10, distF_eval_8]; unfold imax; omega⟩
+        · exact step 1 0 8 10 (by rw [distF_eval_10, distF_eval_8]; unfold imax; omega)
         ·
-          exact ⟨(x + 0, y + 0, 10), adj_of_mem_E (s := 8) (s' := 10) (dx := 0) (dy := 0) (by decide) (by decide), by rw [distF_eval_10, distF_eval_8]; unfold imax; omega⟩
+          exact step 0 0 8 10 (by rw [distF_eval_10, distF_eval_8]; unfold imax; omega)
   · by_cases hy_neg : y ≤ -1
     · set lo : ℤ := (-8 * y + 1) - (-12 * y + 2)
       set hi : ℤ := (-12 * y + 2) - (-7 * y + 2)
       by_cases h_0 : x < lo
-      · exact ⟨(x + 1, y + 0, 6), adj_of_mem_E (s := 8) (s' := 6) (dx := 1) (dy := 0) (by decide) (by decide), by rw [distF_eval_6, distF_eval_8]; unfold imax; omega⟩
+      · exact step 1 0 8 6 (by rw [distF_eval_6, distF_eval_8]; unfold imax; omega)
       ·
         by_cases h_1 : x = lo
-        · exact ⟨(x + 1, y + 0, 6), adj_of_mem_E (s := 8) (s' := 6) (dx := 1) (dy := 0) (by decide) (by decide), by rw [distF_eval_6, distF_eval_8]; unfold imax; omega⟩
+        · exact step 1 0 8 6 (by rw [distF_eval_6, distF_eval_8]; unfold imax; omega)
         ·
-          exact ⟨(x + 0, y + 0, 6), adj_of_mem_E (s := 8) (s' := 6) (dx := 0) (dy := 0) (by decide) (by decide), by rw [distF_eval_6, distF_eval_8]; unfold imax; omega⟩
+          exact step 0 0 8 6 (by rw [distF_eval_6, distF_eval_8]; unfold imax; omega)
     · have hy0 : y = 0 := by omega
       set lo : ℤ := -1
       set hi : ℤ := 0
       by_cases h_0 : x < lo
-      · exact ⟨(x + 1, y + 0, 6), adj_of_mem_E (s := 8) (s' := 6) (dx := 1) (dy := 0) (by decide) (by decide), by rw [distF_eval_6, distF_eval_8]; unfold imax; omega⟩
+      · exact step 1 0 8 6 (by rw [distF_eval_6, distF_eval_8]; unfold imax; omega)
       ·
         by_cases h_1 : x = lo
-        · exact ⟨(x + 1, y + 0, 6), adj_of_mem_E (s := 8) (s' := 6) (dx := 1) (dy := 0) (by decide) (by decide), by rw [distF_eval_6, distF_eval_8]; unfold imax; omega⟩
+        · exact step 1 0 8 6 (by rw [distF_eval_6, distF_eval_8]; unfold imax; omega)
         ·
-          exact ⟨(x + 0, y + 0, 6), adj_of_mem_E (s := 8) (s' := 6) (dx := 0) (dy := 0) (by decide) (by decide), by rw [distF_eval_6, distF_eval_8]; unfold imax; omega⟩
+          exact step 0 0 8 6 (by rw [distF_eval_6, distF_eval_8]; unfold imax; omega)
 
 private lemma descent_9 (x y : ℤ) (hpos : 0 < distF (x, y, 9)) :
     ∃ u : ℤ × ℤ × Fin 12, G.Adj (x, y, 9) u ∧ distF u + 1 = distF (x, y, 9) := by
@@ -478,38 +485,38 @@ private lemma descent_9 (x y : ℤ) (hpos : 0 < distF (x, y, 9)) :
   · set lo : ℤ := (7 * y + -3) - (12 * y + -5)
     set hi : ℤ := (12 * y + -5) - (8 * y + -3)
     by_cases h_0 : x < lo
-    · exact ⟨(x + 0, y + 0, 7), adj_of_mem_E (s := 9) (s' := 7) (dx := 0) (dy := 0) (by decide) (by decide), by rw [distF_eval_7, distF_eval_9]; unfold imax; omega⟩
+    · exact step 0 0 9 7 (by rw [distF_eval_7, distF_eval_9]; unfold imax; omega)
     ·
       by_cases h_1 : x = lo
-      · exact ⟨(x + 0, y + 0, 7), adj_of_mem_E (s := 9) (s' := 7) (dx := 0) (dy := 0) (by decide) (by decide), by rw [distF_eval_7, distF_eval_9]; unfold imax; omega⟩
+      · exact step 0 0 9 7 (by rw [distF_eval_7, distF_eval_9]; unfold imax; omega)
       ·
-        exact ⟨(x + -1, y + 0, 7), adj_of_mem_E (s := 9) (s' := 7) (dx := -1) (dy := 0) (by decide) (by decide), by rw [distF_eval_7, distF_eval_9]; unfold imax; omega⟩
+        exact step (-1) 0 9 7 (by rw [distF_eval_7, distF_eval_9]; unfold imax; omega)
   · by_cases hy_neg : y ≤ -1
     · set lo : ℤ := (-8 * y + 3) - (-12 * y + 5)
       set hi : ℤ := (-12 * y + 5) - (-7 * y + 3)
       by_cases h_0 : hi < x
-      · exact ⟨(x + -1, y + 0, 9), adj_of_mem_E (s := 9) (s' := 9) (dx := -1) (dy := 0) (by decide) (by decide), by rw [distF_eval_9, distF_eval_9]; unfold imax; omega⟩
+      · exact step (-1) 0 9 9 (by rw [distF_eval_9, distF_eval_9]; unfold imax; omega)
       ·
         by_cases h_1 : x < lo
-        · exact ⟨(x + 1, y + 0, 9), adj_of_mem_E (s := 9) (s' := 9) (dx := 1) (dy := 0) (by decide) (by decide), by rw [distF_eval_9, distF_eval_9]; unfold imax; omega⟩
+        · exact step 1 0 9 9 (by rw [distF_eval_9, distF_eval_9]; unfold imax; omega)
         ·
           by_cases h_2 : x = lo
-          · exact ⟨(x + 0, y + 0, 11), adj_of_mem_E (s := 9) (s' := 11) (dx := 0) (dy := 0) (by decide) (by decide), by rw [distF_eval_11, distF_eval_9]; unfold imax; omega⟩
+          · exact step 0 0 9 11 (by rw [distF_eval_11, distF_eval_9]; unfold imax; omega)
           ·
-            exact ⟨(x + -1, y + 0, 11), adj_of_mem_E (s := 9) (s' := 11) (dx := -1) (dy := 0) (by decide) (by decide), by rw [distF_eval_11, distF_eval_9]; unfold imax; omega⟩
+            exact step (-1) 0 9 11 (by rw [distF_eval_11, distF_eval_9]; unfold imax; omega)
     · have hy0 : y = 0 := by omega
       set lo : ℤ := -2
       set hi : ℤ := 2
       by_cases h_0 : hi < x
-      · exact ⟨(x + -1, y + 0, 9), adj_of_mem_E (s := 9) (s' := 9) (dx := -1) (dy := 0) (by decide) (by decide), by rw [distF_eval_9, distF_eval_9]; unfold imax; omega⟩
+      · exact step (-1) 0 9 9 (by rw [distF_eval_9, distF_eval_9]; unfold imax; omega)
       ·
         by_cases h_1 : x < lo
-        · exact ⟨(x + 1, y + 0, 9), adj_of_mem_E (s := 9) (s' := 9) (dx := 1) (dy := 0) (by decide) (by decide), by rw [distF_eval_9, distF_eval_9]; unfold imax; omega⟩
+        · exact step 1 0 9 9 (by rw [distF_eval_9, distF_eval_9]; unfold imax; omega)
         ·
           by_cases h_2 : x = lo
-          · exact ⟨(x + 0, y + 0, 11), adj_of_mem_E (s := 9) (s' := 11) (dx := 0) (dy := 0) (by decide) (by decide), by rw [distF_eval_11, distF_eval_9]; unfold imax; omega⟩
+          · exact step 0 0 9 11 (by rw [distF_eval_11, distF_eval_9]; unfold imax; omega)
           ·
-            exact ⟨(x + -1, y + 0, 11), adj_of_mem_E (s := 9) (s' := 11) (dx := -1) (dy := 0) (by decide) (by decide), by rw [distF_eval_11, distF_eval_9]; unfold imax; omega⟩
+            exact step (-1) 0 9 11 (by rw [distF_eval_11, distF_eval_9]; unfold imax; omega)
 
 private lemma descent_10 (x y : ℤ) (hpos : 0 < distF (x, y, 10)) :
     ∃ u : ℤ × ℤ × Fin 12, G.Adj (x, y, 10) u ∧ distF u + 1 = distF (x, y, 10) := by
@@ -518,35 +525,35 @@ private lemma descent_10 (x y : ℤ) (hpos : 0 < distF (x, y, 10)) :
   · set lo : ℤ := (7 * y + -2) - (12 * y + -3)
     set hi : ℤ := (12 * y + -3) - (8 * y + -2)
     by_cases h_0 : hi < x
-    · exact ⟨(x + -1, y + 0, 10), adj_of_mem_E (s := 10) (s' := 10) (dx := -1) (dy := 0) (by decide) (by decide), by rw [distF_eval_10, distF_eval_10]; unfold imax; omega⟩
+    · exact step (-1) 0 10 10 (by rw [distF_eval_10, distF_eval_10]; unfold imax; omega)
     ·
       by_cases h_1 : x < lo
-      · exact ⟨(x + 1, y + 0, 10), adj_of_mem_E (s := 10) (s' := 10) (dx := 1) (dy := 0) (by decide) (by decide), by rw [distF_eval_10, distF_eval_10]; unfold imax; omega⟩
+      · exact step 1 0 10 10 (by rw [distF_eval_10, distF_eval_10]; unfold imax; omega)
       ·
         by_cases h_2 : x = lo
-        · exact ⟨(x + 0, y + 0, 11), adj_of_mem_E (s := 10) (s' := 11) (dx := 0) (dy := 0) (by decide) (by decide), by rw [distF_eval_11, distF_eval_10]; unfold imax; omega⟩
+        · exact step 0 0 10 11 (by rw [distF_eval_11, distF_eval_10]; unfold imax; omega)
         ·
-          exact ⟨(x + -1, y + 0, 11), adj_of_mem_E (s := 10) (s' := 11) (dx := -1) (dy := 0) (by decide) (by decide), by rw [distF_eval_11, distF_eval_10]; unfold imax; omega⟩
+          exact step (-1) 0 10 11 (by rw [distF_eval_11, distF_eval_10]; unfold imax; omega)
   · by_cases hy_neg : y ≤ -1
     · set lo : ℤ := (-8 * y + 2) - (-12 * y + 3)
       set hi : ℤ := (-12 * y + 3) - (-7 * y + 2)
       by_cases h_0 : x < lo
-      · exact ⟨(x + 0, y + 0, 8), adj_of_mem_E (s := 10) (s' := 8) (dx := 0) (dy := 0) (by decide) (by decide), by rw [distF_eval_8, distF_eval_10]; unfold imax; omega⟩
+      · exact step 0 0 10 8 (by rw [distF_eval_8, distF_eval_10]; unfold imax; omega)
       ·
         by_cases h_1 : x = lo
-        · exact ⟨(x + 0, y + 0, 8), adj_of_mem_E (s := 10) (s' := 8) (dx := 0) (dy := 0) (by decide) (by decide), by rw [distF_eval_8, distF_eval_10]; unfold imax; omega⟩
+        · exact step 0 0 10 8 (by rw [distF_eval_8, distF_eval_10]; unfold imax; omega)
         ·
-          exact ⟨(x + -1, y + 0, 8), adj_of_mem_E (s := 10) (s' := 8) (dx := -1) (dy := 0) (by decide) (by decide), by rw [distF_eval_8, distF_eval_10]; unfold imax; omega⟩
+          exact step (-1) 0 10 8 (by rw [distF_eval_8, distF_eval_10]; unfold imax; omega)
     · have hy0 : y = 0 := by omega
       set lo : ℤ := -1
       set hi : ℤ := 1
       by_cases h_0 : x < lo
-      · exact ⟨(x + 0, y + 0, 8), adj_of_mem_E (s := 10) (s' := 8) (dx := 0) (dy := 0) (by decide) (by decide), by rw [distF_eval_8, distF_eval_10]; unfold imax; omega⟩
+      · exact step 0 0 10 8 (by rw [distF_eval_8, distF_eval_10]; unfold imax; omega)
       ·
         by_cases h_1 : x = lo
-        · exact ⟨(x + 0, y + 0, 8), adj_of_mem_E (s := 10) (s' := 8) (dx := 0) (dy := 0) (by decide) (by decide), by rw [distF_eval_8, distF_eval_10]; unfold imax; omega⟩
+        · exact step 0 0 10 8 (by rw [distF_eval_8, distF_eval_10]; unfold imax; omega)
         ·
-          exact ⟨(x + -1, y + 0, 8), adj_of_mem_E (s := 10) (s' := 8) (dx := -1) (dy := 0) (by decide) (by decide), by rw [distF_eval_8, distF_eval_10]; unfold imax; omega⟩
+          exact step (-1) 0 10 8 (by rw [distF_eval_8, distF_eval_10]; unfold imax; omega)
 
 private lemma descent_11 (x y : ℤ) (hpos : 0 < distF (x, y, 11)) :
     ∃ u : ℤ × ℤ × Fin 12, G.Adj (x, y, 11) u ∧ distF u + 1 = distF (x, y, 11) := by
@@ -555,32 +562,32 @@ private lemma descent_11 (x y : ℤ) (hpos : 0 < distF (x, y, 11)) :
   · set lo : ℤ := (7 * y + -3) - (12 * y + -4)
     set hi : ℤ := (12 * y + -4) - (8 * y + -2)
     by_cases h_0 : x < lo
-    · exact ⟨(x + 1, y + 0, 9), adj_of_mem_E (s := 11) (s' := 9) (dx := 1) (dy := 0) (by decide) (by decide), by rw [distF_eval_9, distF_eval_11]; unfold imax; omega⟩
+    · exact step 1 0 11 9 (by rw [distF_eval_9, distF_eval_11]; unfold imax; omega)
     ·
       by_cases h_1 : x = lo
-      · exact ⟨(x + 1, y + 0, 9), adj_of_mem_E (s := 11) (s' := 9) (dx := 1) (dy := 0) (by decide) (by decide), by rw [distF_eval_9, distF_eval_11]; unfold imax; omega⟩
+      · exact step 1 0 11 9 (by rw [distF_eval_9, distF_eval_11]; unfold imax; omega)
       ·
-        exact ⟨(x + 0, y + 0, 9), adj_of_mem_E (s := 11) (s' := 9) (dx := 0) (dy := 0) (by decide) (by decide), by rw [distF_eval_9, distF_eval_11]; unfold imax; omega⟩
+        exact step 0 0 11 9 (by rw [distF_eval_9, distF_eval_11]; unfold imax; omega)
   · by_cases hy_neg : y ≤ -1
     · set lo : ℤ := (-8 * y + 2) - (-12 * y + 4)
       set hi : ℤ := (-12 * y + 4) - (-7 * y + 3)
       by_cases h_0 : x < lo
-      · exact ⟨(x + 1, y + 0, 10), adj_of_mem_E (s := 11) (s' := 10) (dx := 1) (dy := 0) (by decide) (by decide), by rw [distF_eval_10, distF_eval_11]; unfold imax; omega⟩
+      · exact step 1 0 11 10 (by rw [distF_eval_10, distF_eval_11]; unfold imax; omega)
       ·
         by_cases h_1 : x = lo
-        · exact ⟨(x + 1, y + 0, 10), adj_of_mem_E (s := 11) (s' := 10) (dx := 1) (dy := 0) (by decide) (by decide), by rw [distF_eval_10, distF_eval_11]; unfold imax; omega⟩
+        · exact step 1 0 11 10 (by rw [distF_eval_10, distF_eval_11]; unfold imax; omega)
         ·
-          exact ⟨(x + 0, y + 0, 10), adj_of_mem_E (s := 11) (s' := 10) (dx := 0) (dy := 0) (by decide) (by decide), by rw [distF_eval_10, distF_eval_11]; unfold imax; omega⟩
+          exact step 0 0 11 10 (by rw [distF_eval_10, distF_eval_11]; unfold imax; omega)
     · have hy0 : y = 0 := by omega
       set lo : ℤ := -2
       set hi : ℤ := 1
       by_cases h_0 : x < lo
-      · exact ⟨(x + 1, y + 0, 10), adj_of_mem_E (s := 11) (s' := 10) (dx := 1) (dy := 0) (by decide) (by decide), by rw [distF_eval_10, distF_eval_11]; unfold imax; omega⟩
+      · exact step 1 0 11 10 (by rw [distF_eval_10, distF_eval_11]; unfold imax; omega)
       ·
         by_cases h_1 : x = lo
-        · exact ⟨(x + 1, y + 0, 10), adj_of_mem_E (s := 11) (s' := 10) (dx := 1) (dy := 0) (by decide) (by decide), by rw [distF_eval_10, distF_eval_11]; unfold imax; omega⟩
+        · exact step 1 0 11 10 (by rw [distF_eval_10, distF_eval_11]; unfold imax; omega)
         ·
-          exact ⟨(x + 0, y + 0, 10), adj_of_mem_E (s := 11) (s' := 10) (dx := 0) (dy := 0) (by decide) (by decide), by rw [distF_eval_10, distF_eval_11]; unfold imax; omega⟩
+          exact step 0 0 11 10 (by rw [distF_eval_10, distF_eval_11]; unfold imax; omega)
 
 private lemma exists_descent (v : ℤ × ℤ × Fin 12) (hpos : 0 < distF v) :
     ∃ u : ℤ × ℤ × Fin 12, G.Adj v u ∧ distF u + 1 = distF v := by

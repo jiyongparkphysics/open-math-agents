@@ -118,8 +118,7 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a211440.main := by
     by_cases h : ((i : ℤ) + 1) % 3 = 0
     · have h' : (-((i : ℤ) + 1)) % 3 = 0 := by omega
       have hd : (-((i : ℤ) + 1)) / 3 = -(((i : ℤ) + 1) / 3) := by omega
-      rw [if_pos h, if_pos h, if_pos h', if_pos (show (0 : ℤ) ≤ (i : ℤ) + 1 by omega),
-        if_neg (show ¬ ((0 : ℤ) ≤ -((i : ℤ) + 1)) by omega), hd]
+      simp (disch := omega) only [if_pos h, if_pos h', if_pos, if_neg, hd]
       ring
     · have h' : ¬ ((-((i : ℤ) + 1)) % 3 = 0) := by omega
       rw [if_neg h, if_neg h, if_neg h', add_zero]
@@ -227,18 +226,8 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a211440.main := by
       · norm_num [a0, a1, a3, a4]
       · norm_num [a1, a2, a4, a5]
       · norm_num [a0, a2, a3, a5, a6]
-    · obtain ⟨k, rfl⟩ : ∃ k, m = k + 7 := ⟨m - 7, by omega⟩
-      rw [if_pos (show 1 ≤ k + 7 by omega), if_pos (show 3 ≤ k + 7 by omega),
-        if_pos (show 4 ≤ k + 7 by omega), if_pos (show 6 ≤ k + 7 by omega),
-        if_pos (show 7 ≤ k + 7 by omega),
-        if_neg (show ¬ (k + 7 = 0) by omega), if_neg (show ¬ (k + 7 = 1) by omega),
-        if_neg (show ¬ (k + 7 = 2) by omega), if_neg (show ¬ (k + 7 = 3) by omega),
-        if_neg (show ¬ (k + 7 = 4) by omega), if_neg (show ¬ (k + 7 = 5) by omega),
-        if_neg (show ¬ (k + 7 = 6) by omega),
-        show k + 7 - 1 = k + 6 by omega, show k + 7 - 3 = k + 4 by omega,
-        show k + 7 - 4 = k + 3 by omega, show k + 7 - 6 = k + 1 by omega,
-        show k + 7 - 7 = k by omega, hrecQ k]
+    · obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le' (by omega : 7 ≤ m)
+      simp (disch := omega) only [if_pos, if_neg, hrecQ k, Nat.add_sub_assoc, Nat.reduceSub, Nat.add_zero]
       ring
-  rw [map_ofNat (PowerSeries.C : ℚ →+* PowerSeries ℚ) 2,
-    map_ofNat (PowerSeries.C : ℚ →+* PowerSeries ℚ) 10] at key
+  simp only [map_ofNat] at key
   linear_combination key

@@ -1,5 +1,6 @@
 import OMAReductions.R_Erdos1052_erdos_1052_R2_H2_R1
-import Mathlib
+
+/-! Shorter proof of the `c = 9` slice. -/
 
 -- Shortens @bioshazard's merged #39594 by normalizing the transformed balance directly.
 -- Step Erdos1052.erdos_1052.R2.H2.R1.H1: hypothesis H1 of reduction Erdos1052.erdos_1052.R2.H2.R1
@@ -9,14 +10,12 @@ import Mathlib
 -- (factor 6 / 5) and adding 3 (factor 4 / 3) turns the c = 9 equation into Graham's balance
 -- equation (2^a + 1) prod (p + 1) = 2^(a+1) prod p for T = (S minus 5) plus 3, hence a is 1, 2 or 6.
 
-open Finset in
 theorem OMA.solution : OMA.R_Erdos1052_erdos_1052_R2_H2_R1.H1 := by
-  unfold OMA.R_Erdos1052_erdos_1052_R2_H2_R1.H1
   apply (Finset.range 10).finite_toSet.subset
   rintro a ⟨h5, S, -, -, hS, hE⟩
   have ha0 : a ≠ 0 := by omega
   have h2m : (2 : ℕ) ^ a ≠ 0 := pow_ne_zero _ two_ne_zero
-  have h9 : (9 : ℕ) = 3 ^ 2 := by norm_num
+  have h9 : (9 : ℕ) = 3 ^ 2 := rfl
   have hpf : (2 ^ a * 9).primeFactors = {2, 3} := by
     rw [Nat.primeFactors_mul h2m (by norm_num), Nat.primeFactors_prime_pow ha0 Nat.prime_two, h9,
       Nat.primeFactors_prime_pow (by norm_num) Nat.prime_three]
@@ -34,7 +33,7 @@ theorem OMA.solution : OMA.R_Erdos1052_erdos_1052_R2_H2_R1.H1 := by
   have h5S : 5 ∈ S := by
     have hd : 5 ∣ 2 * (2 ^ a * 9) * ∏ p ∈ S, p := by
       rw [← hE]; exact dvd_mul_of_dvd_left (dvd_mul_of_dvd_right (by norm_num) _) _
-    have h5p : Nat.Prime 5 := by norm_num
+    have h5p : Nat.Prime 5 := by decide
     norm_num [h5p.dvd_mul, h5p.prime.dvd_pow_iff_dvd ha0] at hd
     obtain ⟨p, hp, h5p'⟩ := (Prime.dvd_finsetProd_iff h5p.prime _).mp hd
     exact ((Nat.prime_dvd_prime_iff_eq h5p (hS p hp).1).mp h5p') ▸ hp
@@ -47,9 +46,8 @@ theorem OMA.solution : OMA.R_Erdos1052_erdos_1052_R2_H2_R1.H1 := by
     · have := hS p (Finset.mem_of_mem_erase hp)
       exact ⟨this.1, fun h => this.2 (h ▸ hb2)⟩
   have e1 : ∏ p ∈ S, (1 + p) = 6 * ∏ p ∈ T, (p + 1) := by
-    rw [← Finset.mul_prod_erase S _ h5S]
-    congr 1
-    exact Finset.prod_congr rfl fun p _ => add_comm 1 p
+    rw [← Finset.mul_prod_erase S _ h5S, hT]
+    simp [add_comm]
   have e2 : ∏ p ∈ S, p = 5 * ∏ p ∈ T, p := by
     rw [← Finset.mul_prod_erase S _ h5S]
   rw [e1, e2] at hE

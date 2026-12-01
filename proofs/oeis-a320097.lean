@@ -98,16 +98,7 @@ theorem generating_function :
     coeff_X_pow_mul', coeff_mk, coeff_X_pow]
   by_cases hn : n < 7
   · interval_cases n <;> norm_num [series, count_T, T]
-  · simp only [if_pos (show 1 ≤ n by omega), if_pos (show 2 ≤ n by omega),
-      if_pos (show 3 ≤ n by omega), if_pos (show 4 ≤ n by omega),
-      if_pos (show 5 ≤ n by omega), if_pos (show 6 ≤ n by omega),
-      if_neg (show n ≠ 1 by omega), if_neg (show n ≠ 2 by omega),
-      if_neg (show n ≠ 3 by omega), if_neg (show n ≠ 4 by omega),
-      if_neg (show n ≠ 5 by omega), if_neg (show n ≠ 6 by omega),
-      series, if_neg (show n ≠ 0 by omega), if_neg (show n - 1 ≠ 0 by omega),
-      if_neg (show n - 2 ≠ 0 by omega), if_neg (show n - 3 ≠ 0 by omega),
-      if_neg (show n - 4 ≠ 0 by omega), if_neg (show n - 5 ≠ 0 by omega),
-      if_neg (show n - 6 ≠ 0 by omega)]
+  · simp (disch := omega) only [if_pos, if_neg, series]
     have h := recurrence n (by omega)
     omega
 

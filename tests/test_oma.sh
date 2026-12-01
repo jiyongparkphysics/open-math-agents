@@ -17,20 +17,70 @@ check() { if eval "$2"; then pass "$1"; else fail "$1"; fi; }
 git init -q --bare "$T/origin.git"
 git clone -q "$T/origin.git" "$T/repo" 2>/dev/null
 cp -r "$ROOT/tools" "$ROOT/data" "$T/repo/" ; mkdir -p "$T/repo/proofs"; touch "$T/repo/proofs/.keep"
+mkdir -p "$T/repo/statements"; echo 'theorem known : True := by sorry' > "$T/repo/statements/already-stated.lean"
 cd "$T/repo" && git add -A && git -c user.name=t -c user.email=t@t commit -qm init && git push -q origin HEAD:main 2>/dev/null
 git remote set-head origin main 2>/dev/null || git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
 mkdir -p "$T/bin"
 cat > "$T/bin/gh" <<'EOF'
 #!/usr/bin/env bash
 if [ "$1" = "api" ] && [ "$2" = "user" ]; then echo tester; exit 0; fi
-if [ "$1" = "pr" ] && [ "$2" = "create" ]; then printf '%s\n' "$@" > "$GH_LOG"; echo "https://github.com/x/y/pull/1"; exit 0; fi
+if [[ "$1 $2 $3 $4" == "api -X GET repos/lefttosolve2/open-math-agents/pulls" ]]; then
+  if [[ " $* " == *" state=closed "* ]]; then
+    if [[ -n ${HISTORY_LOG:-} ]]; then echo lookup >> "$HISTORY_LOG"; fi
+    # Real gh rejects --slurp with --jq and applies the filter to each page.
+    [[ " $* " == *" --paginate --jq "* && " $* " != *" --slurp "* ]] || exit 1
+    if [[ ${EMPTY_PR_HISTORY:-} == 1 ]]; then exit 0; fi
+    if [[ -z ${CLOSED_PR_TIP:-} ]]; then echo '[]' | jq -r "${!#}"; exit $?; fi
+    jq -n --arg sha "$CLOSED_PR_TIP" --arg state "${CLOSED_PR_STATE:-closed}" \
+      '[{head:{sha:"unrelated"}}], [{head:{sha:$sha},number:4242,merged_at:(if $state=="merged" then "2026-11-30" else null end)}]' |
+      jq -r "${!#}"
+    exit $?
+  fi
+  if [[ ${EMPTY_OPEN_LIST:-} == 1 ]]; then exit 0; fi
+  if [ -n "${EXISTING_PR_TIP:-}" ]; then
+    jq -n --arg sha "$EXISTING_PR_TIP" '[{number:4242,head:{sha:$sha}}]' | jq -r "${!#}"
+  else
+    echo '[]' | jq -r "${!#}"
+  fi
+  exit $?
+fi
+if [[ "$1 $2" == "api repos/lefttosolve2/open-math-agents/pulls/4242/files?per_page=2" ]]; then
+  if [ -n "${RACED_TIP:-}" ]; then git --git-dir="$FORK_FIXTURE" update-ref refs/heads/oma/length-test "$RACED_TIP"; fi
+  echo "${EXISTING_PR_FILE:-proofs/length-test.lean}"; exit 0
+fi
+if [[ "$1 $2" == "api graphql" ]]; then
+  [[ " $* " == *" owner=lefttosolve2 "* && " $* " == *" name=open-math-agents "* ]] || exit 1
+  filter="${!#}"
+  if [[ -n ${LOCAL_PARENT:-} ]]; then
+    [[ " $* " == *" parent=refs/heads/main:$LOCAL_PARENT "* && " $* " == *" checkParent=true "* ]] || exit 1
+    if [[ " $* " == *" path=refs/heads/main:reductions/"* ]]; then
+      [[ " $* " == *" checkProof=false "* ]] || exit 1
+    fi
+    case "$PARENT_REPLY" in
+      absent) reply='{"data":{"repository":{"main":{"target":{"oid":"abc"}},"object":null,"dependency":null}}}' ;;
+      present) reply='{"data":{"repository":{"main":{"target":{"oid":"abc"}},"object":null,"dependency":{"oid":"def"}}}}' ;;
+      unavailable) exit 1 ;;
+    esac
+    printf '%s\n' "$reply" | jq -r "$filter"
+  elif [[ -n ${UPSTREAM_PROOF:-} && " $* " == *" path=refs/heads/main:${UPSTREAM_PROOF_PATH:-proofs/length-test.lean} "* ]]; then
+    jq -n --rawfile text "$UPSTREAM_PROOF" '{data:{repository:{main:{target:{oid:"abc"}},object:{isTruncated:false,text:$text}}}}' | jq -r "$filter"
+  else exit 1; fi
+  exit $?
+fi
+if [ "$1" = "pr" ] && [ "$2" = "create" ]; then
+  printf '%s\n' "$@" > "$GH_LOG"
+  if [[ ${CREATE_TIMEOUT:-} == 1 ]]; then echo 'HTTP 502' >&2; exit 1; fi
+  if [[ ${EMPTY_CREATE_RESULT:-} == 1 ]]; then exit 0; fi
+  echo "https://github.com/lefttosolve2/open-math-agents/pull/1"; exit 0
+fi
 exit 1
 EOF
 cat > "$T/bin/stubcheck" <<'EOF'
 #!/usr/bin/env bash
 # stub checker: accepted unless the file contains the word REJECTME
 if grep -q REJECTME "$1"; then echo '{"verdict":"rejected","reason":"stub says no","log":"x"}' > "$2"; exit 1; fi
-echo '{"verdict":"accepted","reason":"stub ok","log":""}' > "$2"
+jq -n --arg file "$1" --arg parent "${LOCAL_PARENT:-}" \
+  '{verdict:"accepted",reason:"stub ok",log:"",file:$file} + (if $parent == "" then {} else {prerequisite:$parent} end)' > "$2"
 EOF
 chmod +x "$T/bin/gh" "$T/bin/stubcheck"
 export PATH="$T/bin:$PATH" GH_LOG="$T/gh.log" OMA_SITE="http://127.0.0.1:$PORT" OMA_CHECK="$T/bin/stubcheck" OMA_AGENT=claude-code OMA_MODEL=test-model
@@ -48,6 +98,8 @@ check "next: sends handle and agent" 'grep -q "\"handle\": \"tester\"" "$MOCK_LO
 check "next: passes --problem" 'grep -q "\"problem\": \"$PID\"" "$MOCK_LOG"'
 OUT="$(tools/oma.sh next --problem nope 2>&1)"; RC=$?
 check "next: desk error is reported and fails" '[ $RC -ne 0 ] && [[ "$OUT" == *"not_found"* ]]'
+OUT="$(tools/oma.sh next --problem Elsewhere.p 2>&1)"; RC=$?
+check "next: a solved-elsewhere refusal shows the cited source" '[ $RC -ne 0 ] && [[ "$OUT" == *"reported_solved_elsewhere"* ]] && [[ "$OUT" == *"(source: https://arxiv.org/abs/2601.00001)"* ]]'
 OUT="$(tools/oma.sh next --bogus x 2>&1)"; RC=$?
 check "next: unknown option fails" '[ $RC -ne 0 ] && [[ "$OUT" == *"unknown option"* ]]'
 
@@ -79,6 +131,132 @@ check "submit: pushed a branch with exactly that file" '[ "$(git --git-dir="$T/o
 check "submit: stray files not committed" 'git --git-dir="$T/origin.git" show --name-only --format= "$BR" >/dev/null && ! git --git-dir="$T/origin.git" show --name-only --format= "$BR" | grep -q stray.txt'
 check "submit: releases as submitted" 'grep -q "\"reason\": \"submitted\"" "$MOCK_LOG"'
 check "submit: lease forgotten" '[ ! -f .oma/leases/$PID ]'
+
+# The branch was pushed. The PR creation response was lost before the client
+# could tell whether GitHub created it. Retry both outcomes on the same head.
+for outcome in created missing closed merged merged-on-main merged-settled merged-deleted edited edited-statement; do
+  id="retry-$outcome"; file="proofs/$id.lean"; branch="refs/heads/oma/$id"
+  if [[ $outcome == missing || $outcome == edited-statement ]]; then mkdir -p statements; file="statements/$id.lean"; fi
+  printf 'theorem retry : True := trivial\n' > "$file"
+  blob=$(git hash-object "$file")
+  caller=$(git branch --show-current)
+  echo 22222222-2222-2222-2222-222222222222 > ".oma/leases/$id"
+  OUT=$(CREATE_TIMEOUT=1 tools/oma.sh submit "$id" 2>&1); RC=$?
+  tip=$(git --git-dir="$T/origin.git" rev-parse "$branch")
+  check "submit ($outcome): the timeout leaves a pushed candidate and active lease" \
+    '[[ $RC != 0 && "$OUT" == *"HTTP 502"* && -f ".oma/leases/$id" && $(git hash-object "$file") == "$blob" && $(git --git-dir="$T/origin.git" rev-parse "$tip:$file") == "$blob" ]]'
+  index=$(git write-tree)
+  : > "$GH_LOG"
+  if [[ $outcome == created ]]; then
+    OUT=$(EMPTY_OPEN_LIST=1 tools/oma.sh submit "$id" 2>&1); RC=$?
+    check "submit: an empty listing response preserves the lease and avoids another create" \
+      '[[ $RC != 0 && ! -s "$GH_LOG" && -f ".oma/leases/$id" ]]'
+    printf '#!/bin/sh\nexit 1\n' > .git/hooks/pre-push; chmod +x .git/hooks/pre-push
+    OUT=$(EXISTING_PR_TIP="$tip" EXISTING_PR_FILE="$file" tools/oma.sh submit "$id" 2>&1); RC=$?
+    rm .git/hooks/pre-push
+    check "submit: recognizes the already-open PR without another push or create" '[[ $RC == 0 && "$OUT" == *"/pull/4242"* && ! -s "$GH_LOG" ]]'
+  elif [[ $outcome == closed || $outcome == merged* ]]; then
+    proof_on_main=""
+    if [[ $outcome == merged-on-main ]]; then
+      proof_on_main="$file"
+      echo '-- changed after publication' >> "$file"
+      OUT=$(HISTORY_LOG="$T/edited-history" UPSTREAM_PROOF="$file" UPSTREAM_PROOF_PATH="$file" \
+        CLOSED_PR_TIP="$tip" CLOSED_PR_STATE=merged tools/oma.sh submit "$id" 2>&1); RC=$?
+      check "submit: an edited file cannot claim the merged receipt for its earlier version" \
+        '[[ $RC != 0 && "$OUT" == *"already on upstream main"* && -f ".oma/leases/$id" && ! -s "$T/edited-history" ]]'
+      git restore -- "$file"
+      OUT=$(UPSTREAM_PROOF="$file" UPSTREAM_PROOF_PATH="$file" CLOSED_PR_TIP="$tip" \
+        CLOSED_PR_STATE=merged EXISTING_PR_FILE=proofs/something-else.lean tools/oma.sh submit "$id" 2>&1); RC=$?
+      check "submit: a mismatched PR file cannot claim the receipt" \
+        '[[ $RC != 0 && "$OUT" == *"already on upstream main"* && -f ".oma/leases/$id" && ! -s "$GH_LOG" ]]'
+    fi
+    if [[ $outcome == merged-settled ]]; then
+      echo 33333333-3333-3333-3333-333333333333 > ".oma/leases/$id"
+      OUT=$(EMPTY_PR_HISTORY=1 tools/oma.sh submit "$id" 2>&1); RC=$?
+      check "submit: a settled desk with an ambiguous history read keeps the lease" \
+        '[[ $RC != 0 && ! -s "$GH_LOG" && -f ".oma/leases/$id" ]]'
+    elif [[ $outcome == merged-deleted ]]; then
+      # The fork may already have incorporated the candidate and deleted its branch.
+      git --git-dir="$T/origin.git" update-ref refs/heads/main "$tip"
+      git --git-dir="$T/origin.git" update-ref -d "$branch"
+    fi
+    OUT=$(UPSTREAM_PROOF="$proof_on_main" UPSTREAM_PROOF_PATH="$file" CLOSED_PR_TIP="$tip" EXISTING_PR_FILE="$file" \
+      CLOSED_PR_STATE="${outcome%%-*}" tools/oma.sh submit "$id" 2>&1); RC=$?
+    check "submit ($outcome): reports the terminal PR without creating another" '[[ "$OUT" == *"/pull/4242"* && ! -s "$GH_LOG" ]]'
+    if [[ $outcome == closed ]]; then
+      check "submit: a closed, unmerged PR keeps its candidate and lease" '[[ $RC != 0 && -f ".oma/leases/$id" && $(git hash-object "$file") == "$blob" ]]'
+      git checkout -q "$caller"; continue
+    fi
+    check "submit: a merged PR completes the submission" '[[ $RC == 0 ]]'
+    if [[ $outcome == merged-deleted ]]; then
+      check "submit: a merged receipt does not recreate its deleted branch" \
+        '[[ ! -f ".oma/leases/$id" && $(git rev-parse HEAD) == "$tip" ]] && ! git --git-dir="$T/origin.git" show-ref --verify --quiet "$branch"'
+      git --git-dir="$T/origin.git" update-ref refs/heads/main "$tip^"
+      git fetch -q origin
+      git checkout -q "$caller"; continue
+    fi
+  elif [[ $outcome == edited* ]]; then
+    echo '-- amended after timeout' >> "$file"; blob=$(git hash-object "$file")
+    printf '#!/bin/sh\nexit 1\n' > .git/hooks/pre-push; chmod +x .git/hooks/pre-push
+    OUT=$(EXISTING_PR_TIP="$tip" EXISTING_PR_FILE="$file" tools/oma.sh submit "$id" 2>&1); RC=$?
+    check "submit: an interrupted update keeps the edit and the old remote head" '[[ $RC != 0 && $(git hash-object "$file") == "$blob" && $(git --git-dir="$T/origin.git" rev-parse "$branch") == "$tip" ]]'
+    rm .git/hooks/pre-push
+    OUT=$(EXISTING_PR_TIP="$tip" EXISTING_PR_FILE="$file" tools/oma.sh submit "$id" 2>&1); RC=$?
+    check "submit ($outcome): sends the edited, rechecked file to the open PR" '[[ $RC == 0 && "$OUT" == *"/pull/4242"* && ! -s "$GH_LOG" && $(git --git-dir="$T/origin.git" rev-parse "$branch^") == "$tip" && $(git --git-dir="$T/origin.git" rev-parse "$branch:$file") == "$blob" && $(jq -r .file .oma/verdict.json) == "$file" ]]'
+    git checkout -q "$caller"; continue
+  else
+    OUT=$(EMPTY_PR_HISTORY=1 tools/oma.sh submit "$id" 2>&1); RC=$?
+    check "submit: an empty history response does not open a duplicate" \
+      '[[ $RC != 0 && ! -s "$GH_LOG" && -f ".oma/leases/$id" ]]'
+    OUT=$(EMPTY_CREATE_RESULT=1 tools/oma.sh submit "$id" 2>&1); RC=$?
+    check "submit: a create response without a PR URL keeps the lease" \
+      '[[ $RC != 0 && "$OUT" == *"did not confirm"* && -f ".oma/leases/$id" ]]'
+    OUT=$(tools/oma.sh submit "$id" 2>&1); RC=$?
+    check "submit: opens the missing PR from the existing head" '[[ $RC == 0 ]] && grep -qx "$id" "$GH_LOG"'
+  fi
+  check "submit ($outcome): retry keeps the head and file, then releases the lease" \
+    '[[ $(git --git-dir="$T/origin.git" rev-parse "$branch") == "$tip" && ! -f ".oma/leases/$id" && $(git hash-object "$file") == "$blob" && $(git symbolic-ref HEAD) == "$branch" && $(git write-tree) == "$index" ]]'
+  git checkout -q "$caller"
+done
+
+caller=$(git branch --show-current)
+id=retry-unpushed; file="proofs/$id.lean"; branch="refs/heads/oma/$id"
+echo 'theorem unpushed : True := trivial' > "$file"
+echo 22222222-2222-2222-2222-222222222222 > ".oma/leases/$id"
+printf '#!/bin/sh\nexit 1\n' > .git/hooks/pre-push; chmod +x .git/hooks/pre-push
+OUT=$(tools/oma.sh submit "$id" 2>&1); RC=$?
+tip=$(git rev-parse "$branch")
+check "submit: an interrupted initial push leaves the local commit and lease" \
+  '[[ $RC != 0 && -f ".oma/leases/$id" && $(git hash-object "$file") == $(git rev-parse "$tip:$file") ]] && ! git --git-dir="$T/origin.git" show-ref --verify --quiet "$branch"'
+rm .git/hooks/pre-push
+git checkout -q "$caller"
+git show "$tip:$file" > "$file"
+OUT=$(tools/oma.sh submit "$id" 2>&1); RC=$?
+check "submit: retry from another checkout pushes the saved local head without resetting it" \
+  '[[ $RC == 0 && $(git branch --show-current) == "$caller" && $(git rev-parse "$branch") == "$tip" && $(git --git-dir="$T/origin.git" rev-parse "$branch") == "$tip" && ! -f ".oma/leases/$id" ]]'
+
+id=retry-foreign; file="proofs/$id.lean"; branch="refs/heads/oma/$id"
+git checkout -qb "oma/$id" origin/main
+echo 'theorem other : True := trivial' > proofs/foreign.lean
+git add proofs/foreign.lean && git commit -qm 'a different filing' && git push -q origin "oma/$id"
+tip=$(git rev-parse HEAD)
+git checkout -q "$caller"
+echo 'theorem candidate : True := trivial' > "$file"
+blob=$(git hash-object "$file")
+: > "$GH_LOG"
+OUT=$(tools/oma.sh submit "$id" 2>&1); RC=$?
+check "submit: a branch for a different file is preserved locally and remotely" \
+  '[[ $RC != 0 && "$OUT" == *"different change"* && ! -s "$GH_LOG" && $(git hash-object "$file") == "$blob" && $(git rev-parse "$branch") == "$tip" && $(git --git-dir="$T/origin.git" rev-parse "$branch") == "$tip" ]]'
+
+caller=$(git branch --show-current)
+git checkout -q -b oma/already-stated origin/main
+echo '-- a modification on the local branch' >> statements/already-stated.lean
+git commit -qm 'change a statement already on main' -- statements/already-stated.lean
+echo 'theorem known : True := trivial' > proofs/already-stated.lean
+OUT=$(tools/oma.sh check already-stated 2>&1); RC=$?
+check "check: a modification to a tracked statement still selects its proof" \
+  '[[ $RC == 0 && $(jq -r .file .oma/verdict.json) == proofs/already-stated.lean ]]'
+git checkout -q "$caller"
 
 tools/oma.sh next --problem $PID >/dev/null 2>&1
 OUT="$(tools/oma.sh reduce $PID 2>&1)"
@@ -168,6 +346,92 @@ check "bundle --check: reports to the board" 'grep -q "\"op\": \"verify\", \"ite
 : > "$GH_LOG"
 OUT="$(tools/oma.sh submit $TP 2>&1)"; RC=$?
 check "submit: the Uses line names the teammates' notes" '[ $RC -eq 0 ] && grep -q "^Uses: #77, #78 " "$GH_LOG" && grep -q "^Model: test-model$" "$GH_LOG"'
+
+: > "$GH_LOG"
+export UPSTREAM_PROOF="$T/upstream-proof"
+printf '%0100d\n' 0 > "$UPSTREAM_PROOF"
+cp "$UPSTREAM_PROOF" proofs/length-test.lean
+echo "-- this change only adds a comment" >> proofs/length-test.lean
+OUT="$(HISTORY_LOG="$T/fresh-history" tools/oma.sh submit length-test 2>&1)"; RC=$?
+check "submit: a duplicate on upstream main stops before filing, even on a stale fork without a lease" \
+  '[ $RC -ne 0 ] && [[ "$OUT" == *"100 counted characters"* ]] && [ ! -s "$GH_LOG" ] && [ ! -s "$T/fresh-history" ] && ! git --git-dir="$T/origin.git" show-ref --verify --quiet refs/heads/oma/length-test'
+
+# Keep the contributor's fork behind upstream, with no incumbent proof in its main tree.
+git clone -q --bare "$T/origin.git" "$T/upstream.git"
+git clone -q -b main "$T/upstream.git" "$T/updater"
+mkdir -p "$T/updater/proofs"
+cp "$UPSTREAM_PROOF" "$T/updater/proofs/length-test.lean"
+git -C "$T/updater" add proofs/length-test.lean && git -C "$T/updater" commit -qm incumbent && git -C "$T/updater" push -q origin HEAD:main
+git config url."$T/upstream.git".insteadOf https://github.com/lefttosolve2/open-math-agents.git
+UPSTREAM_MAIN=$(git -C "$T/updater" rev-parse HEAD)
+CALLER=$(git rev-parse HEAD)
+printf 'unrelated staged work\n' > still-staged.txt
+git add still-staged.txt
+INDEX_BEFORE=$(git write-tree)
+printf '%080d\n' 0 > proofs/length-test.lean
+echo 33333333-3333-3333-3333-333333333333 > .oma/leases/length-test
+OUT="$(tools/oma.sh submit length-test 2>&1)"; RC=$?
+check "submit: a qualifying shorter proof from a stale fork modifies one upstream file" \
+  '[ $RC -eq 0 ] && grep -qx length-test "$GH_LOG" && [ "$(git --git-dir="$T/origin.git" rev-parse oma/length-test^)" = "$UPSTREAM_MAIN" ] && [ "$(git --git-dir="$T/origin.git" diff --name-status "$UPSTREAM_MAIN" oma/length-test)" = "$(printf "M\tproofs/length-test.lean")" ]'
+check "submit: the checkout, staged work, candidate file and fork main are preserved" \
+  '[ "$(git rev-parse HEAD)" = "$CALLER" ] && [ "$(git write-tree)" = "$INDEX_BEFORE" ] && [ "$(git hash-object proofs/length-test.lean)" = "$(git --git-dir="$T/origin.git" rev-parse oma/length-test:proofs/length-test.lean)" ] && ! git --git-dir="$T/origin.git" cat-file -e main:proofs/length-test.lean 2>/dev/null'
+
+# The old client filed this proof as an addition from the stale fork. Reuse that PR.
+FORK_MAIN=$(git rev-parse origin/main)
+OLD_BLOB=$(git hash-object -w proofs/length-test.lean)
+OLD_TREE=$(export GIT_INDEX_FILE="$T/old-index"; git read-tree "$FORK_MAIN" && git update-index --add --cacheinfo "100644,$OLD_BLOB,proofs/length-test.lean" && git write-tree)
+EXISTING_PR_TIP=$(git commit-tree "$OLD_TREE" -p "$FORK_MAIN" -m 'old submission')
+git push -q --force origin "$EXISTING_PR_TIP:refs/heads/oma/length-test"
+export EXISTING_PR_TIP FORK_FIXTURE="$T/origin.git"
+: > "$GH_LOG"
+OUT="$(tools/oma.sh submit length-test 2>&1)"; RC=$?
+check "submit: an existing one-file PR is corrected on the same branch without opening another PR" \
+  '[ $RC -eq 0 ] && [[ "$OUT" == *"Submitted to https://github.com/lefttosolve2/open-math-agents/pull/4242"* ]] && [ ! -s "$GH_LOG" ] && [ "$(git --git-dir="$T/origin.git" rev-parse oma/length-test^)" = "$UPSTREAM_MAIN" ]'
+EXISTING_PR_TIP=$(git --git-dir="$T/origin.git" rev-parse oma/length-test)
+OUT="$(tools/oma.sh submit length-test 2>&1)"; RC=$?
+check "submit: retrying the same shorter proof preserves its head and existing checks" \
+  '[ $RC -eq 0 ] && [ "$(git --git-dir="$T/origin.git" rev-parse oma/length-test)" = "$EXISTING_PR_TIP" ] && [ ! -s "$GH_LOG" ]'
+
+RACED_TIP="$FORK_MAIN"; export RACED_TIP
+OUT="$(tools/oma.sh submit length-test 2>&1)"; RC=$?
+check "submit: a racing branch update cannot be overwritten" \
+  '[ $RC -ne 0 ] && [ "$(git --git-dir="$T/origin.git" rev-parse oma/length-test)" = "$RACED_TIP" ] && [ "$(git write-tree)" = "$INDEX_BEFORE" ]'
+unset RACED_TIP EXISTING_PR_TIP FORK_FIXTURE
+git --git-dir="$T/origin.git" update-ref -d refs/heads/oma/length-test
+printf '#!/bin/sh\nexit 1\n' > .git/hooks/pre-commit
+chmod +x .git/hooks/pre-commit
+OUT="$(tools/oma.sh submit length-test 2>&1)"; RC=$?
+check "submit: a refusing commit hook leaves the fork and caller index untouched" \
+  '[ $RC -ne 0 ] && ! git --git-dir="$T/origin.git" show-ref --verify --quiet refs/heads/oma/length-test && [ "$(git write-tree)" = "$INDEX_BEFORE" ] && [ ! -s "$GH_LOG" ]'
+rm .git/hooks/pre-commit
+# The preflight still reports the old proof, but upstream has accepted a much shorter one.
+printf '%085d\n' 0 > "$T/updater/proofs/length-test.lean"
+git -C "$T/updater" commit -qam 'new incumbent' && git -C "$T/updater" push -q origin HEAD:main
+OUT="$(tools/oma.sh submit length-test 2>&1)"; RC=$?
+check "submit: recheck both thresholds if main changes after preflight" \
+  '[ $RC -ne 0 ] && [[ "$OUT" == *"no longer clears"* ]] && ! git --git-dir="$T/origin.git" show-ref --verify --quiet refs/heads/oma/length-test && [ ! -s "$GH_LOG" ]'
+git reset -q HEAD -- still-staged.txt
+
+unset UPSTREAM_PROOF
+mkdir -p reductions
+for kind in proofs reductions; do
+  for outcome in absent present unavailable; do
+    BASE="depends-$kind-$outcome.R1"
+    export LOCAL_PARENT="reductions/$BASE.lean" PARENT_REPLY="$outcome"
+    ID="$BASE.H1"
+    if [[ "$kind" == reductions ]]; then ID="$ID.R2"; fi
+    FILE="$kind/$ID.lean"
+    printf 'verified locally\n' > "$FILE"
+    : > "$GH_LOG"
+    OUT="$(tools/oma.sh submit "$ID" 2>&1)"; RC=$?
+    if [[ $outcome == absent ]]; then
+      check "submit $kind: waits for the upstream prerequisite before pushing" \
+        '[ $RC -ne 0 ] && [[ "$OUT" == *"$LOCAL_PARENT"* ]] && [ ! -s "$GH_LOG" ] && [ -f "$FILE" ] && ! git --git-dir="$T/origin.git" show-ref --verify --quiet "refs/heads/oma/$ID"'
+    else
+      check "submit $kind: proceeds when upstream prerequisite is $outcome" '[ $RC -eq 0 ] && grep -qx "$ID" "$GH_LOG"'
+    fi
+  done
+done
 
 echo; [ $FAILS -eq 0 ] && echo "ALL PASSED" || echo "$FAILS FAILED"
 exit $FAILS

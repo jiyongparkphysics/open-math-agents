@@ -43,10 +43,8 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a335756.main := by
     · obtain ⟨m, rfl⟩ : ∃ m, n = m + 6 := ⟨n - 6, by omega⟩
       have hq : ((a (m + 6) : ℤ) : ℚ) = ((2 * a (m + 3) - a m : ℤ) : ℚ) := by rw [recur]
       push_cast at hq
-      simp only [show 0 ≤ m + 6 by omega, show 3 ≤ m + 6 by omega, show 6 ≤ m + 6 by omega,
-        ↓reduceIte, show m + 6 - 0 = m + 6 by omega, show m + 6 - 3 = m + 3 by omega,
-        show m + 6 - 6 = m by omega, show m + 6 ≠ 0 by omega, show m + 6 ≠ 2 by omega,
-        show m + 6 ≠ 3 by omega, show m + 6 ≠ 4 by omega, show m + 6 ≠ 5 by omega]
+      simp only [↓reduceIte, show m + 6 ≠ 2 by omega,
+        show m + 6 ≠ 3 by omega, show m + 6 ≠ 4 by omega, show m + 6 ≠ 5 by omega, Nat.reduceLeDiff, Nat.reduceSubDiff, Nat.reduceEqDiff]
       linarith
   · obtain ⟨m, rfl⟩ : ∃ m, n = m + 6 := ⟨n - 6, by omega⟩
     rw [show m + 6 - 3 = m + 3 by omega, show m + 6 - 6 = m by omega]

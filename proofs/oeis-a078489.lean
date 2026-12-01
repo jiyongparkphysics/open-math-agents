@@ -1,190 +1,204 @@
 import OMAStatements.S_oeis_a078489
-import Mathlib
 
-namespace LTS_A078489
+/-!
+Proof of Stephan's A078489/A003258 identity, using the non-strict threshold
+in the source's program and table. Sources: https://oeis.org/A078489 and
+https://oeis.org/A003258. Credit: @rgoldman73-dev (Codex).
 
+The binomial comparison is equivalent to Q(n,m)≥0, m=j+n-1, where
+Q(n,m)=m²-nm-n²+m-n. Put a=floor(nφ), f=nφ-a, and
+z=φ-1+(3-φ)f. Then Q(n,a)=nφ(1-z)+f²-f. Since 0<f<1 and Q is integral,
+its sign determines whether z<1 or z>1. The desired index is a or a+1.
+This also establishes the least binomial threshold by monotonicity of Q.
+-/
+
+namespace A078489Proof
 open OMA.S_oeis_a078489
+open scoped goldenRatio
 
-noncomputable def Q (n x : ℝ) : ℝ := x^2 + (n-1)*x - n*(n+1)
+def Q (n m : ℤ) : ℤ := m^2-n*m-n^2+m-n
 
-theorem choose_product (n j : ℕ) (hn : 0 < n) (hj : 2 ≤ j) :
-    Nat.choose n j * (j*(j-1)) = Nat.choose (n-1) (j-2) * (n*(n+1-j)) := by
-  have h1 := Nat.add_one_mul_choose_eq (n-1) (j-1)
-  rw [show n-1+1=n by omega, show j-1+1=j by omega] at h1
-  have h2 := Nat.choose_succ_right_eq (n-1) (j-2)
-  rw [show j-2+1=j-1 by omega, show n-1-(j-2)=n+1-j by omega] at h2
-  calc
-    _ = (Nat.choose n j * j)*(j-1) := by ring
-    _ = n * (Nat.choose (n-1) (j-1)*(j-1)) := by rw [← h1]; ring
-    _ = _ := by rw [h2]; ring
+lemma choose_threshold (n j : ℕ) (hn : 0<n) (hj : 2≤j) (hjn : j≤n+1) :
+    Nat.choose n j ≤ Nat.choose (n-1) (j-2) ↔ 0≤Q n (j+n-1:ℕ) := by
+  have hQ : Q n (j+n-1:ℕ) = (j:ℤ)*(j-1)-(n:ℤ)*(n-j+1) := by
+    dsimp [Q]
+    rw [Nat.cast_sub (by omega : 1≤j+n)]
+    push_cast
+    ring
+  rw [hQ]
+  by_cases h : j=n+1
+  · subst j
+    simp only [Nat.choose_eq_zero_of_lt (by omega : n<n+1), zero_le,
+      true_iff, Nat.cast_add, Nat.cast_one]
+    nlinarith [sq_nonneg (n:ℤ)]
+  · have hjn' : j≤n := by omega
+    have h1 := Nat.add_one_mul_choose_eq (n-1) (j-1)
+    rw [Nat.sub_add_cancel (by omega : 1≤n),Nat.sub_add_cancel (by omega : 1≤j)] at h1
+    have h2 := Nat.choose_succ_right_eq (n-1) (j-2)
+    rw [show j-2+1=j-1 by omega,show n-1-(j-2)=n-j+1 by omega] at h2
+    zify at h1 h2
+    push_cast [Nat.cast_sub (by omega : 1≤j), Nat.cast_sub hjn'] at h2
+    have cross : (Nat.choose n j:ℤ)*((j:ℤ)*(j-1)) =
+        (Nat.choose (n-1) (j-2):ℤ)*((n:ℤ)*(n-j+1)) := by
+      linear_combination -((j:ℤ)-1)*h1+(n:ℤ)*h2
+    have hpos : (0:ℤ)<Nat.choose n j := by exact_mod_cast Nat.choose_pos hjn'
+    have hL : (0:ℤ)<(n:ℤ)*(n-j+1) := mul_pos (by omega) (by omega)
+    rw [← Nat.cast_le (α := ℤ), ← mul_le_mul_iff_left₀ hL, ← cross,
+      mul_le_mul_iff_right₀ hpos]
+    omega
 
-theorem qualifies (n j : ℕ) (hn : 0 < n) (hj : 2 ≤ j) (hjn : j ≤ n+1) :
-    Nat.choose n j ≤ Nat.choose (n-1) (j-2) ↔ 0 ≤ Q n j := by
-  have hpositive := Nat.choose_pos (show j-2 ≤ n-1 by omega)
-  have hf : 0 < j*(j-1) := Nat.mul_pos (by omega) (by omega)
-  have cast_bound :
-      (((n*(n+1-j) : ℕ) : ℝ) ≤ ((j*(j-1) : ℕ) : ℝ)) ↔ 0 ≤ Q n j := by
-    push_cast [Nat.cast_sub hjn, Nat.cast_sub (by omega : 1 ≤ j)]
-    unfold Q
-    constructor <;> intro h <;> linarith
-  calc
-    _ ↔ Nat.choose n j * (j*(j-1)) ≤ Nat.choose (n-1) (j-2) * (j*(j-1)) :=
-      (mul_le_mul_iff_of_pos_right hf).symm
-    _ ↔ Nat.choose (n-1) (j-2) * (n*(n+1-j)) ≤ Nat.choose (n-1) (j-2) * (j*(j-1)) := by
-      rw [choose_product n j hn hj]
-    _ ↔ n*(n+1-j) ≤ j*(j-1) := mul_le_mul_iff_of_pos_left hpositive
-    _ ↔ _ := by exact_mod_cast cast_bound
+lemma Q_factor (n m : ℤ) :
+    (Q n m:ℝ) = ((m:ℝ)-φ*n)*((m:ℝ)+(φ-1)*n)+m-n := by
+  dsimp [Q]
+  push_cast
+  linear_combination (n:ℝ)^2 * Real.goldenRatio_sq
 
-theorem q_mono (n x y : ℝ) (hn : 1 ≤ n) (hx : 0 ≤ x) (hxy : x ≤ y) :
-    Q n x ≤ Q n y := by
-  have h1 := mul_nonneg (sub_nonneg.mpr hxy) (show 0 ≤ y+x by linarith)
-  have h2 := mul_nonneg (sub_nonneg.mpr hn) (sub_nonneg.mpr hxy)
-  unfold Q
-  nlinarith
-
-theorem q_value (n α d : ℝ) (hα : α^2+α=1) :
-    Q n (α*n+d) = n*((1+2*α)*d-(1+α))+d^2-d := by
-  unfold Q
-  linear_combination n^2*hα
-
-theorem least (n j : ℕ) (hn : 0 < n) (hlo : 2 ≤ j) (hhi : j ≤ n+1)
-    (hq : 0 ≤ Q n j) (hprev : Q n (j-1 : ℕ) < 0) : IsLeast (thresholdIndices n) j := by
-  refine ⟨⟨hlo, hhi, (qualifies n j hn hlo hhi).mpr hq⟩, ?_⟩
-  intro x hx
-  change 2≤x ∧ x≤n+1 ∧ Nat.choose n x ≤ Nat.choose (n-1) (x-2) at hx
-  change j ≤ x
-  by_contra! h
-  have hm : (x:ℝ) ≤ ((j-1:ℕ):ℝ) := by exact_mod_cast (show x ≤ j-1 by omega)
-  have hn' : 1 ≤ (n:ℝ) := by exact_mod_cast (show 1 ≤ n by omega)
-  have hbad := (q_mono n x (j-1:ℕ) hn' (by positivity) hm).trans_lt hprev
-  exact (not_lt_of_ge ((qualifies n x hn hx.1 hx.2.1).mp hx.2.2)) hbad
-
-set_option maxHeartbeats 800000 in
-theorem identity (n : ℕ) (hn : 0<n) :
-    ∃ j : ℕ, IsLeast (thresholdIndices n) j ∧
-      complementaryBeatty (j+n-1) = hofstadterG (upperBeatty n) := by
-  let α : ℝ := (Real.sqrt 5-1)/2
-  have hs : (Real.sqrt 5)^2 = 5 := Real.sq_sqrt (by norm_num)
-  have hs0 := Real.sqrt_nonneg (5:ℝ)
-  have hα0 : 0 < α := by dsimp [α]; nlinarith
-  have hα1 : α < 1 := by dsimp [α]; nlinarith
-  have hα : α^2+α=1 := by
-    dsimp [α]
-    linear_combination (1/4:ℝ)*hs
-  have hnR : 0 < (n:ℝ) := by exact_mod_cast hn
-  have hn1 : 1 ≤ (n:ℝ) := by exact_mod_cast (show 1≤n by omega)
-  let r : ℕ := ⌊α*(n:ℝ)⌋₊
-  let p : ℝ := α*n-r
-  let g : ℝ := α+(2-α)*p
-  let s : ℕ := n+2*r
-  have hrle : (r:ℝ) ≤ α*n := Nat.floor_le (by positivity)
-  have hrhi : α*n < (r:ℝ)+1 := Nat.lt_floor_add_one _
-  have hp0 : 0 ≤ p := by dsimp [p]; linarith
-  have hp1 : p < 1 := by dsimp [p]; linarith
-  have hr : (r:ℝ) = α*n-p := by dsimp [p]; ring
-  have hrlt : r < n := by
-    exact_mod_cast hrle.trans_lt (mul_lt_of_lt_one_left hnR hα1)
-  have hbpos : 0 < 2-α := by linarith
-  have hg0 : 0 ≤ g := by dsimp [g]; linarith [mul_nonneg hbpos.le hp0]
-  have hg2 : g < 2 := by dsimp [g]; linarith [mul_lt_of_lt_one_right hbpos hp1]
-  have hpα0 : 0 ≤ α*p := mul_nonneg hα0.le hp0
-  have hpα1 : α*p < α := mul_lt_of_lt_one_right hα0 hp1
-  have hu : upperBeatty n = 3*n+r := by
+lemma beatty_quadratic (n : ℕ) (hn : 0<n) :
+    ∃ m : ℕ, n + 1 ≤ m ∧ m ≤ 2*n ∧ 0 ≤ Q n m ∧ Q n (m-1:ℕ) < 0 ∧
+      complementaryBeatty m = hofstadterG (upperBeatty n) := by
+  let a : ℕ := ⌊(n:ℝ)*φ⌋₊
+  let f : ℝ := (n:ℝ)*φ-a
+  let L : ℕ := 2*a-n
+  let z : ℝ := φ-1+(3-φ)*f
+  have hnR : (0:ℝ)<n := by exact_mod_cast hn
+  have hφ0 := Real.goldenRatio_pos
+  have hφ1 := Real.one_lt_goldenRatio
+  have hφ2 := Real.goldenRatio_lt_two
+  have ha0 : (a:ℝ)≤(n:ℝ)*φ := Nat.floor_le (by positivity)
+  have ha1 : (n:ℝ)*φ<(a:ℝ)+1 := Nat.lt_floor_add_one _
+  have hane : (n:ℝ)*φ≠(a:ℝ) := by
+    have h := Real.goldenRatio_irrational.natCast_mul (show n≠0 by omega)
+    simpa using h.ne_rational (a:ℤ) 1
+  have hf0 : 0<f := sub_pos.mpr (lt_of_le_of_ne ha0 hane.symm)
+  have hf1 : f<1 := by dsimp [f]; linarith
+  have han : n≤a := by
+    apply Nat.le_floor
+    nlinarith
+  have ha2R : (a:ℝ)<2*n := by nlinarith
+  have ha2 : a<2*n := by exact_mod_cast ha2R
+  have hL : (L:ℝ)=2*(a:ℝ)-n := by
+    dsimp [L]
+    push_cast [Nat.cast_sub (by omega : n≤2*a)]
+    rfl
+  have hupper : upperBeatty n = 2*n+a := by
     unfold upperBeatty
-    rw [show (5+Real.sqrt 5)/2 = 3+α by dsimp [α]; ring]
+    rw [show (5+Real.sqrt 5)/2 = φ+2 by dsimp [Real.goldenRatio]; ring]
     apply (Nat.floor_eq_iff (by positivity)).mpr
     push_cast
     constructor <;> nlinarith
-  have hG : ((upperBeatty n:ℝ)+1)/((1+Real.sqrt 5)/2) = (s:ℝ)+g := by
-    rw [hu, show (1+Real.sqrt 5)/2 = 1+α by dsimp [α]; ring]
-    apply (div_eq_iff (by positivity : 1+α ≠ 0)).mpr
-    dsimp [s,g]
-    push_cast
-    rw [hr]
-    linear_combination (p-1-2*(n:ℝ))*hα
-  have hb : (5-Real.sqrt 5)/2 = 2-α := by dsimp [α]; ring
-  have hC : (((n+r:ℕ):ℝ)*((5-Real.sqrt 5)/2)) = (s:ℝ)+α*p := by
-    dsimp [s]
-    rw [hb]
-    push_cast
-    rw [hr]
-    linear_combination -(n:ℝ)*hα
-  have hC0 : complementaryBeatty (n+r) = s := by
+  have hprod : (a:ℝ)*(3-φ) = (L:ℝ)+(φ-1)*f := by
+    rw [hL]
+    dsimp [f]
+    linear_combination -(n:ℝ)*Real.goldenRatio_sq
+  have hcf0 : 0≤(φ-1)*f := mul_nonneg (by linarith) hf0.le
+  have hcf1 : (φ-1)*f<φ-1 := by nlinarith
+  have hcomp0 : complementaryBeatty a=L := by
     unfold complementaryBeatty
-    rw [hC]
+    rw [show (5-Real.sqrt 5)/2=3-φ by dsimp [Real.goldenRatio]; ring,hprod]
     apply (Nat.floor_eq_iff (by positivity)).mpr
     constructor <;> linarith
-  have hC1 : complementaryBeatty (n+r+1) = s+1 := by
+  have hcomp1 : complementaryBeatty (a+1)=L+1 := by
     unfold complementaryBeatty
-    rw [show (((n+r+1:ℕ):ℝ)*((5-Real.sqrt 5)/2)) =
-        (((n+r:ℕ):ℝ)*((5-Real.sqrt 5)/2))+(2-α) by push_cast; rw [hb]; ring, hC]
-    apply (Nat.floor_eq_iff (by linarith [show 0 ≤ (s:ℝ) by positivity])).mpr
+    rw [show (5-Real.sqrt 5)/2=3-φ by dsimp [Real.goldenRatio]; ring]
+    push_cast
+    rw [add_mul,one_mul,hprod]
+    apply (Nat.floor_eq_iff' (by omega)).mpr
     push_cast
     constructor <;> linarith
-  have hq0 : Q n r < 0 := by
-    apply (q_mono n r (α*n) hn1 (by positivity) hrle).trans_lt
-    have h := q_value (n:ℝ) α 0 hα
-    norm_num at h
-    rw [h]
-    have hh : 0 < (n:ℝ)*(1+α) := by positivity
-    linarith
-  have hq1 : Q n ((r+1:ℕ):ℝ) = (n:ℝ)*(1+α)*(1-g)-p*(1-p) := by
+  have hg : ((upperBeatty n:ℝ)+1)/φ=(L:ℝ)+z := by
+    apply (div_eq_iff (ne_of_gt hφ0)).2
+    rw [hupper,hL]
     push_cast
-    rw [show (r:ℝ)+1=α*n+(1-p) by rw [hr]; ring, q_value _ _ _ hα]
-    dsimp [g]
-    linear_combination (n:ℝ)*(1-p)*hα
-  have hq2 : 0 ≤ Q n ((r+2:ℕ):ℝ) := by
-    have hm : α*n+1 ≤ ((r+2:ℕ):ℝ) := by push_cast; rw [hr]; linarith
-    have h := q_value (n:ℝ) α 1 hα
-    have hbase : 0 ≤ Q n (α*n+1) := by
-      rw [h]
-      have hh : 0 ≤ (n:ℝ)*α := by positivity
-      nlinarith
-    exact hbase.trans (q_mono n (α*n+1) (r+2:ℕ) hn1 (by positivity) hm)
-  by_cases hsmall : g < 1
-  · have hleading : 0 ≤ (n:ℝ)*(1+α)*(1-g) := mul_nonneg (by positivity) (by linarith)
-    have hloss : p*(1-p) < 1 := by nlinarith [sq_nonneg p]
-    have hround : -1 < Q n ((r+1:ℕ):ℝ) := by rw [hq1]; linarith
-    let z : ℤ := ((r+1:ℕ):ℤ)^2 + ((n:ℤ)-1)*((r+1:ℕ):ℤ) - (n:ℤ)*((n:ℤ)+1)
-    have hz : (z:ℝ) = Q n ((r+1:ℕ):ℝ) := by dsimp [z,Q]; push_cast; ring
-    have hz' : (-1:ℤ) < z := by exact_mod_cast (show (-1:ℝ) < (z:ℝ) by rwa [hz])
-    have hqual : 0 ≤ Q n ((r+1:ℕ):ℝ) := by
-      rw [← hz]
-      exact_mod_cast (show 0 ≤ z by omega)
-    have hlo : 2 ≤ r+1 := by
-      by_contra! h
-      have he : r+1=1 := by omega
-      rw [he] at hqual
-      norm_num [Q] at hqual
-      nlinarith [mul_pos hnR hnR]
-    refine ⟨r+1, least n (r+1) hn hlo (by omega) hqual (by simpa using hq0), ?_⟩
-    rw [show r+1+n-1=n+r by omega, hC0]
-    unfold hofstadterG
-    rw [hG]
-    symm
-    apply (Nat.floor_eq_iff (by positivity)).mpr
-    constructor <;> linarith
-  · have hge : 1 ≤ g := le_of_not_gt hsmall
-    have hp : 0 < p := by
-      by_contra! h
-      have : p = 0 := le_antisymm h hp0
-      simp [g, this] at hge
+    dsimp [z,f]
+    linear_combination ((n:ℝ)*φ-2*n-a-1)*Real.goldenRatio_sq
+  have hz0 : 0<z := by dsimp [z]; nlinarith
+  have hz2 : z<2 := by dsimp [z]; nlinarith
+  have hqexpr : (Q n a:ℝ) = (n:ℝ)*φ*(1-z)+f^2-f := by
+    dsimp [Q,z,f]
+    push_cast
+    linear_combination ((n:ℝ)+(n:ℝ)*a-(n:ℝ)^2*(φ-1))*Real.goldenRatio_sq
+  have hqa : Q n a < (n:ℤ) := by
+    have hfac : ((a:ℝ)-φ*n)*((a:ℝ)+(φ-1)*n)≤0 :=
+      mul_nonpos_of_nonpos_of_nonneg (by nlinarith) (by positivity)
+    have h : (Q n a:ℝ)<(n:ℝ) := by
+      rw [Q_factor]
+      push_cast
       linarith
-    have hleading : (n:ℝ)*(1+α)*(1-g) ≤ 0 :=
-      mul_nonpos_of_nonneg_of_nonpos (by positivity) (by linarith)
-    have hloss : 0 < p*(1-p) := mul_pos hp (by linarith)
-    have hqbad : Q n ((r+1:ℕ):ℝ) < 0 := by rw [hq1]; linarith
-    refine ⟨r+2, least n (r+2) hn (by omega) (by omega) hq2 (by simpa using hqbad), ?_⟩
-    rw [show r+2+n-1=n+r+1 by omega, hC1]
-    unfold hofstadterG
-    rw [hG]
-    symm
-    apply (Nat.floor_eq_iff (by positivity)).mpr
-    push_cast
-    constructor <;> linarith
+    exact_mod_cast h
+  have hqprev : Q n (a-1:ℕ)<0 := by
+    have hanZ : (n:ℤ)≤a := by omega
+    dsimp [Q] at hqa ⊢
+    push_cast [Nat.cast_sub (by omega : 1≤a)]
+    nlinarith
+  have hqnext : 0≤Q n (a+1:ℕ) := by
+    have hfac : 0≤((a:ℝ)+1-φ*n)*((a:ℝ)+1+(φ-1)*n) :=
+      mul_nonneg (by nlinarith) (by positivity)
+    have h : (0:ℝ)≤(Q n (a+1:ℕ):ℝ) := by
+      rw [Q_factor]
+      push_cast
+      have hanR : (n:ℝ)≤a := by exact_mod_cast han
+      linarith
+    exact_mod_cast h
+  by_cases hq : 0≤Q n a
+  · have hz1 : z<1 := by
+      by_contra hz
+      have hmul : (n:ℝ)*φ*(1-z)≤0 := mul_nonpos_of_nonneg_of_nonpos (by positivity) (by linarith)
+      have hqR : (0:ℝ)≤(Q n a:ℝ) := by exact_mod_cast hq
+      nlinarith
+    have hG : hofstadterG (upperBeatty n)=L := by
+      change ⌊((upperBeatty n:ℝ)+1)/φ⌋₊=L
+      rw [hg]
+      apply (Nat.floor_eq_iff (by positivity)).mpr
+      constructor <;> linarith
+    have hna : n+1≤a := by
+      by_contra h
+      have hae : a=n := by omega
+      rw [hae] at hq
+      dsimp [Q] at hq
+      have hnZ : (0:ℤ)<n := by exact_mod_cast hn
+      nlinarith
+    exact ⟨a,hna,by omega,hq,hqprev,hcomp0.trans hG.symm⟩
+  · have hz1 : 1<z := by
+      by_contra hz
+      have hmul : 0≤(n:ℝ)*φ*(1-z) := mul_nonneg (by positivity) (by linarith)
+      have hqZ : Q n a≤-1 := by omega
+      have hqR : (Q n a:ℝ)≤-1 := by exact_mod_cast hqZ
+      nlinarith [sq_nonneg f]
+    have hG : hofstadterG (upperBeatty n)=L+1 := by
+      change ⌊((upperBeatty n:ℝ)+1)/φ⌋₊=L+1
+      rw [hg]
+      apply (Nat.floor_eq_iff (by positivity)).mpr
+      push_cast
+      constructor <;> linarith
+    refine ⟨a+1,by omega,by omega,hqnext,?_,hcomp1.trans hG.symm⟩
+    simpa using (lt_of_not_ge hq)
 
-end LTS_A078489
+lemma Q_mono (n x y : ℤ) (hn : 0≤n) (hx : n≤x) (hxy : x≤y) :
+    Q n x ≤ Q n y := by
+  dsimp [Q]
+  nlinarith [mul_nonneg (sub_nonneg.mpr hxy) (show 0≤x+y-n+1 by omega)]
 
-open OMA.S_oeis_a078489 in
+lemma least_threshold (n m : ℕ) (hn : 0<n) (hnm : n + 1 ≤ m) (hm : m ≤ 2*n)
+    (hq : 0≤Q n m) (hprev : Q n (m-1:ℕ)<0) :
+    IsLeast (thresholdIndices n) (m-n+1) := by
+  have hj2 : 2 ≤ m-n+1 := by omega
+  have hjn : m-n+1≤n+1 := by omega
+  have he : m-n+1+n-1=m := by omega
+  constructor
+  · refine ⟨hj2,hjn,?_⟩
+    apply (choose_threshold n (m-n+1) hn hj2 hjn).mpr
+    simpa [he] using hq
+  · rintro k ⟨hk2,hkn,hkc⟩
+    by_contra h
+    have hqk := (choose_threshold n k hn hk2 hkn).mp hkc
+    have hmono := Q_mono (n:ℤ) (k+n-1:ℕ) (m-1:ℕ) (by positivity)
+      (by omega) (by omega)
+    linarith
+
+end A078489Proof
+
 theorem OMA.solution : type_of% @OMA.S_oeis_a078489.main := by
-  exact LTS_A078489.identity
+  intro n hn
+  obtain ⟨m,hnm,hm,hq,hprev,hb⟩ := A078489Proof.beatty_quadratic n hn
+  refine ⟨m-n+1,A078489Proof.least_threshold n m hn hnm hm hq hprev,?_⟩
+  simpa [show m-n+1+n-1=m by omega] using hb

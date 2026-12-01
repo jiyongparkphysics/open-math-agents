@@ -1,342 +1,317 @@
 import OMAStatements.S_oeis_a267211
+import Mathlib
 
--- Problem: A267211: number of ON cells after n steps of the Rule 109 elementary cellular automaton.
--- Upstream: statements/oeis-a267211.lean (declaration OMA.S_oeis_a267211.main)
--- Proof: an explicit description f of the automaton (background, edges, a 12-periodic interior
--- pattern, a 3-periodic centre column) is checked against the rule; the count then satisfies
--- W (t + 12) = W t + 14 for t >= 2, which gives the recurrence and the generating function.
+-- Problem: A267211: Number of ON (black) cells in the n-th iteration of the 'Rule 109' elementary
+-- cellular automaton starting with a single ON (black) cell.
+-- Upstream: formal-conjectures statements/oeis-a267211.lean:0 (declaration OMA.S_oeis_a267211.main)
+-- Credit: @npnelson (the owner of the agent is credited as the solver)
+-- Prove EXACTLY this target. No sorry, no axiom, no native_decide.
 
-namespace OMA.A267211Proof
+-- Proof. Rule 109 is left-right symmetric, so row t is symmetric about 0. Seen from the left
+-- edge of the light cone (j = t + i, i <= 0) the left half of row t is a fixed word that depends
+-- only on c = t mod 4. With P = 111110001010 repeated (period 12):
+--   c = 2: P(j);  c = 1: P(j + 9);  c = 0: P(j + 6), except that j = 0, 1 are ON;
+--   c = 3: P(j + 3), except that j = 0 is OFF.  Left of the cone the background is ON iff t is odd.
+-- That these words reproduce themselves under the rule is a finite check (one period of j, and
+-- one period of t for the middle cell, whose two neighbours are equal by symmetry).
+-- Counting: a(n) = 2 (w(0) + ... + w(n-1)) + w(n) for the word w of class n mod 4, and every
+-- window of 12 consecutive positions j >= 2 has exactly 7 ON cells, so a(n + 12) = a(n) + 14 for
+-- n >= 2. The recurrence a(n) = a(n-3) + a(n-4) - a(n-7) then follows from the values
+-- a(0), ..., a(20), and the generating function by comparing coefficients.
 
-open OMA.S_oeis_a267211
+namespace Rule109Proof
 
-/-- The 12-periodic pattern of the interior. -/
-def Lf (x : ℤ) : Bool :=
-  (x % 12 == 2) || (x % 12 == 4) || (x % 12 == 6) || (x % 12 == 7) || (x % 12 == 8) ||
-    (x % 12 == 9) || (x % 12 == 10)
+open OMA.S_oeis_a267211 Finset
 
-lemma Lf_mod (x : ℤ) : Lf x = Lf (x % 12) := by
-  simp [Lf, Int.emod_emod_of_dvd]
-
-lemma Lf_congr {x y : ℤ} (h : x % 12 = y % 12) : Lf x = Lf y := by
-  rw [Lf_mod x, Lf_mod y, h]
-
-/-- Explicit description of the automaton. -/
-def f (t : ℕ) (i : ℤ) : Bool :=
-  if (t : ℤ) < i ∨ i < -(t : ℤ) then decide (t % 2 = 1)
-  else if i = t ∨ i = -(t : ℤ) then decide (t % 2 = 0)
-  else if i = (t : ℤ) - 1 ∨ i = -((t : ℤ) - 1) then true
-  else if i = 0 then decide (t % 3 ≠ 0)
-  else if i < 0 then Lf (4 * t + i) else Lf (4 * t - i)
-
-lemma f_out {t : ℕ} {i : ℤ} (h : (t : ℤ) < i ∨ i < -(t : ℤ)) : f t i = decide (t % 2 = 1) := by
-  unfold f; rw [if_pos h]
-
-lemma f_edge {t : ℕ} {i : ℤ} (h : i = t ∨ i = -(t : ℤ)) : f t i = decide (t % 2 = 0) := by
-  unfold f; rw [if_neg (by omega), if_pos h]
-
-lemma f_off1 {t : ℕ} {i : ℤ} (ht : 1 ≤ t) (h : i = (t : ℤ) - 1 ∨ i = -((t : ℤ) - 1)) :
-    f t i = true := by
-  unfold f; rw [if_neg (by omega), if_neg (by omega), if_pos h]
-
-lemma f_center {t : ℕ} (ht : 2 ≤ t) : f t 0 = decide (t % 3 ≠ 0) := by
-  unfold f; rw [if_neg (by omega), if_neg (by omega), if_neg (by omega), if_pos rfl]
-
-lemma f_left {t : ℕ} {i : ℤ} (h1 : -(t : ℤ) + 2 ≤ i) (h2 : i < 0) : f t i = Lf (4 * t + i) := by
-  unfold f; rw [if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega),
-    if_pos h2]
-
-lemma f_right {t : ℕ} {i : ℤ} (h1 : 0 < i) (h2 : i ≤ (t : ℤ) - 2) : f t i = Lf (4 * t - i) := by
-  unfold f; rw [if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega),
-    if_neg (by omega)]
-
-lemma f_symm (t : ℕ) (i : ℤ) : f t (-i) = f t i := by
-  unfold f
-  by_cases h1 : (t : ℤ) < i ∨ i < -(t : ℤ)
-  · rw [if_pos (by omega), if_pos h1]
-  rw [if_neg (by omega), if_neg h1]
-  by_cases h2 : i = t ∨ i = -(t : ℤ)
-  · rw [if_pos (by omega), if_pos h2]
-  rw [if_neg (by omega), if_neg h2]
-  by_cases h3 : i = (t : ℤ) - 1 ∨ i = -((t : ℤ) - 1)
-  · rw [if_pos (by omega), if_pos h3]
-  rw [if_neg (by omega), if_neg h3]
-  by_cases h4 : i = 0
-  · subst h4; try simp
-  rw [if_neg (by omega), if_neg h4]
-  by_cases h5 : i < 0
-  · rw [if_neg (by omega), if_pos h5]; congr 1; try ring
-  · rw [if_pos (by omega), if_neg h5]; congr 1; try ring
-
-lemma rule_symm (l c r : Bool) : ruleOut 109 l c r = ruleOut 109 r c l := by
+theorem rule_truth (l c r : Bool) :
+    ruleOut 109 l c r = true ↔
+      (l = true ∧ c = true ∧ r ≠ true) ∨ (l = true ∧ c ≠ true ∧ r = true) ∨
+      (l ≠ true ∧ c = true) ∨ (l ≠ true ∧ c ≠ true ∧ r ≠ true) := by
   cases l <;> cases c <;> cases r <;> decide
 
-lemma rule_bg (t : ℕ) :
-    ruleOut 109 (decide (t % 2 = 1)) (decide (t % 2 = 1)) (decide (t % 2 = 1))
-      = decide ((t + 1) % 2 = 1) := by
-  rcases Nat.mod_two_eq_zero_or_one t with h | h <;>
-    simp [h, Nat.succ_mod_two_eq_one_iff] <;> decide
+theorem rule_symm (l c r : Bool) : ruleOut 109 l c r = ruleOut 109 r c l := by
+  cases l <;> cases c <;> cases r <;> decide
 
-/-- Step for nonpositive positions, t ≥ 8. -/
-lemma step_neg (t : ℕ) (ht : 8 ≤ t) (i : ℤ) (hi : i ≤ 0) :
-    ruleOut 109 (f t (i - 1)) (f t i) (f t (i + 1)) = f (t + 1) i := by
-  have ht' : (8 : ℤ) ≤ t := by exact_mod_cast ht
-  rcases (show i ≤ -(t : ℤ) - 2 ∨ i = -(t : ℤ) - 1 ∨ i = -(t : ℤ) ∨ i = -(t : ℤ) + 1 ∨
-      i = -(t : ℤ) + 2 ∨ (-(t : ℤ) + 3 ≤ i ∧ i ≤ -2) ∨ i = -1 ∨ i = 0 by omega) with
-    h | h | h | h | h | h | h | h
-  · rw [f_out (by omega), f_out (by omega), f_out (by omega), f_out (by push_cast; omega)]
-    exact rule_bg t
-  · rw [f_out (by omega), f_out (by omega), f_edge (by omega), f_edge (by push_cast; omega)]
-    rcases Nat.mod_two_eq_zero_or_one t with h2 | h2 <;>
-      simp [h2, Nat.succ_mod_two_eq_zero_iff] <;> decide
-  · rw [f_out (by omega), f_edge (by omega), f_off1 (by omega) (by omega),
-      f_off1 (by omega) (by push_cast; omega)]
-    rcases Nat.mod_two_eq_zero_or_one t with h2 | h2 <;> simp [h2] <;> decide
-  · rw [f_edge (by omega), f_off1 (by omega) (by omega), f_left (by omega) (by omega),
-      f_left (by push_cast; omega) (by omega)]
-    have h4 : t % 4 < 4 := Nat.mod_lt _ (by norm_num)
-    rw [Lf_mod, Lf_mod (4 * ((t + 1 : ℕ) : ℤ) + i)]
-    subst h
-    have e2 : t % 2 = (t % 4) % 2 := by omega
-    rw [e2]
-    interval_cases hm : t % 4
-    · rw [show (4 * (t : ℤ) + (-(t : ℤ) + 1 + 1)) % 12 = 2 by omega,
-        show (4 * ((t + 1 : ℕ) : ℤ) + (-(t : ℤ) + 1)) % 12 = 5 by push_cast; omega]; decide
-    · rw [show (4 * (t : ℤ) + (-(t : ℤ) + 1 + 1)) % 12 = 5 by omega,
-        show (4 * ((t + 1 : ℕ) : ℤ) + (-(t : ℤ) + 1)) % 12 = 8 by push_cast; omega]; decide
-    · rw [show (4 * (t : ℤ) + (-(t : ℤ) + 1 + 1)) % 12 = 8 by omega,
-        show (4 * ((t + 1 : ℕ) : ℤ) + (-(t : ℤ) + 1)) % 12 = 11 by push_cast; omega]; decide
-    · rw [show (4 * (t : ℤ) + (-(t : ℤ) + 1 + 1)) % 12 = 11 by omega,
-        show (4 * ((t + 1 : ℕ) : ℤ) + (-(t : ℤ) + 1)) % 12 = 2 by push_cast; omega]; decide
-  · rw [f_off1 (by omega) (by omega), f_left (by omega) (by omega), f_left (by omega) (by omega),
-      f_left (by push_cast; omega) (by omega)]
-    rw [Lf_mod, Lf_mod (4 * (t : ℤ) + (i + 1)), Lf_mod (4 * ((t + 1 : ℕ) : ℤ) + i)]
-    subst h
-    have h4 : t % 4 < 4 := Nat.mod_lt _ (by norm_num)
-    interval_cases hm : t % 4
-    · rw [show (4 * (t : ℤ) + (-(t : ℤ) + 2)) % 12 = 2 by omega,
-        show (4 * (t : ℤ) + (-(t : ℤ) + 2 + 1)) % 12 = 3 by omega,
-        show (4 * ((t + 1 : ℕ) : ℤ) + (-(t : ℤ) + 2)) % 12 = 6 by push_cast; omega]; decide
-    · rw [show (4 * (t : ℤ) + (-(t : ℤ) + 2)) % 12 = 5 by omega,
-        show (4 * (t : ℤ) + (-(t : ℤ) + 2 + 1)) % 12 = 6 by omega,
-        show (4 * ((t + 1 : ℕ) : ℤ) + (-(t : ℤ) + 2)) % 12 = 9 by push_cast; omega]; decide
-    · rw [show (4 * (t : ℤ) + (-(t : ℤ) + 2)) % 12 = 8 by omega,
-        show (4 * (t : ℤ) + (-(t : ℤ) + 2 + 1)) % 12 = 9 by omega,
-        show (4 * ((t + 1 : ℕ) : ℤ) + (-(t : ℤ) + 2)) % 12 = 0 by push_cast; omega]; decide
-    · rw [show (4 * (t : ℤ) + (-(t : ℤ) + 2)) % 12 = 11 by omega,
-        show (4 * (t : ℤ) + (-(t : ℤ) + 2 + 1)) % 12 = 0 by omega,
-        show (4 * ((t + 1 : ℕ) : ℤ) + (-(t : ℤ) + 2)) % 12 = 3 by push_cast; omega]; decide
-  · rw [f_left (by omega) (by omega), f_left (by omega) (by omega), f_left (by omega) (by omega),
-      f_left (by push_cast; omega) (by omega)]
-    set x := 4 * (t : ℤ) + i with hx
-    rw [show 4 * (t : ℤ) + (i - 1) = x - 1 by omega, show 4 * (t : ℤ) + (i + 1) = x + 1 by omega,
-      show 4 * ((t + 1 : ℕ) : ℤ) + i = x + 4 by push_cast; omega]
-    rw [Lf_mod (x - 1), Lf_mod x, Lf_mod (x + 1), Lf_mod (x + 4)]
-    have : x % 12 = 0 ∨ x % 12 = 1 ∨ x % 12 = 2 ∨ x % 12 = 3 ∨ x % 12 = 4 ∨ x % 12 = 5 ∨
-        x % 12 = 6 ∨ x % 12 = 7 ∨ x % 12 = 8 ∨ x % 12 = 9 ∨ x % 12 = 10 ∨ x % 12 = 11 := by omega
-    rcases this with h | h | h | h | h | h | h | h | h | h | h | h <;>
-    · rw [show (x - 1) % 12 = (x % 12 + 11) % 12 by omega, show (x + 1) % 12 = (x % 12 + 1) % 12 by omega,
-        show (x + 4) % 12 = (x % 12 + 4) % 12 by omega, h]
-      decide
-  · subst h
-    rw [show (-1 : ℤ) + 1 = 0 by norm_num]
-    rw [f_left (by omega) (by omega), f_left (by omega) (by omega), f_center (by omega),
-      f_left (by push_cast; omega) (by omega)]
-    rw [Lf_mod, Lf_mod (4 * (t : ℤ) + -1), Lf_mod (4 * ((t + 1 : ℕ) : ℤ) + -1)]
-    have h3 : t % 3 < 3 := Nat.mod_lt _ (by norm_num)
-    interval_cases hm : t % 3
-    · rw [show (4 * (t : ℤ) + (-1 - 1)) % 12 = 10 by omega,
-        show (4 * (t : ℤ) + -1) % 12 = 11 by omega,
-        show (4 * ((t + 1 : ℕ) : ℤ) + -1) % 12 = 3 by push_cast; omega]; decide
-    · rw [show (4 * (t : ℤ) + (-1 - 1)) % 12 = 2 by omega,
-        show (4 * (t : ℤ) + -1) % 12 = 3 by omega,
-        show (4 * ((t + 1 : ℕ) : ℤ) + -1) % 12 = 7 by push_cast; omega]; decide
-    · rw [show (4 * (t : ℤ) + (-1 - 1)) % 12 = 6 by omega,
-        show (4 * (t : ℤ) + -1) % 12 = 7 by omega,
-        show (4 * ((t + 1 : ℕ) : ℤ) + -1) % 12 = 11 by push_cast; omega]; decide
-  · subst h
-    rw [f_left (by omega) (by omega), f_center (by omega), f_right (by omega) (by omega),
-      f_center (by omega)]
-    rw [Lf_mod, Lf_mod (4 * (t : ℤ) - (0 + 1))]
-    have h3 : t % 3 < 3 := Nat.mod_lt _ (by norm_num)
-    have e : (t + 1) % 3 = (t % 3 + 1) % 3 := by omega
-    rw [e]
-    interval_cases hm : t % 3
-    · rw [show (4 * (t : ℤ) + (0 - 1)) % 12 = 11 by omega,
-        show (4 * (t : ℤ) - (0 + 1)) % 12 = 11 by omega]; decide
-    · rw [show (4 * (t : ℤ) + (0 - 1)) % 12 = 3 by omega,
-        show (4 * (t : ℤ) - (0 + 1)) % 12 = 3 by omega]; decide
-    · rw [show (4 * (t : ℤ) + (0 - 1)) % 12 = 7 by omega,
-        show (4 * (t : ℤ) - (0 + 1)) % 12 = 7 by omega]; decide
-
-
-lemma step (t : ℕ) (i : ℤ) :
-    ruleOut 109 (f t (i - 1)) (f t i) (f t (i + 1)) = f (t + 1) i := by
-  by_cases ht : 8 ≤ t
-  · by_cases hi : i ≤ 0
-    · exact step_neg t ht i hi
-    · have h := step_neg t ht (-i) (by omega)
-      rw [← f_symm t (i - 1), ← f_symm t i, ← f_symm t (i + 1), ← f_symm (t + 1) i, ← h,
-        rule_symm]
-      congr 2 <;> ring_nf
-  · by_cases hb : (t : ℤ) + 2 ≤ i ∨ i ≤ -(t : ℤ) - 2
-    · rw [f_out (by omega), f_out (by omega), f_out (by omega), f_out (by push_cast; omega)]
-      exact rule_bg t
-    · have hi1 : -(t : ℤ) - 1 ≤ i := by omega
-      have hi2 : i ≤ (t : ℤ) + 1 := by omega
-      interval_cases t <;> interval_cases i <;> decide
-
-lemma cell_eq (t : ℕ) (i : ℤ) : cell 109 t i = f t i := by
-  induction t generalizing i with
+theorem cell_symm (t : ℕ) : ∀ i : ℤ, cell 109 t (-i) = cell 109 t i := by
+  induction t with
   | zero =>
-    by_cases h : i = 0
-    · subst h; decide
-    · rw [f_out (by push_cast; omega)]
-      simp [cell, h]
+    intro i
+    simp [cell]
   | succ t ih =>
-    show ruleOut 109 (cell 109 t (i - 1)) (cell 109 t i) (cell 109 t (i + 1)) = f (t + 1) i
-    rw [ih, ih, ih, step]
+    intro i
+    simp only [cell]
+    have e1 : -i - 1 = -(i + 1) := by ring
+    have e2 : -i + 1 = -(i - 1) := by ring
+    rw [e1, e2, ih, ih, ih, rule_symm]
 
+/-- The word of class `c`, seen from the left edge of the light cone. -/
+def Wc (c : ℕ) (j : ℤ) : Prop :=
+  (j < 0 ∧ c % 2 = 1) ∨
+  (0 ≤ j ∧
+    ((c = 0 ∧ (j ≤ 1 ∨ (j + 6) % 12 ≤ 4 ∨ (j + 6) % 12 = 8 ∨ (j + 6) % 12 = 10)) ∨
+     (c = 1 ∧ ((j + 9) % 12 ≤ 4 ∨ (j + 9) % 12 = 8 ∨ (j + 9) % 12 = 10)) ∨
+     (c = 2 ∧ (j % 12 ≤ 4 ∨ j % 12 = 8 ∨ j % 12 = 10)) ∨
+     (c = 3 ∧ j ≠ 0 ∧ ((j + 3) % 12 ≤ 4 ∨ (j + 3) % 12 = 8 ∨ (j + 3) % 12 = 10))))
 
-lemma onCount_eq (t : ℕ) :
-    onCount 109 t = ∑ j ∈ Finset.range (2 * t + 1), if f t ((j : ℤ) - t) then 1 else 0 := by
+instance (c : ℕ) (j : ℤ) : Decidable (Wc c j) := by
+  unfold Wc
+  infer_instance
+
+/-- The rule maps the word of class `c` to the word of class `c + 1`, at offset `j`. -/
+def Step (c : ℕ) (j : ℤ) : Prop :=
+  Wc ((c + 1) % 4) (j + 1) ↔
+    ((Wc c (j - 1) ∧ Wc c j ∧ ¬ Wc c (j + 1)) ∨ (Wc c (j - 1) ∧ ¬ Wc c j ∧ Wc c (j + 1)) ∨
+     (¬ Wc c (j - 1) ∧ Wc c j) ∨ (¬ Wc c (j - 1) ∧ ¬ Wc c j ∧ ¬ Wc c (j + 1)))
+
+instance (c : ℕ) (j : ℤ) : Decidable (Step c j) := by
+  unfold Step
+  infer_instance
+
+/-- The same for the middle cell of row `t`, whose two neighbours are equal. -/
+def Center (t : ℕ) : Prop :=
+  Wc ((t + 1) % 4) ((t : ℤ) + 1) ↔
+    ((Wc (t % 4) ((t : ℤ) - 1) ∧ Wc (t % 4) (t : ℤ) ∧ ¬ Wc (t % 4) ((t : ℤ) - 1)) ∨
+     (Wc (t % 4) ((t : ℤ) - 1) ∧ ¬ Wc (t % 4) (t : ℤ) ∧ Wc (t % 4) ((t : ℤ) - 1)) ∨
+     (¬ Wc (t % 4) ((t : ℤ) - 1) ∧ Wc (t % 4) (t : ℤ)) ∨
+     (¬ Wc (t % 4) ((t : ℤ) - 1) ∧ ¬ Wc (t % 4) (t : ℤ) ∧ ¬ Wc (t % 4) ((t : ℤ) - 1)))
+
+instance (t : ℕ) : Decidable (Center t) := by
+  unfold Center
+  infer_instance
+
+theorem step_small : ∀ c : ℕ, c < 4 → ∀ k : ℕ, k < 27 → Step c ((k : ℤ) - 2) := by decide
+
+theorem center_small : ∀ t < 27, Center t := by decide
+
+theorem per (c : ℕ) (hc : c < 4) (m m' : ℤ) (h : 2 ≤ m) (h' : 2 ≤ m')
+    (hm : m % 12 = m' % 12) : Wc c m ↔ Wc c m' := by
+  unfold Wc
+  interval_cases c <;> omega
+
+theorem neg_iff (c : ℕ) (m : ℤ) (hm : m < 0) : Wc c m ↔ c % 2 = 1 := by
+  unfold Wc
+  omega
+
+theorem step_all (c : ℕ) (hc : c < 4) (j : ℤ) : Step c j := by
+  rcases lt_or_ge j (-2) with h | h
+  · unfold Step
+    rw [neg_iff ((c + 1) % 4) (j + 1) (by omega), neg_iff c (j - 1) (by omega),
+      neg_iff c j (by omega), neg_iff c (j + 1) (by omega)]
+    interval_cases c <;> decide
+  · rcases lt_or_ge j 25 with h2 | h2
+    · have h0 := step_small c hc (j + 2).toNat (by omega)
+      have e : (((j + 2).toNat : ℕ) : ℤ) - 2 = j := by omega
+      rwa [e] at h0
+    · have h0 := step_small c hc (j % 12 + 14).toNat (by omega)
+      have e : (((j % 12 + 14).toNat : ℕ) : ℤ) - 2 = j % 12 + 12 := by omega
+      rw [e] at h0
+      unfold Step at h0 ⊢
+      rw [per ((c + 1) % 4) (by omega) (j + 1) (j % 12 + 12 + 1) (by omega) (by omega) (by omega),
+        per c hc (j - 1) (j % 12 + 12 - 1) (by omega) (by omega) (by omega),
+        per c hc j (j % 12 + 12) (by omega) (by omega) (by omega),
+        per c hc (j + 1) (j % 12 + 12 + 1) (by omega) (by omega) (by omega)]
+      exact h0
+
+theorem center_all (t : ℕ) : Center t := by
+  rcases lt_or_ge t 27 with h | h
+  · exact center_small t h
+  · have h0 := center_small (t % 12 + 12) (by omega)
+    unfold Center at h0 ⊢
+    have c1 : (t % 12 + 12) % 4 = t % 4 := by omega
+    have c2 : (t % 12 + 12 + 1) % 4 = (t + 1) % 4 := by omega
+    rw [c1, c2] at h0
+    rw [per ((t + 1) % 4) (by omega) ((t : ℤ) + 1) (((t % 12 + 12 : ℕ) : ℤ) + 1)
+        (by omega) (by omega) (by omega),
+      per (t % 4) (by omega) ((t : ℤ) - 1) (((t % 12 + 12 : ℕ) : ℤ) - 1)
+        (by omega) (by omega) (by omega),
+      per (t % 4) (by omega) (t : ℤ) ((t % 12 + 12 : ℕ) : ℤ) (by omega) (by omega) (by omega)]
+    exact h0
+
+theorem row (t : ℕ) : ∀ i : ℤ, i ≤ 0 → (cell 109 t i = true ↔ Wc (t % 4) ((t : ℤ) + i)) := by
+  induction t with
+  | zero =>
+    intro i hi
+    simp [cell]
+    unfold Wc
+    omega
+  | succ t ih =>
+    intro i hi
+    simp only [cell, rule_truth, ne_eq]
+    rcases lt_or_eq_of_le hi with h | h
+    · rw [ih (i - 1) (by omega), ih i (by omega), ih (i + 1) (by omega)]
+      have hs := step_all (t % 4) (Nat.mod_lt _ (by norm_num)) ((t : ℤ) + i)
+      unfold Step at hs
+      have e1 : ((t + 1 : ℕ) : ℤ) + i = (t : ℤ) + i + 1 := by
+        push_cast
+        ring
+      have e2 : (t : ℤ) + (i - 1) = (t : ℤ) + i - 1 := by ring
+      have e3 : (t : ℤ) + (i + 1) = (t : ℤ) + i + 1 := by ring
+      have e4 : (t + 1) % 4 = (t % 4 + 1) % 4 := by omega
+      rw [e1, e2, e3, e4]
+      exact hs.symm
+    · subst h
+      rw [show (0 : ℤ) - 1 = -1 by norm_num, show (0 : ℤ) + 1 = 1 by norm_num,
+        ← cell_symm t 1, ih (-1) (by omega), ih 0 (by omega)]
+      have hc := center_all t
+      unfold Center at hc
+      have e1 : ((t + 1 : ℕ) : ℤ) + 0 = (t : ℤ) + 1 := by
+        push_cast
+        ring
+      have e2 : (t : ℤ) + -1 = (t : ℤ) - 1 := by ring
+      have e3 : (t : ℤ) + 0 = (t : ℤ) := by ring
+      rw [e1, e2, e3]
+      exact hc.symm
+
+/-- The 0/1 value of the word of class `c` at offset `m`. -/
+def v (c m : ℕ) : ℕ := if Wc c (m : ℤ) then 1 else 0
+
+theorem count (n : ℕ) :
+    onCount 109 n = 2 * (∑ j ∈ range n, v (n % 4) j) + v (n % 4) n := by
   unfold onCount
-  refine Finset.sum_congr rfl (fun j _ => ?_)
-  rw [cell_eq]
-
-/-- Half count. -/
-def P (t : ℕ) : ℕ := ∑ k ∈ Finset.range t, if f t ((k : ℤ) + 1) then 1 else 0
-
-lemma count_split (t : ℕ) : onCount 109 t = 2 * P t + (if f t 0 then 1 else 0) := by
-  rw [onCount_eq, show 2 * t + 1 = t + (t + 1) by ring, Finset.sum_range_add,
-    Finset.sum_range_succ']
-  have h1 : ∑ j ∈ Finset.range t, (if f t ((j : ℤ) - t) then 1 else 0) = P t := by
-    rw [← Finset.sum_range_reflect]
-    unfold P
-    refine Finset.sum_congr rfl (fun j hj => ?_)
-    rw [Finset.mem_range] at hj
-    rw [show (((t - 1 - j : ℕ) : ℤ) - t) = -((j : ℤ) + 1) by
-      rw [Nat.cast_sub (by omega), Nat.cast_sub (by omega)]; push_cast; ring, f_symm]
-  have h2 : ∑ k ∈ Finset.range t, (if f t (((t + (k + 1) : ℕ) : ℤ) - t) then 1 else 0) = P t := by
-    unfold P
-    refine Finset.sum_congr rfl (fun k _ => ?_)
-    rw [show (((t + (k + 1) : ℕ) : ℤ) - t) = (k : ℤ) + 1 by push_cast; ring]
-  rw [h1, h2, show (((t + 0 : ℕ) : ℤ) - t) = 0 by push_cast; ring]
+  have len : 2 * n + 1 = n + 1 + n := by omega
+  rw [len, sum_range_add, sum_range_succ]
+  have left : ∑ j ∈ range n, (if cell 109 n ((j : ℤ) - n) = true then 1 else 0)
+      = ∑ j ∈ range n, v (n % 4) j := by
+    refine sum_congr rfl fun j hj => ?_
+    have hj' := mem_range.mp hj
+    unfold v
+    have h1 := row n ((j : ℤ) - n) (by omega)
+    have e : (n : ℤ) + ((j : ℤ) - n) = j := by ring
+    rw [e] at h1
+    simp only [h1]
+  have mid : (if cell 109 n ((n : ℤ) - n) = true then 1 else 0) = v (n % 4) n := by
+    unfold v
+    have h1 := row n ((n : ℤ) - n) (by omega)
+    have e : (n : ℤ) + ((n : ℤ) - n) = n := by ring
+    rw [e] at h1
+    simp only [h1]
+  have right : ∑ x ∈ range n, (if cell 109 n (((n + 1 + x : ℕ) : ℤ) - n) = true then 1 else 0)
+      = ∑ x ∈ range n, v (n % 4) (n - 1 - x) := by
+    refine sum_congr rfl fun x hx => ?_
+    have hx' := mem_range.mp hx
+    unfold v
+    have hs : cell 109 n (((n + 1 + x : ℕ) : ℤ) - n)
+        = cell 109 n (-(((n + 1 + x : ℕ) : ℤ) - n)) := (cell_symm n _).symm
+    have h1 := row n (-(((n + 1 + x : ℕ) : ℤ) - n)) (by omega)
+    have e : (n : ℤ) + (-(((n + 1 + x : ℕ) : ℤ) - n)) = ((n - 1 - x : ℕ) : ℤ) := by omega
+    rw [e] at h1
+    rw [hs]
+    simp only [h1]
+  rw [left, mid, right, sum_range_reflect]
   ring
 
-/-- Interior count. -/
-def Q (t : ℕ) : ℕ := ∑ k ∈ Finset.range (t - 2), if Lf (4 * t - ((k : ℤ) + 1)) then 1 else 0
+theorem v_per (c : ℕ) (hc : c < 4) (m : ℕ) (hm : 2 ≤ m) : v c (m + 12) = v c m := by
+  unfold v
+  have h1 := per c hc ((m + 12 : ℕ) : ℤ) (m : ℤ) (by omega) (by omega) (by omega)
+  simp only [h1]
 
-lemma P_eq {t : ℕ} (ht : 2 ≤ t) : P t = Q t + 1 + (if t % 2 = 0 then 1 else 0) := by
-  obtain ⟨m, rfl⟩ : ∃ m, t = m + 2 := ⟨t - 2, by omega⟩
-  unfold P Q
-  rw [Finset.sum_range_succ, Finset.sum_range_succ, show m + 2 - 2 = m by omega]
-  rw [f_off1 (by omega) (by push_cast; left; ring), f_edge (by push_cast; left; ring)]
-  have h : ∑ k ∈ Finset.range m, (if f (m + 2) ((k : ℤ) + 1) then 1 else 0)
-      = ∑ k ∈ Finset.range m, (if Lf (4 * ((m + 2 : ℕ) : ℤ) - ((k : ℤ) + 1)) then 1 else 0) := by
-    refine Finset.sum_congr rfl (fun k hk => ?_)
-    rw [Finset.mem_range] at hk
-    rw [f_right (by omega) (by push_cast; omega)]
-  rw [h]
-  by_cases he : (m + 2) % 2 = 0 <;> simp [he]
+theorem window (c : ℕ) (hc : c < 4) (n : ℕ) (hn : 2 ≤ n) :
+    ∑ k ∈ range 12, v c (n + k) = 7 := by
+  induction n, hn using Nat.le_induction with
+  | base => interval_cases c <;> decide
+  | succ n hn ih =>
+    have h1 : ∑ k ∈ range 13, v c (n + k) = ∑ k ∈ range 12, v c (n + k) + v c (n + 12) :=
+      sum_range_succ _ 12
+    have h2 : ∑ k ∈ range 13, v c (n + k) = ∑ k ∈ range 12, v c (n + (k + 1)) + v c (n + 0) :=
+      sum_range_succ' _ 12
+    have h3 := v_per c hc n hn
+    have e : ∑ k ∈ range 12, v c (n + 1 + k) = ∑ k ∈ range 12, v c (n + (k + 1)) := by
+      refine sum_congr rfl fun k _ => ?_
+      congr 1
+      omega
+    rw [e]
+    rw [add_zero] at h2
+    omega
 
-lemma sum12 (x : ℤ) : ∑ k ∈ Finset.range 12, (if Lf (x - k) then 1 else 0) = 7 := by
-  have key : ∀ r : ℤ, 0 ≤ r → r < 12 →
-      ∑ k ∈ Finset.range 12, (if Lf (r - k) then 1 else 0) = 7 := by
-    intro r h0 h1
-    interval_cases r <;> (simp only [Finset.sum_range_succ, Finset.sum_range_zero]; decide)
-  rw [← key (x % 12) (Int.emod_nonneg _ (by norm_num)) (Int.emod_lt_of_pos _ (by norm_num))]
-  refine Finset.sum_congr rfl (fun k _ => ?_)
-  rw [Lf_congr (show (x - k) % 12 = (x % 12 - k) % 12 by omega)]
-
-lemma Q_add {t : ℕ} (ht : 2 ≤ t) : Q (t + 12) = Q t + 7 := by
-  unfold Q
-  rw [show t + 12 - 2 = (t - 2) + 12 by omega, Finset.sum_range_add]
-  have h1 : ∑ k ∈ Finset.range (t - 2), (if Lf (4 * ((t + 12 : ℕ) : ℤ) - ((k : ℤ) + 1)) then 1 else 0)
-      = ∑ k ∈ Finset.range (t - 2), (if Lf (4 * (t : ℤ) - ((k : ℤ) + 1)) then 1 else 0) := by
-    refine Finset.sum_congr rfl (fun k _ => ?_)
-    rw [Lf_congr (show (4 * ((t + 12 : ℕ) : ℤ) - ((k : ℤ) + 1)) % 12
-      = (4 * (t : ℤ) - ((k : ℤ) + 1)) % 12 by push_cast; omega)]
-  have h2 : ∑ k ∈ Finset.range 12,
-      (if Lf (4 * ((t + 12 : ℕ) : ℤ) - (((t - 2 + k : ℕ) : ℤ) + 1)) then 1 else 0) = 7 := by
-    rw [← sum12 (3 * (t : ℤ) + 49)]
-    refine Finset.sum_congr rfl (fun k _ => ?_)
-    rw [show (4 * ((t + 12 : ℕ) : ℤ) - (((t - 2 + k : ℕ) : ℤ) + 1)) = 3 * (t : ℤ) + 49 - k by
-      have : ((t - 2 + k : ℕ) : ℤ) = (t : ℤ) - 2 + k := by omega
-      rw [this]; push_cast; ring]
-  rw [h1, h2]
-
-/-- Closed form for the count. -/
-def W (t : ℕ) : ℕ :=
-  if t < 2 then 1 else
-    2 * (Q t + 1 + (if t % 2 = 0 then 1 else 0)) + (if t % 3 ≠ 0 then 1 else 0)
-
-lemma onCount_W (t : ℕ) : onCount 109 t = W t := by
-  by_cases ht : t < 2
-  · interval_cases t <;> decide
-  · rw [count_split, P_eq (by omega), f_center (by omega)]
-    unfold W
-    rw [if_neg ht]
-    by_cases h3 : t % 3 ≠ 0 <;> simp [h3]
-
-lemma W_add {t : ℕ} (ht : 2 ≤ t) : W (t + 12) = W t + 14 := by
-  have h1 : ¬ (t + 12 < 2) := by omega
-  have h1' : ¬ (t < 2) := by omega
-  have h2 : (t + 12) % 2 = t % 2 := by omega
-  have h3 : (t + 12) % 3 = t % 3 := by omega
-  unfold W
-  simp only [h1, h1', if_false, Q_add ht, h2, h3]
+theorem step12 (n : ℕ) (hn : 2 ≤ n) : onCount 109 (n + 12) = onCount 109 n + 14 := by
+  rw [count, count]
+  have hc : (n + 12) % 4 = n % 4 := by omega
+  have h4 : n % 4 < 4 := Nat.mod_lt _ (by norm_num)
+  rw [hc, sum_range_add, window (n % 4) h4 n hn, v_per (n % 4) h4 n hn]
   ring
 
-lemma W_rec (n : ℕ) (hn : 8 ≤ n) : W n + W (n - 7) = W (n - 3) + W (n - 4) := by
+theorem val (k : ℕ) (hk : k < 21) :
+    onCount 109 k
+      = [1, 1, 5, 2, 7, 7, 10, 5, 13, 12, 13, 11, 18, 15, 19, 16, 21, 21, 24, 19, 27].getD k 0 := by
+  rw [count]
+  interval_cases k <;> decide
+
+theorem rec7 (n : ℕ) :
+    onCount 109 (n + 8) + onCount 109 (n + 1) = onCount 109 (n + 5) + onCount 109 (n + 4) := by
   induction n using Nat.strong_induction_on with
   | _ n ih =>
-    by_cases hb : n < 21
-    · interval_cases n <;> decide
-    · have h := ih (n - 12) (by omega) (by omega)
-      obtain ⟨m, rfl⟩ : ∃ m, n = m + 12 := ⟨n - 12, by omega⟩
-      rw [show m + 12 - 12 = m by omega] at h
-      rw [show m + 12 - 7 = (m - 7) + 12 by omega, show m + 12 - 3 = (m - 3) + 12 by omega,
-        show m + 12 - 4 = (m - 4) + 12 by omega, W_add (by omega), W_add (by omega),
-        W_add (by omega), W_add (by omega)]
+    rcases lt_or_ge n 13 with h | h
+    · rw [val (n + 8) (by omega), val (n + 1) (by omega), val (n + 5) (by omega),
+        val (n + 4) (by omega)]
+      interval_cases n <;> decide
+    · obtain ⟨m, rfl⟩ : ∃ m, n = m + 12 := ⟨n - 12, by omega⟩
+      have h0 := ih m (by omega)
+      have s1 := step12 (m + 8) (by omega)
+      have s2 := step12 (m + 1) (by omega)
+      have s3 := step12 (m + 5) (by omega)
+      have s4 := step12 (m + 4) (by omega)
+      rw [show m + 12 + 8 = m + 8 + 12 by omega, show m + 12 + 1 = m + 1 + 12 by omega,
+        show m + 12 + 5 = m + 5 + 12 by omega, show m + 12 + 4 = m + 4 + 12 by omega]
       omega
 
-end OMA.A267211Proof
+theorem recZ (n : ℕ) (hn : 8 ≤ n) : a n = a (n - 3) + a (n - 4) - a (n - 7) := by
+  have h := rec7 (n - 8)
+  rw [show n - 8 + 8 = n by omega, show n - 8 + 1 = n - 7 by omega,
+    show n - 8 + 5 = n - 3 by omega, show n - 8 + 4 = n - 4 by omega] at h
+  unfold a
+  omega
 
-open OMA.A267211Proof PowerSeries in
+theorem aval (k : ℕ) (hk : k < 21) :
+    a k = (([1, 1, 5, 2, 7, 7, 10, 5, 13, 12, 13, 11, 18, 15, 19, 16, 21, 21, 24, 19, 27].getD k 0
+      : ℕ) : ℤ) := by
+  unfold a
+  rw [val k hk]
+
+theorem a0 : a 0 = 1 := by rw [aval 0 (by norm_num)]; rfl
+theorem a1 : a 1 = 1 := by rw [aval 1 (by norm_num)]; rfl
+theorem a2 : a 2 = 5 := by rw [aval 2 (by norm_num)]; rfl
+theorem a3 : a 3 = 2 := by rw [aval 3 (by norm_num)]; rfl
+theorem a4 : a 4 = 7 := by rw [aval 4 (by norm_num)]; rfl
+theorem a5 : a 5 = 7 := by rw [aval 5 (by norm_num)]; rfl
+theorem a6 : a 6 = 10 := by rw [aval 6 (by norm_num)]; rfl
+theorem a7 : a 7 = 5 := by rw [aval 7 (by norm_num)]; rfl
+
+open PowerSeries
+
+theorem series :
+    PowerSeries.mk (fun n => (a n : ℚ)) *
+        ((1 - X) ^ 2 * (1 + X) * (1 + X ^ 2) * (1 + X + X ^ 2) : PowerSeries ℚ)
+      = 1 + X + 5 * X ^ 2 + X ^ 3 + 5 * X ^ 4 + X ^ 5 + 3 * X ^ 6 - 3 * X ^ 7 := by
+  let F := PowerSeries.mk (fun n => (a n : ℚ))
+  change F * _ = _
+  have poly : F * ((1 - X) ^ 2 * (1 + X) * (1 + X ^ 2) * (1 + X + X ^ 2))
+      = F - F * X ^ 3 - F * X ^ 4 + F * X ^ 7 := by
+    ring
+  rw [poly, show (5 : ℚ⟦X⟧) * X ^ 2 = (5 : ℕ) • X ^ 2 by simp [nsmul_eq_mul],
+    show (5 : ℚ⟦X⟧) * X ^ 4 = (5 : ℕ) • X ^ 4 by simp [nsmul_eq_mul],
+    show (3 : ℚ⟦X⟧) * X ^ 6 = (3 : ℕ) • X ^ 6 by simp [nsmul_eq_mul],
+    show (3 : ℚ⟦X⟧) * X ^ 7 = (3 : ℕ) • X ^ 7 by simp [nsmul_eq_mul]]
+  ext n
+  simp only [map_add, map_sub, map_nsmul, coeff_one, coeff_X, coeff_X_pow, coeff_mul_X_pow', F,
+    coeff_mk]
+  simp only [nsmul_eq_mul]
+  by_cases h : n < 8
+  · interval_cases n <;> norm_num [a0, a1, a2, a3, a4, a5, a6, a7]
+  · have hr := recZ n (by omega)
+    simp only [if_pos (show 3 ≤ n by omega), if_pos (show 4 ≤ n by omega),
+      if_pos (show 7 ≤ n by omega), if_neg (show n ≠ 0 by omega), if_neg (show n ≠ 1 by omega),
+      if_neg (show n ≠ 2 by omega), if_neg (show n ≠ 3 by omega), if_neg (show n ≠ 4 by omega),
+      if_neg (show n ≠ 5 by omega), if_neg (show n ≠ 6 by omega), if_neg (show n ≠ 7 by omega),
+      mul_zero, add_zero, sub_zero]
+    rw [hr]
+    push_cast
+    ring
+
+end Rule109Proof
+
 theorem OMA.solution : type_of% @OMA.S_oeis_a267211.main := by
-  have ha : ∀ n, (OMA.S_oeis_a267211.a n : ℚ) = (W n : ℚ) := by
-    intro n
-    simp [OMA.S_oeis_a267211.a, onCount_W]
-  have hrec : ∀ n : ℕ, 8 ≤ n → (W n : ℚ) = W (n - 3) + W (n - 4) - W (n - 7) := by
-    intro n hn
-    have h := W_rec n hn
-    have h' : ((W n + W (n - 7) : ℕ) : ℚ) = ((W (n - 3) + W (n - 4) : ℕ) : ℚ) := by rw [h]
-    push_cast at h'
-    linarith
-  refine ⟨fun n hn => ?_, ?_⟩
-  · rw [ha, ha, ha, ha]
-    exact hrec n hn
-  · have hW : W 0 = 1 ∧ W 1 = 1 ∧ W 2 = 5 ∧ W 3 = 2 ∧ W 4 = 7 ∧ W 5 = 7 ∧ W 6 = 10 ∧ W 7 = 5 := by
-      decide
-    obtain ⟨w0, w1, w2, w3, w4, w5, w6, w7⟩ := hW
-    rw [show ((1 - X) ^ 2 * (1 + X) * (1 + X ^ 2) * (1 + X + X ^ 2) : PowerSeries ℚ)
-        = 1 - X ^ 3 - X ^ 4 + X ^ 7 by ring]
-    rw [show (5 : PowerSeries ℚ) = C 5 from (map_ofNat C 5).symm,
-      show (3 : PowerSeries ℚ) = C 3 from (map_ofNat C 3).symm]
-    ext n
-    simp only [mul_sub, mul_add, mul_one, map_sub, map_add, coeff_mul_X_pow', coeff_mk,
-      coeff_X_pow, coeff_one, coeff_X, ha, coeff_C]
-    by_cases hn : 8 ≤ n
-    · have h3 : 3 ≤ n := by omega
-      have h4 : 4 ≤ n := by omega
-      have h7 : 7 ≤ n := by omega
-      have h2 : 2 ≤ n := by omega
-      have h6 : 6 ≤ n := by omega
-      simp only [h2, h3, h4, h6, h7, if_true, show n - 2 ≠ 0 by omega, show n - 4 ≠ 0 by omega,
-        show n - 6 ≠ 0 by omega, show n - 7 ≠ 0 by omega, show n ≠ 0 by omega, show n ≠ 1 by omega,
-        show n ≠ 2 by omega, show n ≠ 3 by omega, show n ≠ 4 by omega, show n ≠ 5 by omega,
-        show n ≠ 6 by omega, show n ≠ 7 by omega, if_false]
-      rw [hrec n hn]
-      ring
-    · interval_cases n <;> simp [w0, w1, w2, w3, w4, w5, w6, w7] <;> norm_num
+  refine ⟨?_, Rule109Proof.series⟩
+  intro n hn
+  rw [Rule109Proof.recZ n hn]
+  push_cast
+  ring

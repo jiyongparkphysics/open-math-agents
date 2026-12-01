@@ -1,145 +1,138 @@
 import OMAReductions.R_Erdos142_erdos_142_variants_lower_R3_H2_R3_H2_R3
-import Mathlib
 
--- Credit: @DPS0340
+namespace A
 
-namespace Erdos142ZModCover
+open scoped Classical
+open Finset
 
-private lemma sum_shift_card {p : ℕ} [hp : Fact p.Prime] (E R : Finset (ZMod p)) :
-    ∑ t : ZMod p, (R.filter (fun x => x - t ∈ E)).card = R.card * E.card := by
-  classical
-  simp_rw [Finset.card_filter]
-  rw [Finset.sum_comm]
-  calc
-    ∑ x ∈ R, ∑ t : ZMod p, (if x - t ∈ E then 1 else 0)
-        = ∑ x ∈ R, (Finset.univ.filter (fun t : ZMod p => x - t ∈ E)).card := by
-          refine Finset.sum_congr rfl fun x _ => (Finset.card_filter _ _).symm
-    _ = ∑ _x ∈ R, E.card := by
-          refine Finset.sum_congr rfl fun x _ => ?_
-          refine (Finset.card_bij (fun e _ => x - e) ?_ ?_ ?_).symm
-          · intro e he
-            refine Finset.mem_filter.mpr ⟨Finset.mem_univ _, ?_⟩
-            simpa [sub_sub_cancel] using he
-          · intro e₁ _ e₂ _ hEq
-            exact sub_right_injective hEq
-          · intro t ht
-            exact ⟨x - t, (Finset.mem_filter.mp ht).2, sub_sub_cancel x t⟩
-    _ = R.card * E.card := by simp
+theorem a {p : ℕ} [NeZero p] (E : Finset (ZMod p)) (x : ZMod p) :
+    (univ.filter (fun s => x - s ∈ E)).card = E.card := by
+  have h : (univ.filter (fun s => x - s ∈ E)) = E.map (Equiv.subLeft x).toEmbedding := by
+    ext s
+    simp only [mem_filter, mem_univ, true_and, mem_map_equiv]
+    simp [Equiv.subLeft, neg_add_eq_sub]
+  rw [h, card_map]
 
-private lemma exists_good_shift {p : ℕ} [hp : Fact p.Prime] (E R : Finset (ZMod p)) :
-    ∃ t : ZMod p, R.card * E.card ≤ p * (R.filter (fun x => x - t ∈ E)).card := by
-  classical
-  haveI : NeZero p := ⟨hp.out.ne_zero⟩
-  by_contra hno
-  simp only [not_exists, not_le] at hno
-  have hsum := sum_shift_card E R
-  have hlt : p * (R.card * E.card) < ∑ _t : ZMod p, R.card * E.card := by
-    calc
-      p * (R.card * E.card)
-          = p * ∑ t : ZMod p, (R.filter (fun x => x - t ∈ E)).card := by rw [hsum]
-      _ = ∑ t : ZMod p, p * (R.filter (fun x => x - t ∈ E)).card := Finset.mul_sum _ _ _
-      _ < ∑ _t : ZMod p, R.card * E.card :=
-            Finset.sum_lt_sum (fun t _ => (hno t).le) ⟨0, Finset.mem_univ _, hno 0⟩
-  have hconst : ∑ _t : ZMod p, R.card * E.card = p * (R.card * E.card) := by
-    simp [ZMod.card]
-  omega
+theorem b {p : ℕ} [NeZero p] (E : Finset (ZMod p)) (U : Finset (ZMod p)) :
+    ∃ s : ZMod p, ((U.filter (fun x => x - s ∉ E)).card : ℝ)
+      ≤ (U.card : ℝ) * (1 - (E.card : ℝ) / p) := by
+  have hsum : ∑ s : ZMod p, (U.filter (fun x => x - s ∈ E)).card = U.card * E.card := by
+    simp only [card_filter]
+    rw [sum_comm]
+    have : ∀ x ∈ U, ∑ s : ZMod p, (if x - s ∈ E then 1 else 0) = E.card := by
+      intro x _
+      rw [← card_filter]
+      exact a E x
+    rw [sum_congr rfl this, sum_const, smul_eq_mul]
+  obtain ⟨s, _, hs⟩ := exists_le_of_sum_le (s := (univ : Finset (ZMod p)))
+    (f := fun _ => U.card * E.card) (g := fun s => (U.filter (fun x => x - s ∈ E)).card * p)
+    univ_nonempty (by
+      have hr : ∑ i, (U.filter (fun x => x - i ∈ E)).card * p = U.card * E.card * p := by
+        rw [← sum_mul, hsum]
+      rw [hr, sum_const, card_univ, ZMod.card, smul_eq_mul]
+      exact le_of_eq (by ring))
+  refine ⟨s, ?_⟩
+  have hsplit := card_filter_add_card_filter_not (s := U) (fun x => x - s ∈ E)
+  have hp : (0 : ℝ) < p := by exact_mod_cast Nat.pos_of_ne_zero (NeZero.ne p)
+  have hs' : ((U.card : ℝ) * E.card) ≤ ((U.filter (fun x => x - s ∈ E)).card : ℝ) * p := by
+    exact_mod_cast hs
+  have hsplit' : ((U.filter (fun x => x - s ∈ E)).card : ℝ)
+      + ((U.filter (fun x => ¬ (x - s ∈ E))).card : ℝ) = U.card := by
+    exact_mod_cast hsplit
+  rw [mul_sub, mul_one, mul_div_assoc', le_sub_iff_add_le]
+  have : ((U.filter (fun x => x - s ∉ E)).card : ℝ) + (U.card : ℝ) * E.card / p ≤ U.card := by
+    have : (U.card : ℝ) * E.card / p ≤ ((U.filter (fun x => x - s ∈ E)).card : ℝ) := by
+      rw [div_le_iff₀ hp]; exact hs'
+    linarith
+  linarith
 
-private lemma greedy_peel {p : ℕ} [hp : Fact p.Prime] (E : Finset (ZMod p)) :
-    ∀ q : ℕ, ∃ (R : Finset (ZMod p)) (t : Fin q → ZMod p),
-      (∀ x : ZMod p, x ∉ R → ∃ i : Fin q, x - t i ∈ E) ∧
-      (R.card : ℝ) ≤ (p : ℝ) * (1 - (E.card : ℝ) / (p : ℝ)) ^ q
-  | 0 => by
-      haveI : NeZero p := ⟨hp.out.ne_zero⟩
-      refine ⟨Finset.univ, Fin.elim0, fun x hx => absurd (Finset.mem_univ x) hx, ?_⟩
-      simp [ZMod.card]
-  | q + 1 => by
-      classical
-      haveI : NeZero p := ⟨hp.out.ne_zero⟩
-      obtain ⟨R, t, hcov, hbound⟩ := greedy_peel E q
-      obtain ⟨t₀, ht₀⟩ := exists_good_shift E R
-      let A := R.filter (fun x => x - t₀ ∈ E)
-      have hAR : A ⊆ R := Finset.filter_subset _ _
-      refine ⟨R \ A, Fin.snoc t t₀, ?_, ?_⟩
-      · intro x hx
-        by_cases hxR : x ∈ R
-        · have hxA : x ∈ A := by
-            by_contra hna
-            exact hx (Finset.mem_sdiff.mpr ⟨hxR, hna⟩)
-          refine ⟨Fin.last q, ?_⟩
-          simpa [Fin.snoc_last] using (Finset.mem_filter.mp hxA).2
-        · obtain ⟨i, hi⟩ := hcov x hxR
-          refine ⟨i.castSucc, ?_⟩
-          simpa [Fin.snoc_castSucc] using hi
-      · have hp_pos : (0 : ℝ) < (p : ℝ) := by exact_mod_cast hp.out.pos
-        have hE_le : (E.card : ℝ) ≤ (p : ℝ) := by
-          have : E.card ≤ Fintype.card (ZMod p) := Finset.card_le_univ E
-          rw [ZMod.card] at this
-          exact_mod_cast this
-        have hfac : 0 ≤ 1 - (E.card : ℝ) / (p : ℝ) := by
-          have : (E.card : ℝ) / (p : ℝ) ≤ 1 := (div_le_one hp_pos).mpr hE_le
-          linarith
-        have hsdiff : ((R \ A).card : ℝ) = (R.card : ℝ) - (A.card : ℝ) := by
-          have h1 : (R \ A).card = R.card - A.card := Finset.card_sdiff_of_subset hAR
-          have hle : A.card ≤ R.card := Finset.card_le_card hAR
-          rw [h1, Nat.cast_sub hle]
-        have htR : (R.card : ℝ) * (E.card : ℝ) ≤ (p : ℝ) * (A.card : ℝ) := by exact_mod_cast ht₀
-        have hstep : ((R \ A).card : ℝ) ≤ (R.card : ℝ) * (1 - (E.card : ℝ) / (p : ℝ)) := by
-          rw [hsdiff]
-          have hdiv : (R.card : ℝ) * ((E.card : ℝ) / (p : ℝ)) ≤ (A.card : ℝ) := by
-            rw [← mul_div_assoc, div_le_iff₀ hp_pos]
-            linarith
-          linarith
-        calc
-          ((R \ A).card : ℝ) ≤ (R.card : ℝ) * (1 - (E.card : ℝ) / (p : ℝ)) := hstep
-          _ ≤ ((p : ℝ) * (1 - (E.card : ℝ) / (p : ℝ)) ^ q) * (1 - (E.card : ℝ) / (p : ℝ)) :=
-                mul_le_mul_of_nonneg_right hbound hfac
-          _ = (p : ℝ) * (1 - (E.card : ℝ) / (p : ℝ)) ^ (q + 1) := by rw [pow_succ]; ring
+def c {p : ℕ} [NeZero p] (E : Finset (ZMod p)) (L : List (ZMod p)) : Finset (ZMod p) :=
+  univ.filter (fun x => ∀ s ∈ L, x - s ∉ E)
 
-end Erdos142ZModCover
-
-theorem OMA.solution : OMA.R_Erdos142_erdos_142_variants_lower_R3_H2_R3_H2_R3.H1 := by
-  intro p hp E hEne
-  haveI : Fact p.Prime := ⟨hp⟩
-  haveI : NeZero p := ⟨hp.ne_zero⟩
-  let q : ℕ := Nat.ceil (((p : ℝ) / (E.card : ℝ)) * Real.log ((p : ℝ) + 1))
-  obtain ⟨R, t, hcov, hbound⟩ := Erdos142ZModCover.greedy_peel E q
-  have hp_pos : (0 : ℝ) < (p : ℝ) := by exact_mod_cast hp.pos
-  have hE_pos : (0 : ℝ) < (E.card : ℝ) := by exact_mod_cast Finset.card_pos.mpr hEne
-  have hE_le : (E.card : ℝ) ≤ (p : ℝ) := by
-    have : E.card ≤ Fintype.card (ZMod p) := Finset.card_le_univ E
+theorem d {p : ℕ} [NeZero p] (E : Finset (ZMod p)) (n : ℕ) :
+    ∃ L : List (ZMod p), L.length = n ∧
+      ((c E L).card : ℝ) ≤ (p : ℝ) * (1 - (E.card : ℝ) / p) ^ n := by
+  have hp : (0 : ℝ) < p := by exact_mod_cast Nat.pos_of_ne_zero (NeZero.ne p)
+  have ha : (0 : ℝ) ≤ 1 - (E.card : ℝ) / p := by
+    have hE : E.card ≤ p := by
+      have := card_le_univ E
+      rwa [ZMod.card] at this
+    have : (E.card : ℝ) / p ≤ 1 := by
+      rw [div_le_one hp]; exact_mod_cast hE
+    linarith
+  induction n with
+  | zero =>
+    refine ⟨[], rfl, ?_⟩
+    simp only [pow_zero, mul_one]
+    have := card_le_univ (c E [])
     rw [ZMod.card] at this
     exact_mod_cast this
-  let α : ℝ := (E.card : ℝ) / (p : ℝ)
-  have hα_pos : 0 < α := div_pos hE_pos hp_pos
-  have hα_le1 : α ≤ 1 := (div_le_one hp_pos).mpr hE_le
-  have hR0 : R = ∅ := by
-    by_contra hne
-    have hRpos : (1 : ℝ) ≤ (R.card : ℝ) := by
-      exact_mod_cast Finset.card_pos.mpr (Finset.nonempty_iff_ne_empty.mpr hne)
-    have hqge : ((p : ℝ) / (E.card : ℝ)) * Real.log ((p : ℝ) + 1) ≤ (q : ℝ) := Nat.le_ceil _
-    have hqα : Real.log ((p : ℝ) + 1) ≤ (q : ℝ) * α := by
-      have hm := mul_le_mul_of_nonneg_right hqge hα_pos.le
-      have hcan : ((p : ℝ) / (E.card : ℝ) * Real.log ((p : ℝ) + 1)) * α = Real.log ((p : ℝ) + 1) := by
-        dsimp [α]
-        field_simp [hE_pos.ne', hp_pos.ne']
+  | succ n ih =>
+    obtain ⟨L, hL, hc⟩ := ih
+    obtain ⟨s, hs⟩ := b E (c E L)
+    refine ⟨s :: L, by simp [hL], ?_⟩
+    have heq : c E (s :: L) = (c E L).filter (fun x => x - s ∉ E) := by
+      ext x
+      simp only [c, mem_filter, mem_univ, true_and, List.forall_mem_cons]
+      tauto
+    rw [heq]
+    calc _ ≤ _ := hs
+      _ ≤ (p : ℝ) * (1 - (E.card : ℝ) / p) ^ n * (1 - (E.card : ℝ) / p) :=
+          mul_le_mul_of_nonneg_right hc ha
+      _ = _ := by ring
+
+theorem e (p : ℕ) (hp : p.Prime) (E : Finset (ZMod p)) (hE : E.Nonempty) :
+    ∃ (q : ℕ) (t : Fin q → ZMod p),
+      q ≤ Nat.ceil (((p : ℝ) / (E.card : ℝ)) * Real.log ((p : ℝ) + 1)) ∧
+      ∀ x : ZMod p, ∃ i : Fin q, x - t i ∈ E := by
+  have : NeZero p := ⟨hp.ne_zero⟩
+  set n := Nat.ceil (((p : ℝ) / (E.card : ℝ)) * Real.log ((p : ℝ) + 1)) with hn
+  obtain ⟨L, hL, hc⟩ := d E n
+  have hpR : (0 : ℝ) < p := by exact_mod_cast hp.pos
+  have hEc : (0 : ℝ) < E.card := by exact_mod_cast hE.card_pos
+  set a : ℝ := (E.card : ℝ) / p with ha
+  have ha0 : 0 < a := div_pos hEc hpR
+  have h1 : (1 - a) ^ n ≤ Real.exp (-(a * n)) := by
+    have hb : 0 ≤ 1 - a := by
+      have hE' : E.card ≤ p := by
+        have := card_le_univ E
+        rwa [ZMod.card] at this
+      have : a ≤ 1 := by
+        rw [ha, div_le_one hpR]; exact_mod_cast hE'
       linarith
-    have hexp_le : Real.exp (-(q : ℝ) * α) ≤ ((p : ℝ) + 1)⁻¹ := by
-      have hp1 : (0 : ℝ) < (p : ℝ) + 1 := by positivity
-      rw [← Real.exp_log hp1, inv_eq_one_div, one_div, ← Real.exp_neg]
-      exact Real.exp_le_exp.mpr (by linarith)
-    have h1sub : 1 - α ≤ Real.exp (-α) := by linarith [Real.add_one_le_exp (-α)]
-    have hpow_le : (1 - α) ^ q ≤ Real.exp (-(q : ℝ) * α) := by
-      calc
-        (1 - α) ^ q ≤ (Real.exp (-α)) ^ q := pow_le_pow_left₀ (by linarith) h1sub q
-        _ = Real.exp ((q : ℝ) * (-α)) := (Real.exp_nat_mul (-α) q).symm
-        _ = Real.exp (-(q : ℝ) * α) := by ring_nf
-    have hRlt : (R.card : ℝ) < 1 := by
-      calc
-        (R.card : ℝ) ≤ (p : ℝ) * (1 - α) ^ q := hbound
-        _ ≤ (p : ℝ) * ((p : ℝ) + 1)⁻¹ :=
-              mul_le_mul_of_nonneg_left (hpow_le.trans hexp_le) hp_pos.le
-        _ < 1 := by
-              rw [← div_eq_mul_inv, div_lt_one (by positivity)]
-              linarith
-    linarith
-  refine ⟨q, t, le_rfl, fun x => hcov x (by simp [hR0])⟩
+    have : 1 - a ≤ Real.exp (-a) := by
+      have := Real.add_one_le_exp (-a); linarith
+    calc (1 - a) ^ n ≤ Real.exp (-a) ^ n := pow_le_pow_left₀ hb this n
+      _ = Real.exp (-(a * n)) := by
+        rw [← Real.exp_nat_mul]; ring_nf
+  have h2 : Real.log ((p : ℝ) + 1) ≤ a * n := by
+    have := Nat.le_ceil (((p : ℝ) / (E.card : ℝ)) * Real.log ((p : ℝ) + 1))
+    rw [← hn] at this
+    calc Real.log ((p : ℝ) + 1)
+        = a * (((p : ℝ) / (E.card : ℝ)) * Real.log ((p : ℝ) + 1)) := by
+          rw [ha]; field_simp
+      _ ≤ a * n := mul_le_mul_of_nonneg_left this ha0.le
+  have h3 : Real.exp (-(a * n)) ≤ ((p : ℝ) + 1)⁻¹ := by
+    rw [← Real.exp_log (by positivity : (0 : ℝ) < (p : ℝ) + 1), ← Real.exp_neg]
+    exact Real.exp_le_exp.2 (by linarith)
+  have hlt : ((c E L).card : ℝ) < 1 := by
+    calc ((c E L).card : ℝ) ≤ (p : ℝ) * (1 - a) ^ n := hc
+      _ ≤ (p : ℝ) * ((p : ℝ) + 1)⁻¹ := mul_le_mul_of_nonneg_left (h1.trans h3) hpR.le
+      _ < 1 := by
+        rw [← div_eq_mul_inv, div_lt_one (by positivity)]; linarith
+  have h0 : (c E L).card = 0 := by
+    have : (c E L).card < 1 := by exact_mod_cast hlt
+    omega
+  refine ⟨L.length, L.get, le_of_eq hL, ?_⟩
+  intro x
+  have hx : x ∉ c E L := by
+    rw [card_eq_zero] at h0; rw [h0]; exact notMem_empty x
+  simp only [c, mem_filter, mem_univ, true_and, not_forall, not_not] at hx
+  obtain ⟨s, hsL, hsE⟩ := hx
+  obtain ⟨i, rfl⟩ := List.mem_iff_get.1 hsL
+  exact ⟨i, hsE⟩
+
+end A
+
+theorem OMA.solution : OMA.R_Erdos142_erdos_142_variants_lower_R3_H2_R3_H2_R3.H1 :=
+  A.e

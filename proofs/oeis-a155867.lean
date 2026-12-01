@@ -26,19 +26,8 @@ theorem cat_eq : cat ^ 2 * X + 1 = cat := by
   have := congrArg (map (Nat.castRingHom ℚ)) catalanSeries_sq_mul_X_add_one
   simpa [cat] using this
 
-theorem catalan_subst (u : PowerSeries ℚ) (hu : constantCoeff u = 0) :
-    (catalanSeries.map (Nat.castRingHom ℚ)).subst u ^ 2 * u + 1 =
-      (catalanSeries.map (Nat.castRingHom ℚ)).subst u := by
-  have ha := HasSubst.of_constantCoeff_zero' hu
-  have hc := congrArg (substAlgHom ha) cat_eq
-  rw [map_add, map_mul, map_pow, map_one, substAlgHom_X, coe_substAlgHom] at hc
-  exact hc
-
-theorem nC' (n : ℕ) [n.AtLeastTwo] : (OfNat.ofNat n : PowerSeries ℚ) = C (OfNat.ofNat n : ℚ) :=
-  (map_ofNat C n).symm
-
 theorem h4 : (4 : PowerSeries ℚ) * C (1 / 4) = 1 := by
-  rw [nC', ← map_mul]; norm_num
+  rw [nC, ← map_mul]; norm_num
 
 theorem sqrt_exists (u : PowerSeries ℚ) (hu : constantCoeff u = 0) :
     ∃ S : PowerSeries ℚ, S ^ 2 = 1 - 4 * u ∧ constantCoeff S = 1 := by
@@ -89,23 +78,11 @@ theorem ode (S0 A : PowerSeries ℚ) (h : IsGF S0 A) : (X - 11 * X ^ 2 + 29 * X 
     rw [hSdef]; linear_combination (4 * (X * (1 - X))) * quad S0 A h
   have hA : 2 * (X * (1 - X)) * A = -(-1 + 3 * X - X ^ 2) + S := by rw [hSdef]; ring
   have hdD : d⁄dX ℚ ((-1 + 3 * X - X ^ 2) ^ 2 - 4 * (X * (1 - X)) * (1 - X)) = -10 + 38 * X - 30 * X ^ 2 + 4 * X ^ 3 := by
-    simp only [nC, Derivation.leibniz, derivative_C, derivative_X, smul_eq_mul, mul_zero,
-      add_zero, mul_one, map_sub, map_add, map_neg, derivative_pow, derivative_one]
-    try simp only [map_ofNat]
-    try push_cast
-    try ring
+    simp [nC, Derivation.leibniz] <;> simp only [map_ofNat] <;> push_cast <;> ring
   have hda : d⁄dX ℚ (2 * (X * (1 - X))) = 2 - 4 * X := by
-    simp only [nC, Derivation.leibniz, derivative_C, derivative_X, smul_eq_mul, mul_zero,
-      add_zero, mul_one, map_sub, map_add, map_neg, derivative_pow, derivative_one]
-    try simp only [map_ofNat]
-    try push_cast
-    try ring
+    simp [nC, Derivation.leibniz] <;> simp only [map_ofNat] <;> push_cast <;> ring
   have hdb : d⁄dX ℚ (-1 + 3 * X - X ^ 2) = 3 - 2 * X := by
-    simp only [nC, Derivation.leibniz, derivative_C, derivative_X, smul_eq_mul, mul_zero,
-      add_zero, mul_one, map_sub, map_add, map_neg, derivative_pow, derivative_one]
-    try simp only [map_ofNat]
-    try push_cast
-    try ring
+    simp [nC, Derivation.leibniz] <;> simp only [map_ofNat] <;> push_cast <;> ring
   have h1 : 2 * S * d⁄dX ℚ S = -10 + 38 * X - 30 * X ^ 2 + 4 * X ^ 3 := by
     have := congrArg (d⁄dX ℚ) hS
     rw [derivative_pow, hdD] at this
@@ -141,7 +118,7 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a155867.main := by
   refine ⟨Pa155867.exists_gf, fun S0 A h n hn => ?_⟩
   have e := congrArg (coeff n) (Pa155867.ode S0 A h)
   obtain ⟨k, rfl⟩ : ∃ k, n = k + 5 := ⟨n - 5, by omega⟩
-  simp only [show k + 5 - 1 = k + 4 by omega, show k + 5 - 2 = k + 3 by omega, show k + 5 - 3 = k + 2 by omega, show k + 5 - 4 = k + 1 by omega, show k + 5 - 5 = k by omega]
+  simp only [Nat.reduceSubDiff]
   simp only [Pa155867.nC, sub_mul, add_mul, neg_mul, pow_succ, pow_zero, one_mul, mul_assoc, map_add,
     map_sub, map_neg, coeff_C_mul, Pa155867.cXd, coeff_succ_X_mul, coeff_derivative, coeff_X,
     coeff_one] at e

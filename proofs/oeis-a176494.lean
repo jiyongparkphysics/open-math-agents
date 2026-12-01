@@ -14,34 +14,16 @@ lemma per_aux (q : ℤ) (P r : ℕ) (hP : q ∣ (2:ℤ) ^ P - 1) (hr : q ∣ (2:
   rw [h2]
   exact dvd_add (dvd_mul_of_dvd_left h1 _) hr
 
-lemma cover (m : ℕ) : ∃ q : ℕ, q ∈ [3, 5, 7, 13, 17, 241] ∧ (q : ℤ) ∣ (2:ℤ) ^ m - 7629217 := by
-  have hD : m % 2 = 0 ∨ m % 4 = 1 ∨ m % 3 = 0 ∨ m % 12 = 7 ∨ m % 8 = 3 ∨ m % 24 = 23 := by omega
-  rcases hD with h | h | h | h | h | h
-  · refine ⟨3, by simp, ?_⟩
-    have := per_aux 3 2 0 (by norm_num) (by norm_num) (m / 2)
-    have e : m = 2 * (m / 2) + 0 := by omega
-    rw [e]; simpa using this
-  · refine ⟨5, by simp, ?_⟩
-    have := per_aux 5 4 1 (by norm_num) (by norm_num) (m / 4)
-    have e : m = 4 * (m / 4) + 1 := by omega
-    rw [e]; simpa using this
-  · refine ⟨7, by simp, ?_⟩
-    have := per_aux 7 3 0 (by norm_num) (by norm_num) (m / 3)
-    have e : m = 3 * (m / 3) + 0 := by omega
-    rw [e]; simpa using this
-  · refine ⟨13, by simp, ?_⟩
-    have := per_aux 13 12 7 (by norm_num) (by norm_num) (m / 12)
-    have e : m = 12 * (m / 12) + 7 := by omega
-    rw [e]; simpa using this
-  · refine ⟨17, by simp, ?_⟩
-    have := per_aux 17 8 3 (by norm_num) (by norm_num) (m / 8)
-    have e : m = 8 * (m / 8) + 3 := by omega
-    rw [e]; simpa using this
-  · refine ⟨241, by simp, ?_⟩
-    have := per_aux 241 24 23 (by norm_num) (by norm_num) (m / 24)
-    have e : m = 24 * (m / 24) + 23 := by omega
-    rw [e]; simpa using this
+lemma per (q P r m : ℕ) (hm : m % P = r := by omega) (hP : (q : ℤ) ∣ (2:ℤ) ^ P - 1 := by norm_num)
+    (hr : (q : ℤ) ∣ (2:ℤ) ^ r - 7629217 := by norm_num) : (q : ℤ) ∣ (2:ℤ) ^ m - 7629217 := by
+  have := per_aux q P r hP hr (m / P)
+  rwa [← hm, Nat.div_add_mod] at this
 
+lemma cover (m : ℕ) : ∃ q : ℕ, q ∈ [3, 5, 7, 13, 17, 241] ∧ (q : ℤ) ∣ (2:ℤ) ^ m - 7629217 := by
+  rcases (by omega : m % 2 = 0 ∨ m % 4 = 1 ∨ m % 3 = 0 ∨ m % 12 = 7 ∨ m % 8 = 3 ∨ m % 24 = 23) with
+    h | h | h | h | h | h
+  exacts [⟨3, by simp, per 3 2 0 m⟩, ⟨5, by simp, per 5 4 1 m⟩, ⟨7, by simp, per 7 3 0 m⟩,
+    ⟨13, by simp, per 13 12 7 m⟩, ⟨17, by simp, per 17 8 3 m⟩, ⟨241, by simp, per 241 24 23 m⟩]
 end OMA.S_oeis_a176494
 
 theorem OMA.disproof : ¬ (type_of% @OMA.S_oeis_a176494.main) := by

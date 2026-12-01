@@ -1,135 +1,117 @@
 import OMAReductions.R_Erdos142_erdos_142_variants_lower_R2_H1_R1_H2_R2_H1_R1_H1_R1
-import Mathlib
 
-namespace E142W
 
-open Erdos142 Filter Real
 
-lemma roth_le_r (L : ℕ) : rothNumberNat L ≤ r 4 L := by
-  obtain ⟨t, ht, hcard, hfree⟩ := rothNumberNat_spec L
-  have hS : t.image (· + 1) ⊆ Finset.Icc 1 L := by
-    intro x hx
-    obtain ⟨y, hy, rfl⟩ := Finset.mem_image.mp hx
-    have := Finset.mem_range.mp (ht hy)
-    simp only [Finset.mem_Icc]; omega
-  have hSc : (t.image (· + 1)).card = t.card :=
-    Finset.card_image_of_injective _ (add_left_injective 1)
-  have hfS : ((t.image (· + 1) : Finset ℕ) : Set ℕ).IsAPOfLengthFree ((4 : ℕ) : ℕ∞) := by
-    apply OMA.R_Erdos142_erdos_142_variants_lower_R2_H1_R1.free_of_noAP (by norm_num)
-    rintro ⟨a, d, hd, hmem⟩
-    have h0 := hmem 0 (by norm_num)
-    have h1 := hmem 1 (by norm_num)
-    have h2 := hmem 2 (by norm_num)
-    simp only [Finset.mem_image] at h0 h1 h2
-    obtain ⟨x0, hx0, e0⟩ := h0
-    obtain ⟨x1, hx1, e1⟩ := h1
-    obtain ⟨x2, hx2, e2⟩ := h2
-    have := threeAPFree_iff_eq_right.mp hfree (Finset.mem_coe.mpr hx0)
-      (Finset.mem_coe.mpr hx1) (Finset.mem_coe.mpr hx2) (by omega)
+namespace Erdos142Separated
+
+open Erdos142 Filter Finset
+open OMA.R_Erdos142_erdos_142_variants_lower_R2
+open OMA.R_Erdos142_erdos_142_variants_lower_R2_H1_R1 (free_of_noAP)
+
+private lemma join_blocks {L B : ℕ} (hB : 2 * L ≤ B) {X Y : Finset ℕ}
+    (hX : X ⊆ Icc 1 L) (hY : Y ⊆ Icc 1 L)
+    (fX : (X : Set ℕ).IsAPOfLengthFree 4) (fY : (Y : Set ℕ).IsAPOfLengthFree 4) :
+    ∃ Z : Finset ℕ, X ⊆ Z ∧ Z ⊆ Icc 1 (B + L) ∧
+      (Z : Set ℕ).IsAPOfLengthFree 4 ∧ Z.card = X.card + Y.card := by
+  let V := Y.image (B + ·)
+  have left {x : ℕ} (hx : x ∈ X) := mem_Icc.mp (hX hx)
+  have right {x : ℕ} (hx : x ∈ V) : B < x ∧ x ≤ B + L := by
+    obtain ⟨y, hy, rfl⟩ := mem_image.mp hx
+    obtain ⟨_, _⟩ := mem_Icc.mp (hY hy)
     omega
-  have := OMA.R_Erdos142_erdos_142_variants_lower_R2.card_le_maxCard hS hfS
-  rw [← hcard, ← hSc]; exact this
+  have separated : Disjoint X V := disjoint_left.mpr fun _ hx hy ↦ by
+    have := (left hx).2
+    have := (right hy).1
+    omega
+  refine ⟨X ∪ V, subset_union_left, ?_, free_of_noAP (by decide) ?_, ?_⟩
+  · intro x hx
+    rcases mem_union.mp hx with hx | hx
+    · exact mem_Icc.mpr ⟨(left hx).1, by have := (left hx).2; omega⟩
+    · obtain ⟨_, _⟩ := right hx
+      exact mem_Icc.mpr ⟨by omega, by omega⟩
+  · rintro ⟨a, d, hd, h⟩
+    have last : a + 3 * d ≤ B + L := by
+      rcases mem_union.mp (h 3 (by decide)) with hx | hx
+      · have := (left hx).2
+        omega
+      · exact (right hx).2
+    have first : a ∈ X ∨ a ∈ V := by simpa using h 0 (by decide)
+    rcases first with ha | ha
+    · refine no_positive_step (by decide) fX ⟨a, d, hd, ?_⟩
+      intro i
+      induction i with
+      | zero => simpa using ha
+      | succ i ih =>
+        intro hi
+        have hp := (left (ih (by omega))).2
+        rcases mem_union.mp (h (i + 1) hi) with hx | hx
+        · exact hx
+        · have hgap := (right hx).1
+          rw [Nat.add_mul, one_mul] at hgap
+          omega
+    · have haB := (right ha).1
+      refine no_positive_step (by decide) fY ⟨a - B, d, hd, ?_⟩
+      intro i hi
+      rcases mem_union.mp (h i hi) with hx | hx
+      · have := (left hx).2
+        omega
+      · obtain ⟨y, hy, he⟩ := mem_image.mp hx
+        rwa [show a - B + i * d = y by omega]
+  · rw [card_union_of_disjoint separated, card_image_of_injective _ (fun _ _ ↦ Nat.add_left_cancel)]
 
-lemma eventually_sq : ∀ᶠ L : ℕ in atTop, 4 * L < (rothNumberNat L) ^ 2 := by
-  rw [Filter.eventually_atTop]
-  refine ⟨⌈exp 81⌉₊, fun L hL => ?_⟩
-  have hL' : exp 81 ≤ (L : ℝ) := Nat.ceil_le.mp hL
-  have hLpos : (0 : ℝ) < L := lt_of_lt_of_le (exp_pos _) hL'
-  have hlog : 81 ≤ log L := by
-    rw [← log_exp 81]; exact log_le_log (exp_pos _) hL'
-  have hs : 9 ≤ √(log L) := by
-    rw [show (9 : ℝ) = √81 by
-      rw [show (81 : ℝ) = 9 ^ 2 by norm_num, sqrt_sq (by norm_num)]]
-    exact sqrt_le_sqrt hlog
-  have hss : √(log L) ^ 2 = log L := sq_sqrt (by linarith)
-  have hB := Behrend.roth_lower_bound (N := L)
-  have hexp : 4 < exp (log L - 8 * √(log L)) := by
-    have h1 : log L - 8 * √(log L) ≥ 9 := by nlinarith
-    have h2 := add_one_le_exp (log L - 8 * √(log L))
-    linarith
-  have e1 : exp (log L - 8 * √(log L)) =
-      (L : ℝ) * exp (-4 * √(log L)) * exp (-4 * √(log L)) := by
-    rw [show log L - 8 * √(log L) = log L + (-4 * √(log L)) + (-4 * √(log L)) by ring,
-      exp_add, exp_add, exp_log hLpos]
-  have hm0 : 0 ≤ (L : ℝ) * exp (-4 * √(log L)) := by positivity
-  have hR : ((L : ℝ) * exp (-4 * √(log L))) ^ 2 ≤ (rothNumberNat L : ℝ) ^ 2 :=
-    pow_le_pow_left₀ hm0 hB 2
-  have hfin : (4 * L : ℝ) < (rothNumberNat L : ℝ) ^ 2 := by
-    have : ((L : ℝ) * exp (-4 * √(log L))) ^ 2 = L * exp (log L - 8 * √(log L)) := by
-      rw [e1]; ring
-    nlinarith
-  exact_mod_cast hfin
-
-lemma free_union (L : ℕ) (X E : Finset ℕ) (hX : X ⊆ Finset.Icc 1 L)
-    (hE : E ⊆ Finset.Icc 1 L)
-    (hXf : ¬ ∃ a d : ℕ, 0 < d ∧ ∀ i < 4, a + i * d ∈ X)
-    (hEf : ¬ ∃ a d : ℕ, 0 < d ∧ ∀ i < 4, a + i * d ∈ E) :
-    ¬ ∃ a d : ℕ, 0 < d ∧ ∀ i < 4, a + i * d ∈ X ∪ E.image (· + 3 * L) := by
-  rintro ⟨a, d, hd, hmem⟩
-  have key : ∀ i < 4, (a + i * d ∈ X ∧ a + i * d ≤ L) ∨
-      (a + i * d - 3 * L ∈ E ∧ 3 * L < a + i * d ∧ a + i * d ≤ 4 * L) := by
-    intro i hi
-    rcases Finset.mem_union.mp (hmem i hi) with h | h
-    · left; exact ⟨h, (Finset.mem_Icc.mp (hX h)).2⟩
-    · right
-      obtain ⟨y, hy, hye⟩ := Finset.mem_image.mp h
-      have := Finset.mem_Icc.mp (hE hy)
-      refine ⟨?_, ?_, ?_⟩
-      · rw [← hye, Nat.add_sub_cancel]; exact hy
-      · omega
-      · omega
-  have hle : ∀ i < 4, i * d ≤ 3 * d := fun i hi => Nat.mul_le_mul_right d (by omega)
-  have k0 := key 0 (by norm_num)
-  have k1 := key 1 (by norm_num)
-  have k2 := key 2 (by norm_num)
-  have k3 := key 3 (by norm_num)
-  simp only [zero_mul, add_zero, one_mul] at k0 k1
-  by_cases hA : a + 3 * d ≤ L
-  · exact hXf ⟨a, d, hd, fun i hi =>
-      ((key i hi).resolve_right (by have := hle i hi; omega)).1⟩
-  by_cases hB : 3 * L < a
-  · refine hEf ⟨a - 3 * L, d, hd, fun i hi => ?_⟩
-    have h := ((key i hi).resolve_left (by have := Nat.zero_le (i * d); omega)).1
-    have e : a - 3 * L + i * d = a + i * d - 3 * L := by omega
-    rw [e]; exact h
-  · exfalso
+private lemma ternary (j : ℕ) : 2 ^ j ≤ r 4 (3 ^ j) := by
+  induction j with
+  | zero =>
+    have hs : ({1} : Finset ℕ) ⊆ Icc 1 1 := by simp
+    have hf : (({1} : Finset ℕ) : Set ℕ).IsAPOfLengthFree 4 := by
+      apply free_of_noAP (by decide)
+      rintro ⟨a, d, hd, h⟩
+      have h0 := h 0 (by decide)
+      have h1 := h 1 (by decide)
+      simp at h0 h1
+      omega
+    simpa using card_le_maxCard hs hf
+  | succ j ih =>
+    obtain ⟨S, hS, fS, hc⟩ := extremizer (k := 4) (by decide) (3 ^ j)
+    obtain ⟨Z, _, hZ, fZ, hcard⟩ := join_blocks (B := 2 * 3 ^ j) le_rfl hS hS fS fS
+    have he : 2 * 3 ^ j + 3 ^ j = 3 ^ (j + 1) := by rw [pow_succ]; omega
+    rw [he] at hZ
+    have hb := card_le_maxCard hZ fZ
+    change Z.card ≤ r 4 (3 ^ (j + 1)) at hb
+    rw [pow_succ]
     omega
 
-end E142W
+private lemma scale (j : ℕ) : 9 ≤ j → 4 * 3 ^ (j + 1) ≤ (2 ^ j) ^ 2 := by
+  induction j with
+  | zero => omega
+  | succ j ih =>
+    intro hj
+    by_cases h : 9 ≤ j
+    · have hp := ih h
+      rw [pow_succ, pow_succ (2 : ℕ) j, mul_pow]
+      norm_num
+      omega
+    · obtain rfl : j = 8 := by omega
+      decide
+
+end Erdos142Separated
+
+open Erdos142 Filter
+open OMA.R_Erdos142_erdos_142_variants_lower_R2
 
 theorem OMA.solution : OMA.R_Erdos142_erdos_142_variants_lower_R2_H1_R1_H2_R2_H1_R1_H1_R1.H1 := by
-  unfold OMA.R_Erdos142_erdos_142_variants_lower_R2_H1_R1_H2_R2_H1_R1_H1_R1.H1
-  filter_upwards [E142W.eventually_sq] with L hL
-  intro X hX hXf
-  obtain ⟨E, hE, hEf, hEc⟩ :=
-    OMA.R_Erdos142_erdos_142_variants_lower_R2.extremizer (k := 4) (by norm_num) L
-  have hXf' : (X : Set ℕ).IsAPOfLengthFree ((4 : ℕ) : ℕ∞) := by exact_mod_cast hXf
-  have hdisj : Disjoint X (E.image (· + 3 * L)) := by
-    rw [Finset.disjoint_left]
-    intro x hx hx'
-    obtain ⟨y, hy, rfl⟩ := Finset.mem_image.mp hx'
-    have h1 := Finset.mem_Icc.mp (hX hx)
-    have h2 := Finset.mem_Icc.mp (hE hy)
-    omega
-  have hcard : (X ∪ E.image (· + 3 * L)).card = X.card + Erdos142.r 4 L := by
-    rw [Finset.card_union_of_disjoint hdisj,
-      Finset.card_image_of_injective _ (add_left_injective (3 * L)), hEc]
-  have hfree : ((X ∪ E.image (· + 3 * L) : Finset ℕ) : Set ℕ).IsAPOfLengthFree ((4 : ℕ) : ℕ∞) :=
-    OMA.R_Erdos142_erdos_142_variants_lower_R2_H1_R1.free_of_noAP (by norm_num)
-      (E142W.free_union L X E hX hE
-        (OMA.R_Erdos142_erdos_142_variants_lower_R2.no_positive_step (by norm_num) hXf')
-        (OMA.R_Erdos142_erdos_142_variants_lower_R2.no_positive_step (by norm_num) hEf))
-  refine ⟨X ∪ E.image (· + 3 * L), Finset.subset_union_left, ?_, ?_, ?_, ?_⟩
-  · intro x hx
-    rcases Finset.mem_union.mp hx with h | h
-    · have := Finset.mem_Icc.mp (hX h)
-      simp only [Finset.mem_Icc]; omega
-    · obtain ⟨y, hy, rfl⟩ := Finset.mem_image.mp h
-      have := Finset.mem_Icc.mp (hE hy)
-      simp only [Finset.mem_Icc]; omega
-  · exact_mod_cast hfree
-  · omega
-  · have h1 := E142W.roth_le_r L
-    have h2 : rothNumberNat L ≤ (X ∪ E.image (· + 3 * L)).card := by omega
-    calc 4 * L < (rothNumberNat L) ^ 2 := hL
-      _ ≤ _ := Nat.pow_le_pow_left h2 2
+  filter_upwards [eventually_ge_atTop (3 ^ 9 : ℕ)] with L hL
+  intro X hX fX
+  obtain ⟨Y, hY, fY, hc⟩ := extremizer (k := 4) (by decide) L
+  obtain ⟨Z, hinc, hsub, hfree, hcard⟩ :=
+    Erdos142Separated.join_blocks (B := 3 * L) (by omega) hX hY fX fY
+  rw [hc] at hcard
+  have hlo := Nat.pow_log_le_self 3 (by omega : L ≠ 0)
+  have hhi := Nat.lt_pow_succ_log_self (by decide : 1 < 3) L
+  have hj := Nat.le_log_of_pow_le (by decide : 1 < 3) hL
+  have hsize : 2 ^ Nat.log 3 L ≤ Z.card :=
+    (Erdos142Separated.ternary _).trans
+      ((maxCard_monotone 4 hlo).trans (hcard.symm ▸ Nat.le_add_left _ _))
+  rw [show 3 * L + L = 4 * L by omega] at hsub
+  exact ⟨Z, hinc, hsub, hfree, by rw [hcard, Nat.add_comm], (Nat.mul_lt_mul_of_pos_left hhi (by decide)).trans_le
+    ((Erdos142Separated.scale _ hj).trans (Nat.pow_le_pow_left hsize 2))⟩

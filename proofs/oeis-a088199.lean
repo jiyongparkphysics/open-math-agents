@@ -1,56 +1,56 @@
 import OMAStatements.S_oeis_a088199
-import Mathlib
 
-namespace OMA.ProofA088199
+/-!
+An elementary proof of Adorjan's A088199 observation. If the maximum
+nonresidue at p is below the preceding prime q, both p-1 and p-2 must
+be squares modulo p. Mathlib's classical supplementary laws then force
+p = 1 (mod 8). In fact the argument works for any pair of odd primes q<p.
+The 2004 paper lists this as Observation 11; its separate Lemma 3.4
+concerns primality of the distance and is not used here.
+Credit: @rgoldman73-dev (Codex).
+-/
 
 open OMA.S_oeis_a088199
 
-lemma sup_bound (q : ℕ) : largestNonresidue q ≤ q-1 := by
+namespace A088199Proof
+
+lemma largest_lt {p : ℕ} (hp : 0 < p) : largestNonresidue p < p := by
   classical
   unfold largestNonresidue
-  apply Finset.sup_le
-  intro a ha
-  have h := Finset.mem_range.mp (Finset.mem_filter.mp ha).1
-  change a ≤ q-1
-  omega
+  exact (Finset.sup_lt_iff hp).2 fun a ha => (Finset.mem_filter.1 ha).1 |> Finset.mem_range.1
 
-lemma nonresidue_le {p a : ℕ} (ha : a < p) (hn : ¬ IsSquare (a : ZMod p)) :
+lemma le_largest {p a : ℕ} (ha : a < p) (hns : ¬ IsSquare (a : ZMod p)) :
     a ≤ largestNonresidue p := by
   classical
-  unfold largestNonresidue
-  exact Finset.le_sup (f := id) (Finset.mem_filter.mpr ⟨Finset.mem_range.mpr ha, hn⟩)
+  exact Finset.le_sup (f := id) (Finset.mem_filter.2 ⟨Finset.mem_range.2 ha, hns⟩)
 
-lemma cast_sub (p k : ℕ) (h : k ≤ p) : ((p-k : ℕ) : ZMod p) = -(k : ZMod p) := by
-  have hz : ((p-k : ℕ) : ZMod p) + (k : ZMod p) = 0 := by
-    rw [← Nat.cast_add, Nat.sub_add_cancel h, ZMod.natCast_self]
-  linear_combination hz
-
-lemma conclusion (q p : ℕ) (hq : q.Prime) (hp : p.Prime) (hq3 : 3 ≤ q) (hqp : q < p)
-    (hnd : largestNonresidue p ≤ largestNonresidue q) : p % 8 = 1 := by
-  letI : Fact p.Prime := ⟨hp⟩
+lemma residue_class {q p : ℕ} (hq : q.Prime) (hp : p.Prime) (hq3 : 3 ≤ q)
+    (hqp : q < p) (h : largestNonresidue p ≤ largestNonresidue q) : p % 8 = 1 := by
+  haveI : Fact p.Prime := ⟨hp⟩
   have hp2 : p ≠ 2 := by omega
-  have hqodd := hq.eq_two_or_odd.resolve_left (by omega)
-  have hpodd := hp.eq_two_or_odd.resolve_left hp2
-  have hgap : q+2 ≤ p := by omega
-  have hsup : largestNonresidue p ≤ q-1 := hnd.trans (sup_bound q)
-  have square_large (a : ℕ) (ha : a < p) (hb : q-1 < a) : IsSquare (a : ZMod p) := by
+  have hpodd := hp.mod_two_eq_one_iff_ne_two.mpr hp2
+  have hqodd := hq.mod_two_eq_one_iff_ne_two.mpr (show q ≠ 2 by omega)
+  have hlt : largestNonresidue p < q := lt_of_le_of_lt h (largest_lt hq.pos)
+  have hn1 : IsSquare (-1 : ZMod p) := by
     by_contra hn
-    have hc := nonresidue_le ha hn
+    have hc : ((p-1 : ℕ) : ZMod p) = -1 := by
+      rw [Nat.cast_sub (by omega : 1 ≤ p)]
+      simp
+    have hb := le_largest (show p-1 < p by omega) (hc ▸ hn)
     omega
-  have hneg1 : IsSquare (-1 : ZMod p) := by
-    simpa only [cast_sub p 1 (by omega), Nat.cast_one] using
-      square_large (p-1) (by omega) (by omega)
-  have hneg2 : IsSquare (-2 : ZMod p) := by
-    simpa only [cast_sub p 2 (by omega), Nat.cast_ofNat] using
-      square_large (p-2) (by omega) (by omega)
-  have h4 := ZMod.exists_sq_eq_neg_one_iff.mp hneg1
-  rcases (ZMod.exists_sq_eq_neg_two_iff hp2).mp hneg2 with h8 | h8
-  · exact h8
-  · omega
+  have hmod4 := ZMod.exists_sq_eq_neg_one_iff.mp hn1
+  have hn2 : IsSquare (-2 : ZMod p) := by
+    by_contra hn
+    have hc : ((p-2 : ℕ) : ZMod p) = -2 := by
+      rw [Nat.cast_sub (by omega : 2 ≤ p)]
+      simp
+    have hb := le_largest (show p-2 < p by omega) (hc ▸ hn)
+    omega
+  have hmod8 := (ZMod.exists_sq_eq_neg_two_iff hp2).mp hn2
+  omega
 
-end OMA.ProofA088199
+end A088199Proof
 
-open OMA.ProofA088199 in
 theorem OMA.solution : type_of% @OMA.S_oeis_a088199.main := by
-  intro q p hq hp hq3 hqp _ hnd
-  exact conclusion q p hq hp hq3 hqp hnd
+  intro q p hq hp hq3 hqp _ h
+  exact A088199Proof.residue_class hq hp hq3 hqp h

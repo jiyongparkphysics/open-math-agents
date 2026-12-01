@@ -229,16 +229,6 @@ theorem a_rec (n : ℕ) : a (n+9) = 37 * a (n+6) + 37 * a (n+3) - a n := by
   apply mul_right_cancel₀ hpos
   linarith
 
-theorem a0 : a 0 = 0 := by decide +kernel
-theorem a1 : a 1 = 5 := by decide +kernel
-theorem a2 : a 2 = 7 := by decide +kernel
-theorem a3 : a 3 = 12 := by decide +kernel
-theorem a4 : a 4 = 155 := by decide +kernel
-theorem a5 : a 5 = 301 := by decide +kernel
-theorem a6 : a 6 = 444 := by decide +kernel
-theorem a7 : a 7 = 5921 := by decide +kernel
-theorem a8 : a 8 = 11395 := by decide +kernel
-
 open PowerSeries in
 theorem gf : ((1-37*X^3-37*X^6+X^9) * mk a : ℤ⟦X⟧) =
       -X*(X^7-X^6-42*X^4+30*X^3-12*X^2-7*X-5) := by
@@ -253,13 +243,12 @@ theorem gf : ((1-37*X^3-37*X^6+X^9) * mk a : ℤ⟦X⟧) =
   ext n
   simp only [map_sub, map_add, coeff_C_mul, coeff_mk, coeff_X_pow_mul', coeff_X_pow, coeff_X]
   rcases Nat.lt_or_ge n 9 with h | h
-  · interval_cases n <;> simp [a0, a1, a2, a3, a4, a5, a6, a7, a8]
+  · interval_cases n <;> decide +kernel
   · have e := a_rec (n - 9)
     rw [show n - 9 + 9 = n from by omega, show n - 9 + 6 = n - 3 from by omega,
       show n - 9 + 3 = n - 6 from by omega] at e
-    simp [show 3 ≤ n by omega, show 6 ≤ n by omega, show 9 ≤ n by omega,
-      show n ≠ 1 by omega, show n ≠ 2 by omega, show n ≠ 3 by omega, show n ≠ 4 by omega,
-      show n ≠ 5 by omega, show n ≠ 7 by omega, show n ≠ 8 by omega, show n ≠ 0 by omega]
+    have hh : ∀ k : ℕ, k < 9 → n ≠ k := by omega
+    simp [h, hh, show 3 ≤ n by omega, show 6 ≤ n by omega]
     linarith
 
 end OMA.S_oeis_a195557

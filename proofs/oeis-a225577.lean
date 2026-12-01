@@ -17,37 +17,23 @@ Counterexample `n = 2^30 = 1073741824`.
 
 namespace OMA.A225577
 
-theorem prime_8060489 : Nat.Prime 8060489 := by norm_num
-
 theorem dvd_cases {r : ℕ} (hr : r.Prime) (h : r ∣ 3203431780337 - 1) :
     r = 2 ∨ r = 59 ∨ r = 421 ∨ r = 8060489 := by
-  have e : 3203431780337 - 1 = 2 ^ 4 * 59 * 421 * 8060489 := by norm_num
-  rw [e] at h
-  rcases (Nat.Prime.dvd_mul hr).mp h with h | h
-  · rcases (Nat.Prime.dvd_mul hr).mp h with h | h
-    · rcases (Nat.Prime.dvd_mul hr).mp h with h | h
-      · left
-        exact (Nat.prime_dvd_prime_iff_eq hr Nat.prime_two).mp (hr.dvd_of_dvd_pow h)
-      · right; left
-        exact (Nat.prime_dvd_prime_iff_eq hr (by norm_num)).mp h
-    · right; right; left
-      exact (Nat.prime_dvd_prime_iff_eq hr (by norm_num)).mp h
-  · right; right; right
-    exact (Nat.prime_dvd_prime_iff_eq hr prime_8060489).mp h
+  have k : ∀ p, p.Prime → r ∣ p → r = p := fun p hp h => (Nat.prime_dvd_prime_iff_eq hr hp).1 h
+  rw [show 3203431780337 - 1 = 2 ^ 4 * 59 * 421 * 8060489 by norm_num] at h
+  rcases hr.dvd_mul.1 h with h | h
+  · rcases hr.dvd_mul.1 h with h | h
+    · rcases hr.dvd_mul.1 h with h | h
+      · simp [k 2 Nat.prime_two (hr.dvd_of_dvd_pow h)]
+      · simp [k 59 (by norm_num) h]
+    · simp [k 421 (by norm_num) h]
+  · simp [k _ (by norm_num) h]
 
 theorem prime_q : Nat.Prime 3203431780337 := by
   refine lucas_primality 3203431780337 (3 : ZMod 3203431780337) ?_ ?_
   · reduce_mod_char
   · intro r hr hd
-    rcases dvd_cases hr hd with rfl | rfl | rfl | rfl
-    · reduce_mod_char
-      decide
-    · reduce_mod_char
-      decide
-    · reduce_mod_char
-      decide
-    · reduce_mod_char
-      decide
+    rcases dvd_cases hr hd with rfl | rfl | rfl | rfl <;> reduce_mod_char <;> decide
 
 theorem inc59 : OMA.S_oeis_a225577.Inc 1073741824 (2 ^ 59 - 1) := by
   intro j k hj hjk hk h
@@ -57,31 +43,7 @@ theorem inc59 : OMA.S_oeis_a225577.Inc 1073741824 (2 ^ 59 - 1) := by
   have h2 : (3203431780337 : ℕ) ∣ (k + j) * (k - j) := by
     rw [← Nat.sq_sub_sq]
     exact h0.trans h1
-  rcases (Nat.Prime.dvd_mul prime_q).mp h2 with h3 | h3
-  · have := Nat.le_of_dvd (by omega) h3
-    omega
-  · have := Nat.le_of_dvd (by omega) h3
-    omega
-
-theorem np37 : ¬ Nat.Prime (2 ^ 37 - 1) := by
-  rw [show 2 ^ 37 - 1 = 223 * 616318177 by norm_num]
-  exact Nat.not_prime_mul (by norm_num) (by norm_num)
-
-theorem np41 : ¬ Nat.Prime (2 ^ 41 - 1) := by
-  rw [show 2 ^ 41 - 1 = 13367 * 164511353 by norm_num]
-  exact Nat.not_prime_mul (by norm_num) (by norm_num)
-
-theorem np43 : ¬ Nat.Prime (2 ^ 43 - 1) := by
-  rw [show 2 ^ 43 - 1 = 431 * 20408568497 by norm_num]
-  exact Nat.not_prime_mul (by norm_num) (by norm_num)
-
-theorem np47 : ¬ Nat.Prime (2 ^ 47 - 1) := by
-  rw [show 2 ^ 47 - 1 = 2351 * 59862819377 by norm_num]
-  exact Nat.not_prime_mul (by norm_num) (by norm_num)
-
-theorem np53 : ¬ Nat.Prime (2 ^ 53 - 1) := by
-  rw [show 2 ^ 53 - 1 = 6361 * 1416003655831 by norm_num]
-  exact Nat.not_prime_mul (by norm_num) (by norm_num)
+  rcases (Nat.Prime.dvd_mul prime_q).mp h2 with h3 | h3 <;> have := Nat.le_of_dvd (by omega) h3 <;> omega
 
 theorem np59 : ¬ Nat.Prime (2 ^ 59 - 1) := by
   rw [show 2 ^ 59 - 1 = 179951 * 3203431780337 by norm_num]
@@ -100,33 +62,6 @@ theorem OMA.disproof : ¬ (type_of% @OMA.S_oeis_a225577.main) := by
     have hpow : 2 ^ m ≤ 2 ^ 31 := Nat.pow_le_pow_right (by norm_num) (by omega)
     norm_num at hlt hpow
     omega
+  have : m < 59 := hm59.lt_of_ne fun h => np59 (h ▸ hM)
   clear h1 h2 hlt
-  interval_cases m
-  · exact absurd hp (by norm_num)
-  · exact absurd hp (by norm_num)
-  · exact absurd hp (by norm_num)
-  · exact absurd hp (by norm_num)
-  · exact absurd hp (by norm_num)
-  · exact np37 hM
-  · exact absurd hp (by norm_num)
-  · exact absurd hp (by norm_num)
-  · exact absurd hp (by norm_num)
-  · exact np41 hM
-  · exact absurd hp (by norm_num)
-  · exact np43 hM
-  · exact absurd hp (by norm_num)
-  · exact absurd hp (by norm_num)
-  · exact absurd hp (by norm_num)
-  · exact np47 hM
-  · exact absurd hp (by norm_num)
-  · exact absurd hp (by norm_num)
-  · exact absurd hp (by norm_num)
-  · exact absurd hp (by norm_num)
-  · exact absurd hp (by norm_num)
-  · exact np53 hM
-  · exact absurd hp (by norm_num)
-  · exact absurd hp (by norm_num)
-  · exact absurd hp (by norm_num)
-  · exact absurd hp (by norm_num)
-  · exact absurd hp (by norm_num)
-  · exact np59 hM
+  interval_cases m <;> norm_num at hM

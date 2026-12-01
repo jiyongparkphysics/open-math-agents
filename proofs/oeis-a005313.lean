@@ -45,11 +45,7 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a005313.main := by
     have hq : ((a (m + 5) : ℤ) : ℚ) = ((4 * a (m + 4) - 3 * a (m + 3) - 3 * a (m + 2)
         + 4 * a (m + 1) - a m : ℤ) : ℚ) := by rw [rec5]
     push_cast at hq
-    simp only [show 0 ≤ m + 5 by omega, show 1 ≤ m + 5 by omega, show 2 ≤ m + 5 by omega,
-      show 3 ≤ m + 5 by omega, show 4 ≤ m + 5 by omega, show 5 ≤ m + 5 by omega, ↓reduceIte,
-      show m + 5 - 0 = m + 5 by omega, show m + 5 - 1 = m + 4 by omega,
-      show m + 5 - 2 = m + 3 by omega, show m + 5 - 3 = m + 2 by omega,
-      show m + 5 - 4 = m + 1 by omega, show m + 5 - 5 = m by omega,
+    simp only [↓reduceIte,
       show m + 5 ≠ 1 by omega, show m + 5 ≠ 2 by omega, show m + 5 ≠ 3 by omega,
-      show m + 5 ≠ 4 by omega]
+      show m + 5 ≠ 4 by omega, Nat.reduceLeDiff, Nat.reduceSubDiff]
     linarith

@@ -1,74 +1,7 @@
 import OMAStatements.S_oeis_a078474
 
-namespace SRGen
+namespace OMA.S_oeis_a078474
 
-open Filter Topology
-
-/-- The token morphism with images σ. -/
-def tau (σ : ℕ → List ℕ) (s : List ℕ) : List ℕ := s.flatMap σ
-
-lemma tau_cons (σ : ℕ → List ℕ) (x : ℕ) (s : List ℕ) : tau σ (x :: s) = σ x ++ tau σ s := by
-  simp [tau]
-
-lemma tau_append (σ : ℕ → List ℕ) (u v : List ℕ) : tau σ (u ++ v) = tau σ u ++ tau σ v := by
-  simp [tau]
-
-lemma tau_single (σ : ℕ → List ℕ) (x : ℕ) : tau σ [x] = σ x := by
-  simp [tau]
-
-lemma tauIter_append (σ : ℕ → List ℕ) (p : ℕ) (u v : List ℕ) :
-    (tau σ)^[p] (u ++ v) = (tau σ)^[p] u ++ (tau σ)^[p] v := by
-  induction p generalizing u v with
-  | zero => rfl
-  | succ p ih => rw [Function.iterate_succ_apply, Function.iterate_succ_apply,
-      Function.iterate_succ_apply, tau_append, ih]
-
-/-- All tokens of s are below K. -/
-def Below (K : ℕ) (s : List ℕ) : Prop := ∀ x ∈ s, x < K
-
-/-- The images of the tokens below K stay below K. -/
-def Closed (K : ℕ) (σ : ℕ → List ℕ) : Prop := ∀ x, x < K → ∀ y ∈ σ x, y < K
-
-lemma below_append {K : ℕ} {u v : List ℕ} (hu : Below K u) (hv : Below K v) :
-    Below K (u ++ v) := by
-  intro y hy
-  rcases List.mem_append.mp hy with h | h
-  · exact hu y h
-  · exact hv y h
-
-lemma below_tau {K : ℕ} {σ : ℕ → List ℕ} (hσ : Closed K σ) {s : List ℕ} (hs : Below K s) :
-    Below K (tau σ s) := by
-  intro y hy
-  simp only [tau, List.mem_flatMap] at hy
-  obtain ⟨x, hx, hy⟩ := hy
-  exact hσ x (hs x hx) y hy
-
-lemma below_tauIter {K : ℕ} {σ : ℕ → List ℕ} (hσ : Closed K σ) (p : ℕ) {s : List ℕ}
-    (hs : Below K s) : Below K ((tau σ)^[p] s) := by
-  induction p generalizing s with
-  | zero => exact hs
-  | succ p ih =>
-    rw [Function.iterate_succ_apply]
-    exact ih (below_tau hσ hs)
-
-lemma tauIter_nil (σ : ℕ → List ℕ) (p : ℕ) : (tau σ)^[p] [] = [] :=
-  Function.iterate_fixed (show tau σ [] = [] from rfl) p
-
-/-- The word of a token list. -/
-def flatW (tok : ℕ → List ℕ) (s : List ℕ) : List ℕ := s.flatMap tok
-
-lemma flatW_append (tok : ℕ → List ℕ) (u v : List ℕ) :
-    flatW tok (u ++ v) = flatW tok u ++ flatW tok v := by
-  simp [flatW]
-
-lemma count01 : ∀ l : List ℕ, (∀ x ∈ l, x ≤ 1) → l.count 0 + l.count 1 = l.length
-  | [], _ => rfl
-  | x :: l, h => by
-    have hx := h x (by simp)
-    have ih := count01 l (fun y hy => h y (by simp [hy]))
-    interval_cases x <;> simp <;> omega
-
-/-- The counts of a letter along an infinite word agree with those of its prefixes. -/
 lemma count_eq_take (W : ℕ → ℕ) (L : List ℕ) (b : ℕ)
     (hW : ∀ i, i < L.length → W i = L.getD i 0) :
     ∀ N, N ≤ L.length → Nat.count (fun i => W i = b) N = (L.take N).count b := by
@@ -81,88 +14,6 @@ lemma count_eq_take (W : ℕ → ℕ) (L : List ℕ) (b : ℕ)
     rw [Nat.count_succ, ih (by omega), List.take_add_one, List.getElem?_eq_getElem hN',
       List.count_append, hW N hN', List.getD_eq_getElem _ _ hN']
     simp [List.count_singleton]
-
-/-- For a word, the number of letters 0 minus c times the number of letters 1. -/
-noncomputable def gL (c : ℝ) (L : List ℕ) : ℝ := (L.count 0 : ℝ) - c * (L.count 1 : ℝ)
-
-lemma gL_append (c : ℝ) (u v : List ℕ) : gL c (u ++ v) = gL c u + gL c v := by
-  simp only [gL, List.count_append]
-  push_cast
-  ring
-
-lemma gL_nil (c : ℝ) : gL c [] = 0 := by simp [gL]
-
-/-- The deviation of a token list: the deviation of its word. -/
-noncomputable def gT (c : ℝ) (tok : ℕ → List ℕ) (s : List ℕ) : ℝ := gL c (flatW tok s)
-
-lemma gT_append (c : ℝ) (tok : ℕ → List ℕ) (u v : List ℕ) :
-    gT c tok (u ++ v) = gT c tok u + gT c tok v := by
-  unfold gT
-  rw [flatW_append, gL_append]
-
-lemma gT_nil (c : ℝ) (tok : ℕ → List ℕ) : gT c tok [] = 0 := by simp [gT, flatW, gL]
-
-/-- The position, counted from 1, of the n-th letter b of W. -/
-noncomputable def aPos (W : ℕ → ℕ) (b : ℕ) (n : ℕ) : ℕ := Nat.nth (fun i => W i = b) (n - 1) + 1
-
-/-- The deviation of the first N letters of W. -/
-noncomputable def Dz (W : ℕ → ℕ) (c : ℝ) (N : ℕ) : ℝ :=
-  (Nat.count (fun i => W i = 0) N : ℝ) - c * (Nat.count (fun i => W i = 1) N : ℝ)
-
-lemma count01_nat (W : ℕ → ℕ) (hW : ∀ i, W i ≤ 1) (N : ℕ) :
-    Nat.count (fun i => W i = 0) N + Nat.count (fun i => W i = 1) N = N := by
-  induction N with
-  | zero => simp
-  | succ N ih =>
-    rw [Nat.count_succ, Nat.count_succ]
-    have := hW N
-    split_ifs <;> omega
-
-/-- A scan of the listed positions (counted from 1) of the letter b in a word V. -/
-def dataChk (V : List ℕ) (b : ℕ) (data : List ℕ) : Bool :=
-  (List.range data.length).all fun j =>
-    decide (1 ≤ data.getD j 0) && decide (data.getD j 0 ≤ V.length) &&
-      decide (V.getD (data.getD j 0 - 1) 0 = b) &&
-        decide ((V.take (data.getD j 0 - 1)).count b = j)
-
-/-- The listed positions of b in W, read off a prefix V of W by a scan. -/
-theorem data_of_chk (W : ℕ → ℕ) (V : List ℕ) (b : ℕ) (data : List ℕ)
-    (hW : ∀ i, i < V.length → W i = V.getD i 0) (h : dataChk V b data = true) :
-    ∀ j, j < data.length → aPos W b (j + 1) = data.getD j 0 := by
-  intro j hj
-  unfold dataChk at h
-  rw [List.all_eq_true] at h
-  have hj' := h j (List.mem_range.mpr hj)
-  simp only [Bool.and_eq_true, decide_eq_true_eq] at hj'
-  obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ := hj'
-  have hWd : W (data.getD j 0 - 1) = b := by rw [hW _ (by omega)]; exact h3
-  have hc : Nat.count (fun i => W i = b) (data.getD j 0 - 1) = j := by
-    rw [count_eq_take W V b hW _ (by omega)]
-    exact h4
-  have hn : Nat.nth (fun i => W i = b) j = data.getD j 0 - 1 := by
-    have h := Nat.nth_count (p := fun i => W i = b) hWd
-    rw [hc] at h
-    exact h
-  unfold aPos
-  rw [show j + 1 - 1 = j by omega, hn]
-  omega
-
-end SRGen
-
-/-!
-# OEIS A078474: a(n) = A284680(1) + ... + A284680(n)
-
-Irvine's conjecture (Jul 16 2022) for Zumkeller's nested recurrence. Let X be A284680 indexed from
-0, the fixed point of mu: 0 -> 1, 1 -> 1000 started at 1, and C(n) the number of 1s among its first
-n letters. Both images begin with 1 and hold exactly one 1, so the image of letter j starts at
-L(j) = j + 3 C(j), C(L(j)) = j, and the 1s of X are exactly the L(j) (`image`, `one_iff`). With
-T = C o C, T(p + 1) - T(p) is 1 exactly when p starts a long image 1000 (`T_succ`), and X(q) = 0 exactly
-when one of q - 1, q - 2, q - 3 starts a long image (`key`). Hence n - C(n) and
-T(n - 1) + T(n - 2) + T(n - 3) have the same increments (`rec_C`), so C satisfies the recursion of
-the entry, and by strong induction every solution equals C (`solution_eq`).
--/
-
-namespace OMA.S_oeis_a078474
 
 
 
@@ -301,7 +152,7 @@ lemma image (j : ℕ) :
   have hul : ∀ y ∈ u, y ≤ 1 := fun y hy => muIter_letters _ _ (List.mem_of_mem_take hy)
   obtain ⟨-, hlu, hcu⟩ := mu_props u hul
   have hulen : u.length = j := by rw [hu, List.length_take]; omega
-  have hcount : u.count 1 = C j := (SRGen.count_eq_take X (muIter (j + 1)) 1 (X_eq _) j (by omega)).symm
+  have hcount : u.count 1 = C j := (count_eq_take X (muIter (j + 1)) 1 (X_eq _) j (by omega)).symm
   have hLj : (mu u).length = L j := by rw [hlu, hulen, hcount]; rfl
   have hpre : mu u ++ mu [X j] <+: muIter (j + 2) := by
     rw [← mu_append, ← htake]
@@ -320,7 +171,7 @@ lemma image (j : ℕ) :
   · intro t ht
     rw [hXP _ (by rw [List.length_append]; omega), List.getD_append_right _ _ _ _ (by omega), hLj,
       Nat.add_sub_cancel_left]
-  · have := SRGen.count_eq_take X (mu u ++ mu [X j]) 1 hXP (L j) (by rw [List.length_append]; omega)
+  · have := count_eq_take X (mu u ++ mu [X j]) 1 hXP (L j) (by rw [List.length_append]; omega)
     unfold C
     rw [this, List.take_append, ← hLj, List.take_of_length_le le_rfl, Nat.sub_self, List.take_zero,
       List.append_nil, hcu, hulen]
@@ -483,7 +334,7 @@ lemma key (q : ℕ) (hq : 3 ≤ q) :
 lemma C_small : C 1 = 1 ∧ C 2 = 1 ∧ C 3 = 1 ∧ C 4 = 1 := by
   have h : ∀ i, i < 4 → X i = [1, 0, 0, 0].getD i 0 := fun i hi =>
     X_eq 1 i (by have e : (muIter 1).length = 4 := rfl; omega)
-  have e := fun N (hN : N ≤ 4) => SRGen.count_eq_take X [1, 0, 0, 0] 1 h N hN
+  have e := fun N (hN : N ≤ 4) => count_eq_take X [1, 0, 0, 0] 1 h N hN
   unfold C
   exact ⟨e 1 (by norm_num), e 2 (by norm_num), e 3 (by norm_num), e 4 (by norm_num)⟩
 

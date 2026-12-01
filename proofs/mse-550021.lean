@@ -1,2026 +1,1430 @@
 import OMAStatements.S_mse_550021
-import Mathlib.Tactic
 
 /-!
-Characterization of convex simple polygons via inward-pointing rays (John Lee, Axiomatic Geometry).
-Original elementary Lean 4 proof via horizontal-sweep edge-pair invariant and parity at extrema.
+# Characterization of Convex Polygons
+
+We prove that a simple closed polygon in R^2 is convex if and only if every vertex is a convex
+vertex (turning strictly counterclockwise under the cyclic vertex ordering).
+
+The proof uses elementary ray-casting parity in ZMod 2 via a wedge XOR identity, invariance of
+parity along segments disjoint from the polygon boundary, a local-minimum upward trapezoid sweep
+using reflection symmetry to establish that every local minimum of an injective linear functional
+is a global minimum, and a tilted-normal argument showing all vertices lie in the closed half-plane
+of every edge.
 -/
 
-namespace OMAMse550021
+namespace OMA.P550021
 
 open OMA.S_mse_550021
-open Classical
 
-private def sub2 (p q : ℝ × ℝ) : ℝ × ℝ := (p.1 - q.1, p.2 - q.2)
+abbrev X := cross2D
+abbrev S := closedSeg
+abbrev R := openRay
+abbrev P {n : ℕ} [NeZero n] := @polyBoundary n _
+abbrev sub2 (a b : ℝ × ℝ) : ℝ × ℝ := (a.1 - b.1, a.2 - b.2)
+abbrev add2 (a b : ℝ × ℝ) : ℝ × ℝ := (a.1 + b.1, a.2 + b.2)
+abbrev smul2 (t : ℝ) (a : ℝ × ℝ) : ℝ × ℝ := (t * a.1, t * a.2)
+abbrev dot2 (u w : ℝ × ℝ) : ℝ := u.1 * w.1 + u.2 * w.2
+abbrev C (u w x : ℝ × ℝ) : Prop := ∃ a b : ℝ, 0 < a ∧ 0 < b ∧ x = (a * u.1 + b * w.1, a * u.2 + b * w.2)
 
-private def dot2 (u w : ℝ × ℝ) : ℝ := u.1 * w.1 + u.2 * w.2
+lemma cramer {u w x : ℝ × ℝ} (h : X u w ≠ 0) :
+    x = ((X x w / X u w) * u.1 + (X u x / X u w) * w.1,
+         (X x w / X u w) * u.2 + (X u x / X u w) * w.2) := by
+  ext <;> dsimp <;> apply mul_left_cancel₀ h
+  · calc X u w * x.1 = X x w * u.1 + X u x * w.1 := by unfold X cross2D; ring
+      _ = _ := by field_simp [h]
+  · calc X u w * x.2 = X x w * u.2 + X u x * w.2 := by unfold X cross2D; ring
+      _ = _ := by field_simp [h]
 
-private def rotR (d : ℝ × ℝ) : ℝ × ℝ := (d.2, -d.1)
+lemma c_symm {u w x : ℝ × ℝ} : C u w x ↔ C w u x :=
+  ⟨fun ⟨a, b, ha, hb, hx⟩ => ⟨b, a, hb, ha, by rw [hx]; ext <;> ring⟩,
+   fun ⟨a, b, ha, hb, hx⟩ => ⟨b, a, hb, ha, by rw [hx]; ext <;> ring⟩⟩
 
-private lemma rotR_ne_zero {d : ℝ × ℝ} (hd : d ≠ (0, 0)) : rotR d ≠ (0, 0) := by
-  intro h
-  apply hd
-  have h1 : d.2 = 0 := congrArg Prod.fst h
-  have h2 : -d.1 = 0 := congrArg Prod.snd h
-  exact Prod.ext (by linarith) h1
+lemma c_pos {u w x : ℝ × ℝ} (h : 0 < X u w) : C u w x ↔ 0 < X u x ∧ 0 < X x w :=
+  ⟨fun ⟨_, _, ha, hb, hx⟩ => by rw [hx]; unfold X cross2D at h ⊢; exact ⟨by nlinarith, by nlinarith⟩,
+   fun ⟨h1, h2⟩ => ⟨_, _, div_pos h2 h, div_pos h1 h, cramer (ne_of_gt h)⟩⟩
 
-private lemma dot2_rotR_self (d : ℝ × ℝ) : dot2 d (rotR d) = 0 := by
-  simp [dot2, rotR]; ring
+lemma l_mem (p q : ℝ × ℝ) : p ∈ closedSeg p q := ⟨0, le_rfl, zero_le_one, by ext <;> ring⟩
+lemma r_mem (p q : ℝ × ℝ) : q ∈ closedSeg p q := ⟨1, zero_le_one, le_rfl, by ext <;> ring⟩
+lemma s_symm (p q : ℝ × ℝ) : closedSeg p q = closedSeg q p := by
+  ext x; constructor <;> rintro ⟨t, h0, h1, rfl⟩ <;> exact ⟨1 - t, by linarith, by linarith, by ext <;> ring⟩
 
-private lemma cross2D_rotR (d u : ℝ × ℝ) : cross2D (rotR d) u = dot2 d u := by
-  simp [cross2D, rotR, dot2]; ring
+lemma collin_pos {w₁ w₂ : ℝ × ℝ} (h0 : (0, 0) ∉ S w₁ w₂) (hc : X w₁ w₂ = 0) :
+    ∃ c : ℝ, 0 < c ∧ w₂ = smul2 c w₁ := by
+  have h1 : w₁.1 ≠ 0 ∨ w₁.2 ≠ 0 := by
+    by_contra h; push Not at h; exact h0 (by rw [show w₁ = (0, 0) from Prod.ext h.1 h.2]; exact l_mem _ _)
+  obtain ⟨c, rfl⟩ : ∃ c : ℝ, w₂ = smul2 c w₁ := by
+    rcases h1 with hx | hy
+    · exact ⟨w₂.1 / w₁.1, by ext <;> dsimp <;> field_simp [hx]; unfold X cross2D at hc; linarith⟩
+    · exact ⟨w₂.2 / w₁.2, by ext <;> dsimp <;> field_simp [hy]; unfold X cross2D at hc; linarith⟩
+  refine ⟨c, ?_, rfl⟩
+  by_contra hle; push Not at hle
+  have hd : 0 < 1 - c := by linarith
+  exact h0 ⟨1 / (1 - c), by positivity, (div_le_one hd).mpr (by linarith),
+    by ext <;> dsimp <;> field_simp [ne_of_gt hd] <;> ring⟩
 
-private lemma dot2_sub_left (d p q : ℝ × ℝ) : dot2 d (sub2 p q) = dot2 d p - dot2 d q := by
-  simp [dot2, sub2]; ring
-
-private lemma cross2D_self (u : ℝ × ℝ) : cross2D u u = 0 := by
-  simp [cross2D]; ring
-
-private lemma cross2D_antisymm (u w : ℝ × ℝ) : cross2D u w = -cross2D w u := by
-  simp [cross2D]; ring
-
-private lemma prod_eq_of_dot2_rotR {d p q : ℝ × ℝ} (hd : d ≠ (0, 0))
-    (h1 : dot2 d p = dot2 d q) (h2 : dot2 (rotR d) p = dot2 (rotR d) q) : p = q := by
-  have hnorm : 0 < d.1 ^ 2 + d.2 ^ 2 := by
-    by_contra hle; push Not at hle; apply hd; exact Prod.ext (by nlinarith) (by nlinarith)
-  simp only [dot2, rotR] at h1 h2
-  have hx : (d.1 ^ 2 + d.2 ^ 2) * (p.1 - q.1) = 0 := by
-    calc (d.1 ^ 2 + d.2 ^ 2) * (p.1 - q.1)
-        = d.1 * ((d.1 * p.1 + d.2 * p.2) - (d.1 * q.1 + d.2 * q.2)) +
-          d.2 * ((d.2 * p.1 + -d.1 * p.2) - (d.2 * q.1 + -d.1 * q.2)) := by ring
-      _ = 0 := by rw [h1, h2]; ring
-  have hy : (d.1 ^ 2 + d.2 ^ 2) * (p.2 - q.2) = 0 := by
-    calc (d.1 ^ 2 + d.2 ^ 2) * (p.2 - q.2)
-        = d.2 * ((d.1 * p.1 + d.2 * p.2) - (d.1 * q.1 + d.2 * q.2)) -
-          d.1 * ((d.2 * p.1 + -d.1 * p.2) - (d.2 * q.1 + -d.1 * q.2)) := by ring
-      _ = 0 := by rw [h1, h2]; ring
-  exact Prod.ext (sub_eq_zero.mp ((mul_eq_zero.mp hx).resolve_left hnorm.ne'))
-    (sub_eq_zero.mp ((mul_eq_zero.mp hy).resolve_left hnorm.ne'))
-
-private lemma fin_one_ne_zero {n : ℕ} [NeZero n] (hn : 2 ≤ n) : (1 : Fin n) ≠ 0 := by
-  intro h
-  have hval := congrArg Fin.val h
-  simp [Nat.mod_eq_of_lt (by omega : 1 < n)] at hval
-
-private lemma fin_ne_add_one {n : ℕ} [NeZero n] (hn : 2 ≤ n) (k : Fin n) : k ≠ k + 1 := by
-  intro h
-  apply fin_one_ne_zero (n := n) hn
-  have h' : k + 0 = k + 1 := by simpa using h
-  exact (add_left_cancel h').symm
-
-private lemma fin_sub_one_ne {n : ℕ} [NeZero n] (hn : 2 ≤ n) (k : Fin n) : k - 1 ≠ k := by
-  intro h
-  apply fin_ne_add_one hn (k - 1)
-  rw [sub_add_cancel]; exact h
-
-private lemma fin_add_one_add_one {n : ℕ} [NeZero n] (k : Fin n) : k + 1 + 1 = k + 2 := by
-  rw [add_assoc]
-  apply congrArg (k + ·)
-  apply Fin.ext
-  calc ((1 : Fin n) + 1).val = (1 % n + 1 % n) % n := by simp [Fin.val_add]
-    _ = (1 + 1) % n := by rw [Nat.mod_add_mod, Nat.add_mod_mod]
-    _ = (2 : Fin n).val := by simp
-
-private def lexLe {n : ℕ} (f : Fin n → ℝ) (a b : Fin n) : Prop :=
-  f a < f b ∨ (f a = f b ∧ a ≤ b)
-
-private instance instIsTransLexLe {n : ℕ} (f : Fin n → ℝ) : IsTrans (Fin n) (lexLe f) where
-  trans a b c hab hbc := by
-    rcases hab with h1 | ⟨e1, l1⟩ <;> rcases hbc with h2 | ⟨e2, l2⟩
-    · exact Or.inl (lt_trans h1 h2)
-    · exact Or.inl (e2 ▸ h1)
-    · exact Or.inl (e1.symm ▸ h2)
-    · exact Or.inr ⟨e1.trans e2, le_trans l1 l2⟩
-
-private instance instAntisymmLexLe {n : ℕ} (f : Fin n → ℝ) : Std.Antisymm (lexLe f) where
-  antisymm a b hab hba := by
-    rcases hab with h1 | ⟨e1, l1⟩ <;> rcases hba with h2 | ⟨e2, l2⟩
-    · exact (lt_asymm h1 h2).elim
-    · exact (lt_irrefl _ (e2 ▸ h1)).elim
-    · exact (lt_irrefl _ (e1 ▸ h2)).elim
-    · exact le_antisymm l1 l2
-
-private instance instTotalLexLe {n : ℕ} (f : Fin n → ℝ) : Std.Total (lexLe f) where
-  total a b := by
-    rcases lt_trichotomy (f a) (f b) with h | h | h
-    · exact Or.inl (Or.inl h)
-    · rcases le_total a b with hab | hba
-      · exact Or.inl (Or.inr ⟨h, hab⟩)
-      · exact Or.inr (Or.inr ⟨h.symm, hba⟩)
-    · exact Or.inr (Or.inl h)
-
-private lemma lexLe_imp_le {n : ℕ} {f : Fin n → ℝ} {a b : Fin n} (h : lexLe f a b) : f a ≤ f b :=
-  h.elim le_of_lt (fun h' => le_of_eq h'.1)
-
--- =====================================================================
--- Block 1: Exact horizontal ray intersection with edges of simple polygon
--- =====================================================================
-
-/-- Edge `k` straddles height `y` (endpoints have strictly opposite sides of `dot2 d · = y`). -/
-private def straddles {n : ℕ} [NeZero n] (v : Fin n → ℝ × ℝ) (d : ℝ × ℝ) (y : ℝ) (k : Fin n) : Prop :=
-  (dot2 d (v k) < y ∧ y < dot2 d (v (k + 1))) ∨
-  (dot2 d (v (k + 1)) < y ∧ y < dot2 d (v k))
-
-private lemma straddles_denom_ne_zero {n : ℕ} [NeZero n] {v : Fin n → ℝ × ℝ} {d : ℝ × ℝ}
-    {y : ℝ} {k : Fin n} (hk : straddles v d y k) :
-    dot2 d (v (k + 1)) - dot2 d (v k) ≠ 0 := by
-  rcases hk with ⟨h1, h2⟩ | ⟨h1, h2⟩ <;> linarith
-
-/-- Horizontal coordinate (`dot2 (rotR d)`) where edge `k` crosses height `y`. -/
-private noncomputable def edgeX {n : ℕ} [NeZero n] (v : Fin n → ℝ × ℝ) (d : ℝ × ℝ) (y : ℝ) (k : Fin n) : ℝ :=
-  let y1 := dot2 d (v k)
-  let y2 := dot2 d (v (k + 1))
-  let x1 := dot2 (rotR d) (v k)
-  let x2 := dot2 (rotR d) (v (k + 1))
-  x1 + ((y - y1) / (y2 - y1)) * (x2 - x1)
-
-/-- The unique point on edge `k` at height `y`. -/
-private noncomputable def edgePt {n : ℕ} [NeZero n] (v : Fin n → ℝ × ℝ) (d : ℝ × ℝ) (y : ℝ) (k : Fin n) : ℝ × ℝ :=
-  let t := (y - dot2 d (v k)) / (dot2 d (v (k + 1)) - dot2 d (v k))
-  ((1 - t) * (v k).1 + t * (v (k + 1)).1, (1 - t) * (v k).2 + t * (v (k + 1)).2)
-
-private lemma edgePt_mem_closedSeg {n : ℕ} [NeZero n] {v : Fin n → ℝ × ℝ} {d : ℝ × ℝ}
-    {y : ℝ} {k : Fin n} (hk : straddles v d y k) :
-    edgePt v d y k ∈ closedSeg (v k) (v (k + 1)) := by
-  refine ⟨(y - dot2 d (v k)) / (dot2 d (v (k + 1)) - dot2 d (v k)), ?_, ?_, rfl⟩
-  · rcases hk with ⟨h1, h2⟩ | ⟨h1, h2⟩
-    · exact div_nonneg (by linarith) (by linarith)
-    · exact div_nonneg_of_nonpos (by linarith) (by linarith)
-  · rcases hk with ⟨h1, h2⟩ | ⟨h1, h2⟩
-    · rw [div_le_one (by linarith)]; linarith
-    · rw [div_le_one_of_neg (by linarith)]; linarith
-
-private lemma edgePt_ne_endpoints {n : ℕ} [NeZero n] {v : Fin n → ℝ × ℝ} {d : ℝ × ℝ}
-    {y : ℝ} {k : Fin n} (hk : straddles v d y k) :
-    edgePt v d y k ≠ v k ∧ edgePt v d y k ≠ v (k + 1) := by
-  have hy_eq : dot2 d (edgePt v d y k) = y := by
-    have hden := straddles_denom_ne_zero hk
-    simp only [edgePt, dot2]
-    have hden' : (d.1 * (v (k + 1)).1 + d.2 * (v (k + 1)).2) -
-        (d.1 * (v k).1 + d.2 * (v k).2) ≠ 0 := by simpa [dot2] using hden
-    field_simp [hden']
-    ring
+lemma ray_seg_iff {p u q₁ q₂ : ℝ × ℝ} (hq1 : q₁ ∉ R p u) (hq2 : q₂ ∉ R p u) :
+    (R p u ∩ S q₁ q₂).Nonempty ↔ C (sub2 q₁ p) (sub2 q₂ p) u := by
   constructor
-  · intro heq
-    rw [heq] at hy_eq
-    rcases hk with ⟨h1, h2⟩ | ⟨h1, h2⟩ <;> linarith
-  · intro heq
-    rw [heq] at hy_eq
-    rcases hk with ⟨h1, h2⟩ | ⟨h1, h2⟩ <;> linarith
+  · rintro ⟨x, ⟨t, ht, hxt⟩, ⟨s, hs0, hs1, hxs⟩⟩
+    have hs0' : 0 < s := lt_of_le_of_ne hs0 (fun h => hq1 ⟨t, ht, by rw [← hxt, hxs, ← h]; ext <;> ring⟩)
+    have hs1' : s < 1 := lt_of_le_of_ne hs1 (fun h => hq2 ⟨t, ht, by rw [← hxt, hxs, h]; ext <;> ring⟩)
+    have h1 := congrArg Prod.fst (hxt.symm.trans hxs)
+    have h2 := congrArg Prod.snd (hxt.symm.trans hxs)
+    refine ⟨(1 - s) / t, s / t, div_pos (by linarith) ht, div_pos hs0' ht, ?_⟩
+    ext <;> dsimp at h1 h2 ⊢ <;> field_simp [ne_of_gt ht] <;> linarith
+  · rintro ⟨a, b, ha, hb, hu⟩
+    have hab : 0 < a + b := by linarith
+    have h1 := congrArg Prod.fst hu; have h2 := congrArg Prod.snd hu
+    refine ⟨(p.1 + (1 / (a + b)) * u.1, p.2 + (1 / (a + b)) * u.2), ⟨1 / (a + b), by positivity, rfl⟩,
+      ⟨b / (a + b), by positivity, (div_le_one hab).mpr (by linarith), ?_⟩⟩
+    ext <;> dsimp at h1 h2 ⊢
+    · rw [h1]; field_simp [ne_of_gt hab]; ring
+    · rw [h2]; field_simp [ne_of_gt hab]; ring
 
-private lemma edgePt_dot_d {n : ℕ} [NeZero n] {v : Fin n → ℝ × ℝ} {d : ℝ × ℝ}
-    {y : ℝ} {k : Fin n} (hk : straddles v d y k) :
-    dot2 d (edgePt v d y k) = y := by
-  have hden := straddles_denom_ne_zero hk
-  simp only [edgePt, dot2] at hden ⊢
-  field_simp [hden]
-  ring
+lemma c_cross_ne {p u q₁ q₂ : ℝ × ℝ} (hp : p ∉ S q₁ q₂) (hq2 : q₂ ∉ R p u)
+    (hin : C (sub2 q₁ p) (sub2 q₂ p) u) : X (sub2 q₁ p) (sub2 q₂ p) ≠ 0 := by
+  intro hcr
+  have h0 : (0, 0) ∉ S (sub2 q₁ p) (sub2 q₂ p) := fun ⟨t, h0, h1, h⟩ =>
+    hp ⟨t, h0, h1, Prod.ext (by linarith [congrArg Prod.fst h]) (by linarith [congrArg Prod.snd h])⟩
+  obtain ⟨c, hc, hrel⟩ := collin_pos h0 hcr
+  rcases hin with ⟨a, b, ha, hb, hu⟩
+  have hp' : 0 < a + b * c := by nlinarith
+  have hr1 := congrArg Prod.fst hrel; have hr2 := congrArg Prod.snd hrel
+  have hu1 := congrArg Prod.fst hu; have hu2 := congrArg Prod.snd hu
+  refine hq2 ⟨c / (a + b * c), div_pos hc hp', ?_⟩
+  ext <;> dsimp at hr1 hr2 hu1 hu2 ⊢
+  · rw [hu1]; field_simp [ne_of_gt hp']; nlinarith
+  · rw [hu2]; field_simp [ne_of_gt hp']; nlinarith
 
-private lemma edgePt_dot_rotR {n : ℕ} [NeZero n] {v : Fin n → ℝ × ℝ} {d : ℝ × ℝ}
-    {y : ℝ} {k : Fin n} (hk : straddles v d y k) :
-    dot2 (rotR d) (edgePt v d y k) = edgeX v d y k := by
-  have hden := straddles_denom_ne_zero hk
-  simp only [edgePt, edgeX, dot2, rotR] at hden ⊢
-  field_simp [hden]
-  ring
+lemma ray_seg_subsing {p u q₁ q₂ : ℝ × ℝ} (hp : p ∉ S q₁ q₂) (hq1 : q₁ ∉ R p u) (hq2 : q₂ ∉ R p u) :
+    (R p u ∩ S q₁ q₂).Subsingleton := by
+  rintro x ⟨⟨tx, htx, hxeq⟩, ⟨sx, hsx0, hsx1, hxseg⟩⟩ y ⟨⟨ty, hty, hyeq⟩, ⟨sy, hsy0, hsy1, hyseg⟩⟩
+  have hcr := c_cross_ne hp hq2 ((ray_seg_iff hq1 hq2).mp ⟨x, ⟨tx, htx, hxeq⟩, ⟨sx, hsx0, hsx1, hxseg⟩⟩)
+  have hx1 := congrArg Prod.fst (hxeq.symm.trans hxseg); have hx2 := congrArg Prod.snd (hxeq.symm.trans hxseg)
+  have hy1 := congrArg Prod.fst (hyeq.symm.trans hyseg); have hy2 := congrArg Prod.snd (hyeq.symm.trans hyseg)
+  dsimp at hx1 hx2 hy1 hy2; unfold X cross2D at hcr
+  have e1 : (ty * (1 - sx) - tx * (1 - sy)) * (q₁.1 - p.1) + (ty * sx - tx * sy) * (q₂.1 - p.1) = 0 := by nlinarith
+  have e2 : (ty * (1 - sx) - tx * (1 - sy)) * (q₁.2 - p.2) + (ty * sx - tx * sy) * (q₂.2 - p.2) = 0 := by nlinarith
+  have c1 : (ty * (1 - sx) - tx * (1 - sy)) * ((q₁.1 - p.1) * (q₂.2 - p.2) - (q₁.2 - p.2) * (q₂.1 - p.1)) = 0 := by
+    linear_combination (q₂.2 - p.2) * e1 - (q₂.1 - p.1) * e2
+  have c2 : (ty * sx - tx * sy) * ((q₁.1 - p.1) * (q₂.2 - p.2) - (q₁.2 - p.2) * (q₂.1 - p.1)) = 0 := by
+    linear_combination -(q₁.2 - p.2) * e1 + (q₁.1 - p.1) * e2
+  have hdet : (tx - ty) * ((q₁.1 - p.1) * (q₂.2 - p.2) - (q₁.2 - p.2) * (q₂.1 - p.1)) = 0 := by
+    linear_combination -(c1 + c2)
+  have htxy : tx = ty := by linarith [(mul_eq_zero.mp hdet).resolve_right hcr]
+  rw [hxeq, hyeq, htxy]
 
-private lemma edgePt_eq_of_mem_closedSeg {n : ℕ} [NeZero n] {v : Fin n → ℝ × ℝ} {d : ℝ × ℝ}
-    {y : ℝ} {k : Fin n} {x : ℝ × ℝ}
-    (hk : straddles v d y k) (hx : x ∈ closedSeg (v k) (v (k + 1))) (hy : dot2 d x = y) :
-    x = edgePt v d y k := by
-  obtain ⟨t, _, _, rfl⟩ := hx
-  have hden := straddles_denom_ne_zero hk
-  have ht : t = (y - dot2 d (v k)) / (dot2 d (v (k + 1)) - dot2 d (v k)) := by
-    have hlin : dot2 d (v k) + t * (dot2 d (v (k + 1)) - dot2 d (v k)) = y := by
-      simp only [dot2] at hy ⊢
-      linarith
-    exact (eq_div_iff hden).mpr (by linarith)
-  simp only [edgePt, ht]
+/-! ### Part 2: Wedge XOR in ZMod 2 -/
 
-private lemma mem_openRay_rotR_iff {d p x : ℝ × ℝ} (hd : d ≠ (0, 0)) :
-    x ∈ openRay p (rotR d) ↔ dot2 d x = dot2 d p ∧ dot2 (rotR d) p < dot2 (rotR d) x := by
-  have hnorm : 0 < d.1 ^ 2 + d.2 ^ 2 := by
-    by_contra hle
-    push Not at hle
-    apply hd
-    exact Prod.ext (by nlinarith) (by nlinarith)
-  constructor
-  · rintro ⟨t, ht, rfl⟩
-    constructor
-    · simp only [dot2, rotR]; ring
-    · simp only [dot2, rotR]
-      nlinarith
-  · rintro ⟨hy, hx⟩
-    refine ⟨(dot2 (rotR d) x - dot2 (rotR d) p) / (d.1 ^ 2 + d.2 ^ 2),
-      div_pos (by linarith) hnorm, ?_⟩
-    apply prod_eq_of_dot2_rotR hd
-    · rw [hy]; simp only [dot2, rotR]; ring
-    · simp only [dot2, rotR]
-      field_simp [hnorm.ne']
-      ring
+noncomputable def ind2 (Q : Prop) : ZMod 2 := by classical exact if Q then 1 else 0
 
-private lemma inter_openRay_rotR_closedSeg {n : ℕ} [NeZero n] {v : Fin n → ℝ × ℝ} {d : ℝ × ℝ}
-    (hn3 : 3 ≤ n) (hd : d ≠ (0, 0))
-    (hdist : ∀ i j : Fin n, i ≠ j → dot2 d (v i) ≠ dot2 d (v j))
-    (a k : Fin n) (x : ℝ × ℝ) :
-    x ∈ openRay (v a) (rotR d) ∩ closedSeg (v k) (v (k + 1)) ↔
-      straddles v d (dot2 d (v a)) k ∧ dot2 (rotR d) (v a) < edgeX v d (dot2 d (v a)) k ∧
-        x = edgePt v d (dot2 d (v a)) k := by
-  constructor
-  · rintro ⟨hray, hseg⟩
-    obtain ⟨hy, hx⟩ := (mem_openRay_rotR_iff hd).mp hray
-    have hk_ne_k1 : k ≠ k + 1 := fin_ne_add_one (by omega) k
-    have hstrad : straddles v d (dot2 d (v a)) k := by
-      obtain ⟨t, ht0, ht1, rfl⟩ := hseg
-      have hlin : (1 - t) * dot2 d (v k) + t * dot2 d (v (k + 1)) = dot2 d (v a) := by
-        simp only [dot2] at hy ⊢; linarith
-      have hkne : k ≠ a := by
-        intro hka; subst hka
-        by_cases ht0' : t = 0
-        · subst ht0'
-          simp only [sub_zero, one_mul, zero_mul, add_zero] at hx
-          linarith
-        · have htpos : 0 < t := lt_of_le_of_ne ht0 (Ne.symm ht0')
-          have hne := hdist k (k + 1) hk_ne_k1
-          have : t * (dot2 d (v (k + 1)) - dot2 d (v k)) = 0 := by linarith
-          rcases mul_eq_zero.mp this with h | h
-          · exact htpos.ne' h
-          · exact hne (by linarith)
-      have hk1ne : k + 1 ≠ a := by
-        intro hka
-        by_cases ht1' : t = 1
-        · subst ht1'
-          rw [hka] at hx
-          simp only [sub_self, zero_mul, one_mul, zero_add] at hx
-          linarith
-        · have h1tpos : 0 < 1 - t := by linarith [lt_of_le_of_ne ht1 ht1']
-          rw [hka] at hlin
-          have : (1 - t) * (dot2 d (v k) - dot2 d (v a)) = 0 := by linarith
-          rcases mul_eq_zero.mp this with h | h
-          · exact h1tpos.ne' h
-          · exact hdist k a hkne (by linarith)
-      have h1ne : dot2 d (v k) ≠ dot2 d (v a) := hdist k a hkne
-      have h2ne : dot2 d (v (k + 1)) ≠ dot2 d (v a) := hdist (k + 1) a hk1ne
-      rcases lt_or_gt_of_ne h1ne with h1 | h1 <;> rcases lt_or_gt_of_ne h2ne with h2 | h2
-      · exfalso; by_cases ht0' : t = 0
-        · subst ht0'; linarith
-        · have htpos : 0 < t := lt_of_le_of_ne ht0 (Ne.symm ht0')
-          nlinarith
-      · exact Or.inl ⟨h1, h2⟩
-      · exact Or.inr ⟨h2, h1⟩
-      · exfalso; by_cases ht0' : t = 0
-        · subst ht0'; linarith
-        · have htpos : 0 < t := lt_of_le_of_ne ht0 (Ne.symm ht0')
-          nlinarith
-    have hxpt : x = edgePt v d (dot2 d (v a)) k := edgePt_eq_of_mem_closedSeg hstrad hseg hy
-    refine ⟨hstrad, ?_, hxpt⟩
-    rw [hxpt, edgePt_dot_rotR hstrad] at hx
-    exact hx
-  · rintro ⟨hstrad, hxgt, rfl⟩
-    refine ⟨(mem_openRay_rotR_iff hd).mpr ⟨edgePt_dot_d hstrad, ?_⟩, edgePt_mem_closedSeg hstrad⟩
-    rw [edgePt_dot_rotR hstrad]
-    exact hxgt
+lemma ind2_iff {A B : Prop} : ind2 A = ind2 B ↔ (A ↔ B) := by
+  classical unfold ind2; by_cases hA : A <;> by_cases hB : B <;> simp [hA, hB]
 
-private lemma edgePt_inj_of_simple {n : ℕ} [NeZero n] {v : Fin n → ℝ × ℝ} {d : ℝ × ℝ} {y : ℝ}
-    (hS : IsSimplePolygon v) {j k : Fin n} (hj : straddles v d y j) (hk : straddles v d y k)
-    (heq : edgePt v d y j = edgePt v d y k) : j = k := by
-  by_contra hne
-  have hj_mem := edgePt_mem_closedSeg hj
-  have hk_mem := edgePt_mem_closedSeg hk
-  rw [← heq] at hk_mem
-  have hj_ne := edgePt_ne_endpoints hj
-  obtain ⟨hn3, _, _, hdisj, hadj⟩ := hS
-  by_cases h1 : k = j + 1
+lemma ind2_add0 {A B : Prop} : ind2 A + ind2 B = 0 ↔ (A ↔ B) := by
+  classical unfold ind2; by_cases hA : A <;> by_cases hB : B
+  · simp [hA, hB]; decide
+  · simp [hA, hB]
+  · simp [hA, hB]
+  · simp [hA, hB]
+
+lemma ind2_1 {A : Prop} : ind2 A = 1 ↔ A := by classical unfold ind2; by_cases h : A <;> simp [h]
+lemma ind2_0 {A : Prop} : ind2 A = 0 ↔ ¬ A := by classical unfold ind2; by_cases h : A <;> simp [h]
+
+lemma wedge_aux {α₁ β₁ α₂ β₂ : ℝ} (hΔ : 0 < α₁ * β₂ - α₂ * β₁)
+    (h1 : ¬ (0 < α₁ ∧ β₁ = 0)) (h2 : ¬ (0 < β₂ ∧ α₂ = 0)) :
+    ind2 (β₁ < 0 ∧ 0 < β₂) + ind2 (0 < α₁ ∧ α₂ < 0) =
+    ind2 (0 < α₁ ∧ 0 < β₁) + ind2 (0 < α₂ ∧ 0 < β₂) := by
+  by_cases q1 : 0 < α₁ ∧ 0 < β₁ <;> by_cases q2 : 0 < α₂ ∧ 0 < β₂
+  · rw [ind2_0.mpr (fun h => by linarith [h.1, q1.2]), ind2_0.mpr (fun h => by linarith [h.2, q2.1]),
+        ind2_1.mpr q1, ind2_1.mpr q2]; decide
+  · have ha2 : α₂ < 0 := by
+      by_contra hg; push Not at hg
+      have hb2 : β₂ ≤ 0 := by
+        rcases eq_or_lt_of_le hg with rfl | hp
+        · by_contra hb; push Not at hb; exact h2 ⟨hb, rfl⟩
+        · by_contra hb; push Not at hb; exact q2 ⟨hp, hb⟩
+      nlinarith [q1.1, q1.2]
+    rw [ind2_0.mpr (fun h => by linarith [h.1, q1.2]), ind2_1.mpr ⟨q1.1, ha2⟩,
+        ind2_1.mpr q1, ind2_0.mpr q2]; decide
+  · have hb1 : β₁ < 0 := by
+      by_contra hg; push Not at hg
+      have ha1 : α₁ ≤ 0 := by
+        rcases eq_or_lt_of_le hg with h0 | hp
+        · by_contra ha; push Not at ha; exact h1 ⟨ha, h0.symm⟩
+        · by_contra ha; push Not at ha; exact q1 ⟨ha, hp⟩
+      nlinarith [q2.1, q2.2]
+    rw [ind2_1.mpr ⟨hb1, q2.2⟩, ind2_0.mpr (fun h => by linarith [h.2, q2.1]),
+        ind2_0.mpr q1, ind2_1.mpr q2]; decide
+  · rw [ind2_0.mpr q1, ind2_0.mpr q2, add_zero, ind2_add0]
+    refine ⟨fun ⟨hb1, hb2⟩ => ?_, fun ⟨ha1, ha2⟩ => ?_⟩
+    · have ha2 : α₂ < 0 := by
+        by_contra hg; push Not at hg
+        rcases eq_or_lt_of_le hg with rfl | hp
+        · exact h2 ⟨hb2, rfl⟩
+        · exact q2 ⟨hp, hb2⟩
+      exact ⟨by nlinarith, ha2⟩
+    · have hb1 : β₁ < 0 := by
+        by_contra hg; push Not at hg
+        rcases eq_or_lt_of_le hg with h0 | hp
+        · exact h1 ⟨ha1, h0.symm⟩
+        · exact q1 ⟨ha1, hp⟩
+      exact ⟨hb1, by nlinarith⟩
+
+lemma wedge_pos {u₁ u₂ w₁ w₂ : ℝ × ℝ} (hu : 0 < X u₁ u₂) (hw : 0 < X w₁ w₂)
+    (hw1u1 : w₁ ∉ R (0, 0) u₁) (hw2u2 : w₂ ∉ R (0, 0) u₂) :
+    ind2 (C w₁ w₂ u₁) + ind2 (C w₁ w₂ u₂) = ind2 (C u₁ u₂ w₁) + ind2 (C u₁ u₂ w₂) := by
+  set D := X u₁ u₂; have hDn : D ≠ 0 := ne_of_gt hu
+  set α₁ := X w₁ u₂ / D; set β₁ := X u₁ w₁ / D; set α₂ := X w₂ u₂ / D; set β₂ := X u₁ w₂ / D
+  have hΔ : 0 < α₁ * β₂ - α₂ * β₁ := by
+    have heq : D * (α₁ * β₂ - α₂ * β₁) = X w₁ w₂ := by
+      have h1 : D * (α₁ * β₂ - α₂ * β₁) = (X w₁ u₂ * X u₁ w₂ - X w₂ u₂ * X u₁ w₁) / D := by
+        simp only [α₁, β₁, α₂, β₂]; field_simp [hDn]
+      have h2 : X w₁ u₂ * X u₁ w₂ - X w₂ u₂ * X u₁ w₁ = D * X w₁ w₂ := by simp only [D, X, cross2D]; ring
+      rw [h1, h2, mul_div_cancel_left₀ _ hDn]
+    nlinarith
+  have h1 : ¬ (0 < α₁ ∧ β₁ = 0) := fun ⟨ha, hb⟩ => hw1u1 ⟨α₁, ha, by
+    have hd := cramer (x := w₁) hDn; change w₁ = (α₁ * u₁.1 + β₁ * u₂.1, α₁ * u₁.2 + β₁ * u₂.2) at hd
+    rw [hb] at hd; simpa using hd⟩
+  have h2 : ¬ (0 < β₂ ∧ α₂ = 0) := fun ⟨hb, ha⟩ => hw2u2 ⟨β₂, hb, by
+    have hd := cramer (x := w₂) hDn; change w₂ = (α₂ * u₁.1 + β₂ * u₂.1, α₂ * u₁.2 + β₂ * u₂.2) at hd
+    rw [ha] at hd; simpa using hd⟩
+  have hDα1 : X w₁ u₂ = D * α₁ := (mul_div_cancel₀ _ hDn).symm
+  have hDβ1 : X u₁ w₁ = D * β₁ := (mul_div_cancel₀ _ hDn).symm
+  have hDα2 : X w₂ u₂ = D * α₂ := (mul_div_cancel₀ _ hDn).symm
+  have hDβ2 : X u₁ w₂ = D * β₂ := (mul_div_cancel₀ _ hDn).symm
+  have hc1 : C w₁ w₂ u₁ ↔ β₁ < 0 ∧ 0 < β₂ := by
+    rw [c_pos hw, show X w₁ u₁ = -(D * β₁) by rw [← hDβ1]; unfold X cross2D; ring, hDβ2]
+    exact ⟨fun ⟨a, b⟩ => ⟨by nlinarith, by nlinarith⟩, fun ⟨a, b⟩ => ⟨by nlinarith, by nlinarith⟩⟩
+  have hc2 : C w₁ w₂ u₂ ↔ 0 < α₁ ∧ α₂ < 0 := by
+    rw [c_pos hw, hDα1, show X u₂ w₂ = -(D * α₂) by rw [← hDα2]; unfold X cross2D; ring]
+    exact ⟨fun ⟨a, b⟩ => ⟨by nlinarith, by nlinarith⟩, fun ⟨a, b⟩ => ⟨by nlinarith, by nlinarith⟩⟩
+  have hw1 : C u₁ u₂ w₁ ↔ 0 < α₁ ∧ 0 < β₁ := by
+    rw [c_pos hu]; simp only [α₁, β₁, div_pos_iff_of_pos_right hu]; tauto
+  have hw2 : C u₁ u₂ w₂ ↔ 0 < α₂ ∧ 0 < β₂ := by
+    rw [c_pos hu]; simp only [α₂, β₂, div_pos_iff_of_pos_right hu]; tauto
+  rw [ind2_iff.mpr hc1, ind2_iff.mpr hc2, ind2_iff.mpr hw1, ind2_iff.mpr hw2]
+  exact wedge_aux hΔ h1 h2
+
+lemma wedge_xor {u₁ u₂ w₁ w₂ : ℝ × ℝ} (hu : 0 < X u₁ u₂) (h0 : (0, 0) ∉ S w₁ w₂)
+    (h11 : w₁ ∉ R (0, 0) u₁) (h12 : w₁ ∉ R (0, 0) u₂) (h21 : w₂ ∉ R (0, 0) u₁) (h22 : w₂ ∉ R (0, 0) u₂) :
+    ind2 (C w₁ w₂ u₁) + ind2 (C w₁ w₂ u₂) = ind2 (C u₁ u₂ w₁) + ind2 (C u₁ u₂ w₂) := by
+  rcases lt_trichotomy (X w₁ w₂) 0 with hn | hz | hp
+  · have hw' : 0 < X w₂ w₁ := by unfold X cross2D at hn ⊢; linarith
+    rw [ind2_iff.mpr (c_symm (u := w₁) (w := w₂) (x := u₁)),
+        ind2_iff.mpr (c_symm (u := w₁) (w := w₂) (x := u₂)), add_comm (ind2 (C u₁ u₂ w₁))]
+    exact wedge_pos hu hw' h21 h12
+  · obtain ⟨c, hc, hr⟩ := collin_pos h0 hz
+    have hnot : ∀ u, w₂ ∉ R (0, 0) u → ¬ C w₁ w₂ u := fun u hu' hin =>
+      c_cross_ne (p := (0, 0)) h0 hu' (by simpa [sub2] using hin) (by simpa [sub2] using hz)
+    have hL : ind2 (C w₁ w₂ u₁) + ind2 (C w₁ w₂ u₂) = 0 :=
+      ind2_add0.mpr ⟨fun h => (hnot u₁ h21 h).elim, fun h => (hnot u₂ h22 h).elim⟩
+    have hR : ind2 (C u₁ u₂ w₁) + ind2 (C u₁ u₂ w₂) = 0 := by
+      rw [ind2_add0, hr, c_pos hu, c_pos hu]; unfold X cross2D
+      exact ⟨fun ⟨a, b⟩ => ⟨by nlinarith, by nlinarith⟩, fun ⟨a, b⟩ => ⟨by nlinarith, by nlinarith⟩⟩
+    rw [hL, hR]
+  · exact wedge_pos hu hp h11 h22
+
+/-! ### Part 3: Polygon Parity, Segment Invariance, and Vertex Neighborhood -/
+
+lemma exists_param (Q : Finset (ℝ × ℝ)) (p u₀ u₁ : ℝ × ℝ) (hcr : X u₀ u₁ ≠ 0) {δ : ℝ} (hδ : 0 < δ) :
+    ∃ t : ℝ, 0 < t ∧ t < δ ∧ add2 u₀ (smul2 t u₁) ≠ (0, 0) ∧
+      ∀ q ∈ Q, q ∉ R p (add2 u₀ (smul2 t u₁)) := by
+  let bad : Finset ℝ := Q.image (fun q => -X (sub2 q p) u₀ / X (sub2 q p) u₁)
+  obtain ⟨t, ht, htb⟩ := ((Set.Ioo_infinite hδ).sdiff bad.finite_toSet).nonempty
+  have hne : add2 u₀ (smul2 t u₁) ≠ (0, 0) := fun h => hcr (by
+    unfold X cross2D; linear_combination u₁.2 * congrArg Prod.fst h - u₁.1 * congrArg Prod.snd h)
+  refine ⟨t, ht.1, ht.2, hne, fun q hq ⟨s, hs, hqs⟩ => ?_⟩
+  have hlin : X (sub2 q p) u₀ + t * X (sub2 q p) u₁ = 0 := by
+    unfold X cross2D; dsimp
+    linear_combination (u₀.2 + t * u₁.2) * congrArg Prod.fst hqs - (u₀.1 + t * u₁.1) * congrArg Prod.snd hqs
+  by_cases hc1 : X (sub2 q p) u₁ = 0
+  · have hc0 : X (sub2 q p) u₀ = 0 := by rw [hc1, mul_zero, add_zero] at hlin; exact hlin
+    have hd := cramer (x := sub2 q p) hcr
+    rw [hc1, show X u₀ (sub2 q p) = 0 by unfold X cross2D at hc0 ⊢; linarith] at hd
+    have h1 := congrArg Prod.fst hqs; have h2 := congrArg Prod.snd hqs
+    have e1 := congrArg Prod.fst hd; have e2 := congrArg Prod.snd hd
+    simp only [zero_div, zero_mul, add_zero] at e1 e2
+    exact hne (Prod.ext ((mul_eq_zero.mp (show s * (u₀.1 + t * u₁.1) = 0 by linarith)).resolve_left (ne_of_gt hs))
+      ((mul_eq_zero.mp (show s * (u₀.2 + t * u₁.2) = 0 by linarith)).resolve_left (ne_of_gt hs)))
+  · exact htb (Finset.mem_coe.mpr (Finset.mem_image.mpr ⟨q, hq, by field_simp [hc1]; linarith⟩))
+
+section Poly
+variable {n : ℕ} [NeZero n] {v : Fin n → ℝ × ℝ}
+
+def GoodDir (v : Fin n → ℝ × ℝ) (p u : ℝ × ℝ) : Prop := u ≠ (0, 0) ∧ ∀ j : Fin n, v j ≠ p → v j ∉ R p u
+
+omit [NeZero n] in
+lemma exists_good (v : Fin n → ℝ × ℝ) (p : ℝ × ℝ) : ∃ u, GoodDir v p u := by
+  obtain ⟨t, _, _, hne, hav⟩ := exists_param (Finset.univ.image v) p (1, 0) (0, 1) (by unfold X cross2D; norm_num) one_pos
+  exact ⟨_, hne, fun j _ => hav (v j) (Finset.mem_image_of_mem v (Finset.mem_univ j))⟩
+
+noncomputable def rPar (v : Fin n → ℝ × ℝ) (p u : ℝ × ℝ) : ZMod 2 :=
+  ∑ k : Fin n, ind2 (C (sub2 (v k) p) (sub2 (v (k + 1)) p) u)
+
+noncomputable def vPar (v : Fin n → ℝ × ℝ) (i : Fin n) (u : ℝ × ℝ) : ZMod 2 :=
+  ∑ k ∈ (Finset.univ.erase i).erase (i - 1), ind2 (C (sub2 (v k) (v i)) (sub2 (v (k + 1)) (v i)) u)
+
+lemma sum_tel (f : Fin n → ZMod 2) : ∑ k : Fin n, (f k + f (k + 1)) = 0 := by
+  rw [Finset.sum_add_distrib, show ∑ k : Fin n, f (k + 1) = ∑ k : Fin n, f k from Equiv.sum_comp (Equiv.addRight (1 : Fin n)) f]
+  exact (by decide : ∀ x : ZMod 2, x + x = 0) _
+
+lemma rPar_pos {p u₁ u₂ : ℝ × ℝ} (hp : p ∉ P v) (g1 : GoodDir v p u₁) (g2 : GoodDir v p u₂) (hu : 0 < X u₁ u₂) :
+    rPar v p u₁ = rPar v p u₂ := by
+  have hnv : ∀ j, v j ≠ p := fun j h => hp (Set.mem_iUnion.mpr ⟨j, h ▸ l_mem _ _⟩)
+  have hray : ∀ j u, GoodDir v p u → sub2 (v j) p ∉ R (0, 0) u := fun j u g ⟨t, ht, h⟩ =>
+    g.2 j (hnv j) ⟨t, ht, Prod.ext (by linarith [congrArg Prod.fst h]) (by linarith [congrArg Prod.snd h])⟩
+  have hs : rPar v p u₁ + rPar v p u₂ = 0 := by
+    unfold rPar; rw [← Finset.sum_add_distrib]
+    have ht : ∀ k : Fin n, ind2 (C (sub2 (v k) p) (sub2 (v (k + 1)) p) u₁) +
+        ind2 (C (sub2 (v k) p) (sub2 (v (k + 1)) p) u₂) =
+        ind2 (C u₁ u₂ (sub2 (v k) p)) + ind2 (C u₁ u₂ (sub2 (v (k + 1)) p)) := fun k =>
+      wedge_xor hu (fun ⟨t, h0, h1, h⟩ => hp (Set.mem_iUnion.mpr ⟨k, t, h0, h1,
+        Prod.ext (by linarith [congrArg Prod.fst h]) (by linarith [congrArg Prod.snd h])⟩))
+        (hray k u₁ g1) (hray k u₂ g2) (hray (k + 1) u₁ g1) (hray (k + 1) u₂ g2)
+    simp_rw [ht]; exact sum_tel _
+  exact (by decide : ∀ a b : ZMod 2, a + b = 0 → a = b) _ _ hs
+
+lemma rPar_indep {p u₁ u₂ : ℝ × ℝ} (hp : p ∉ P v) (g1 : GoodDir v p u₁) (g2 : GoodDir v p u₂) :
+    rPar v p u₁ = rPar v p u₂ := by
+  rcases lt_trichotomy (X u₁ u₂) 0 with hn | hz | hp'
+  · exact (rPar_pos hp g2 g1 (by unfold X cross2D at hn ⊢; linarith)).symm
+  · have hsq : 0 < u₁.1 ^ 2 + u₁.2 ^ 2 := by
+      rcases (by by_contra h; push Not at h; exact g1.1 (Prod.ext h.1 h.2) : u₁.1 ≠ 0 ∨ u₁.2 ≠ 0) with h | h <;> positivity
+    obtain ⟨t, ht0, _, hne3, hav3⟩ := exists_param (Finset.univ.image v) p u₁ (-u₁.2, u₁.1)
+      (by simp only [X, cross2D]; nlinarith) one_pos
+    set u₃ := add2 u₁ (smul2 t (-u₁.2, u₁.1))
+    have g3 : GoodDir v p u₃ := ⟨hne3, fun j _ => hav3 (v j) (Finset.mem_image_of_mem v (Finset.mem_univ j))⟩
+    have h13 := rPar_pos hp g1 g3 (by simp only [X, cross2D, u₃]; nlinarith)
+    have h23 : X u₂ u₃ ≠ 0 := fun h0 => g2.1 (by
+      have h1 : u₁.1 * u₂.2 - u₁.2 * u₂.1 = 0 := hz
+      have h2 : u₂.1 * u₁.1 + u₂.2 * u₁.2 = 0 := (mul_eq_zero.mp (by
+        simp only [X, cross2D, u₃] at h0; show t * (u₂.1 * u₁.1 + u₂.2 * u₁.2) = 0; linarith)).resolve_left (ne_of_gt ht0)
+      exact Prod.ext ((mul_eq_zero.mp (show u₂.1 * (u₁.1 ^ 2 + u₁.2 ^ 2) = 0 by linear_combination u₁.1 * h2 - u₁.2 * h1)).resolve_right (ne_of_gt hsq))
+        ((mul_eq_zero.mp (show u₂.2 * (u₁.1 ^ 2 + u₁.2 ^ 2) = 0 by linear_combination u₁.2 * h2 + u₁.1 * h1)).resolve_right (ne_of_gt hsq)))
+    rcases lt_or_gt_of_ne h23 with hn2 | hp2
+    · exact h13.trans (rPar_pos hp g3 g2 (by unfold X cross2D at hn2 ⊢; linarith))
+    · exact h13.trans (rPar_pos hp g2 g3 hp2).symm
+  · exact rPar_pos hp g1 g2 hp'
+
+noncomputable def pPar (v : Fin n → ℝ × ℝ) (p : ℝ × ℝ) : ZMod 2 := rPar v p (exists_good v p).choose
+lemma pPar_eq {p u : ℝ × ℝ} (hp : p ∉ P v) (g : GoodDir v p u) : pPar v p = rPar v p u :=
+  rPar_indep hp (exists_good v p).choose_spec g
+
+lemma fin_sub1_ne (hn : 3 ≤ n) (i : Fin n) : i - 1 ≠ i := fun h => by
+  have h1 : (1 : Fin n) = 0 := by have := congrArg (fun x => i - x) h; simpa using this
+  have := congrArg Fin.val h1; simp [Nat.mod_eq_of_lt (show 1 < n by omega)] at this
+
+lemma fin_add1_ne (hn : 3 ≤ n) (i : Fin n) : i + 1 ≠ i := fun h =>
+  fin_sub1_ne hn i (by calc i - 1 = i + 1 - 1 := by rw [h]
+    _ = i := by abel)
+
+lemma fin_add11 (i : Fin n) : i + 1 + 1 = i + 2 := by rw [add_assoc]; congr 1; ext; simp [Fin.val_add]
+
+lemma v_not_mem_seg (hs : IsSimplePolygon v) (i k : Fin n) (h1 : k ≠ i) (h2 : k ≠ i - 1) :
+    v i ∉ S (v k) (v (k + 1)) := by
+  rcases hs with ⟨hn, hinj, _, hd, ha⟩
+  by_cases hk : k = i + 1
+  · subst hk; intro hm
+    have hi : v i ∈ S (v i) (v (i + 1)) ∩ S (v (i + 1)) (v (i + 2)) := ⟨l_mem _ _, fin_add11 i ▸ hm⟩
+    rw [ha i] at hi; exact fin_add1_ne hn i (hinj hi).symm
+  · exact Set.disjoint_left.mp (hd i k h1.symm hk (fun h => h2 (by rw [h]; abel))) (l_mem _ _)
+
+lemma seg_inter_vert (hs : IsSimplePolygon v) {k l : Fin n} (hkl : k ≠ l) {x : ℝ × ℝ}
+    (hk : x ∈ S (v k) (v (k + 1))) (hl : x ∈ S (v l) (v (l + 1))) : ∃ j : Fin n, x = v j := by
+  rcases hs with ⟨_, _, _, hd, ha⟩
+  by_cases h1 : l = k + 1
   · subst h1
-    have hmem : edgePt v d y j ∈ closedSeg (v j) (v (j + 1)) ∩ closedSeg (v (j + 1)) (v (j + 2)) := by
-      rw [← fin_add_one_add_one j]
-      exact ⟨hj_mem, hk_mem⟩
-    rw [hadj j, Set.mem_singleton_iff] at hmem
-    exact hj_ne.2 hmem
-  · by_cases h2 : j = k + 1
+    have hm : x ∈ closedSeg (v k) (v (k + 1)) ∩ closedSeg (v (k + 1)) (v (k + 2)) := ⟨hk, fin_add11 k ▸ hl⟩
+    rw [ha k] at hm; exact ⟨k + 1, hm⟩
+  · by_cases h2 : k = l + 1
     · subst h2
-      have hmem : edgePt v d y (k + 1) ∈ closedSeg (v k) (v (k + 1)) ∩ closedSeg (v (k + 1)) (v (k + 2)) := by
-        rw [← fin_add_one_add_one k]
-        exact ⟨hk_mem, hj_mem⟩
-      rw [hadj k, Set.mem_singleton_iff] at hmem
-      exact hj_ne.1 hmem
-    · exact Set.disjoint_left.mp (hdisj j k hne h1 h2) hj_mem hk_mem
+      have hm : x ∈ closedSeg (v l) (v (l + 1)) ∩ closedSeg (v (l + 1)) (v (l + 2)) := ⟨hl, fin_add11 l ▸ hk⟩
+      rw [ha l] at hm; exact ⟨l + 1, hm⟩
+    · exact (Set.disjoint_left.mp (hd k l hkl h1 h2) hk hl).elim
 
-private lemma edgeX_ne_of_simple {n : ℕ} [NeZero n] {v : Fin n → ℝ × ℝ} {d : ℝ × ℝ} {y : ℝ}
-    (hd : d ≠ (0, 0)) (hS : IsSimplePolygon v) {j k : Fin n} (hjk : j ≠ k)
-    (hj : straddles v d y j) (hk : straddles v d y k) :
-    edgeX v d y j ≠ edgeX v d y k := by
-  intro heq
-  apply hjk
-  apply edgePt_inj_of_simple hS hj hk
-  exact prod_eq_of_dot2_rotR hd
-    (by rw [edgePt_dot_d hj, edgePt_dot_d hk])
-    (by rw [edgePt_dot_rotR hj, edgePt_dot_rotR hk, heq])
-
-private lemma edgeX_ne_vertex_of_simple {n : ℕ} [NeZero n] {v : Fin n → ℝ × ℝ} {d : ℝ × ℝ}
-    (hd : d ≠ (0, 0)) (hS : IsSimplePolygon v) {a k : Fin n}
-    (hk : straddles v d (dot2 d (v a)) k) :
-    edgeX v d (dot2 d (v a)) k ≠ dot2 (rotR d) (v a) := by
-  intro heq
-  have hpt : edgePt v d (dot2 d (v a)) k = v a :=
-    prod_eq_of_dot2_rotR hd (edgePt_dot_d hk) (by rw [edgePt_dot_rotR hk, heq])
-  have hmem_k : v a ∈ closedSeg (v k) (v (k + 1)) := hpt ▸ edgePt_mem_closedSeg hk
-  have hmem_a : v a ∈ closedSeg (v a) (v (a + 1)) := ⟨0, le_rfl, zero_le_one, by simp⟩
-  have hne_end := edgePt_ne_endpoints hk
-  rw [hpt] at hne_end
-  obtain ⟨_, hinj, _, hdisj, hadj⟩ := hS
-  have hka : k ≠ a := fun h => hne_end.1 (by rw [h])
-  have hk1a : k + 1 ≠ a := fun h => hne_end.2 (by rw [h])
-  by_cases hka1 : k = a + 1
-  · subst hka1
-    have hmem : v a ∈ closedSeg (v a) (v (a + 1)) ∩ closedSeg (v (a + 1)) (v (a + 2)) := by
-      rw [← fin_add_one_add_one a]
-      exact ⟨hmem_a, hmem_k⟩
-    rw [hadj a, Set.mem_singleton_iff] at hmem
-    exact hne_end.1 hmem
-  · exact Set.disjoint_left.mp (hdisj a k hka.symm hka1 hk1a.symm) hmem_a hmem_k
-
-private lemma even_right_crossings_at_extremum {n : ℕ} [NeZero n] {v : Fin n → ℝ × ℝ}
-    (hS : IsSimplePolygon v) (hC : ∀ i : Fin n, IsConvexVertex v i)
-    {d : ℝ × ℝ} (hd : d ≠ (0, 0))
-    (hdist : ∀ i j : Fin n, i ≠ j → dot2 d (v i) ≠ dot2 d (v j))
-    (a : Fin n)
-    (hext : (dot2 d (v a) < dot2 d (v (a - 1)) ∧ dot2 d (v a) < dot2 d (v (a + 1))) ∨
-            (dot2 d (v (a - 1)) < dot2 d (v a) ∧ dot2 d (v (a + 1)) < dot2 d (v a))) :
-    Even (Finset.univ.filter (fun k : Fin n =>
-      straddles v d (dot2 d (v a)) k ∧ dot2 (rotR d) (v a) < edgeX v d (dot2 d (v a)) k)).card := by
+lemma card_ray_edges (hs : IsSimplePolygon v) (E : Finset (Fin n)) {p u : ℝ × ℝ} (g : GoodDir v p u)
+    (hpE : ∀ k ∈ E, p ∉ S (v k) (v (k + 1)))
+    (hcov : ∀ k, (R p u ∩ S (v k) (v (k + 1))).Nonempty → k ∈ E) :
+    ∃ T : Finset (ℝ × ℝ), (T : Set (ℝ × ℝ)) = R p u ∩ P v ∧
+      (T.card : ZMod 2) = ∑ k ∈ E, ind2 (C (sub2 (v k) p) (sub2 (v (k + 1)) p) u) := by
   classical
-  let R : Finset (Fin n) := Finset.univ.filter (fun k : Fin n =>
-    straddles v d (dot2 d (v a)) k ∧ dot2 (rotR d) (v a) < edgeX v d (dot2 d (v a)) k)
-  let S : Finset (ℝ × ℝ) := R.image (fun k => edgePt v d (dot2 d (v a)) k)
-  have hcard : S.card = R.card := by
-    apply Finset.card_image_of_injOn
-    intro j hj k hk heq
-    exact edgePt_inj_of_simple hS (Finset.mem_filter.mp hj).2.1 (Finset.mem_filter.mp hk).2.1 heq
-  have hS_eq : (S : Set (ℝ × ℝ)) = openRay (v a) (rotR d) ∩ polyBoundary v := by
-    ext x
-    simp only [S, Finset.coe_image, Set.mem_image, Finset.mem_coe, R, Finset.mem_filter,
-      Finset.mem_univ, true_and, Set.mem_inter_iff, polyBoundary, Set.mem_iUnion]
-    constructor
-    · rintro ⟨k, ⟨hstr, hgt⟩, rfl⟩
-      have h := (inter_openRay_rotR_closedSeg hS.1 hd hdist a k (edgePt v d (dot2 d (v a)) k)).mpr
-        ⟨hstr, hgt, rfl⟩
-      exact ⟨h.1, k, h.2⟩
-    · rintro ⟨hray, k, hseg⟩
-      have h := (inter_openRay_rotR_closedSeg hS.1 hd hdist a k x).mp ⟨hray, hseg⟩
-      exact ⟨k, ⟨h.1, h.2.1⟩, h.2.2.symm⟩
-  have hnot_inward : ¬ IsInwardRay v a (rotR d) := by
-    intro hinw
-    obtain ⟨c1, c2, hc1, hc2, heq⟩ := hC a (rotR d) hinw
-    have hdot := congrArg (dot2 d) heq
-    rw [dot2_rotR_self] at hdot
-    have hlin : dot2 d (c1 * ((v (a - 1)).1 - (v a).1) + c2 * ((v (a + 1)).1 - (v a).1),
-        c1 * ((v (a - 1)).2 - (v a).2) + c2 * ((v (a + 1)).2 - (v a).2)) =
-        c1 * (dot2 d (v (a - 1)) - dot2 d (v a)) + c2 * (dot2 d (v (a + 1)) - dot2 d (v a)) := by
-      simp only [dot2]; ring
-    rw [hlin] at hdot
-    rcases hext with ⟨h1, h2⟩ | ⟨h1, h2⟩ <;> nlinarith
-  have hnot_odd : ¬ Odd R.card := by
-    intro hodd
-    apply hnot_inward
-    refine ⟨rotR_ne_zero hd, ?_, S, hS_eq, hcard ▸ hodd⟩
-    intro j hja hmem
-    have hy := ((mem_openRay_rotR_iff hd).mp hmem).1
-    exact hdist j a hja hy
-  exact Nat.not_odd_iff_even.mp hnot_odd
+  let K := E.filter (fun k => C (sub2 (v k) p) (sub2 (v (k + 1)) p) u)
+  have hnv : ∀ k ∈ E, v k ∉ R p u ∧ v (k + 1) ∉ R p u := fun k hk =>
+    ⟨g.2 k (fun h => hpE k hk (h ▸ l_mem _ _)), g.2 (k + 1) (fun h => hpE k hk (h ▸ r_mem _ _))⟩
+  have hne : ∀ k ∈ K, (R p u ∩ S (v k) (v (k + 1))).Nonempty := fun k hk =>
+    (ray_seg_iff (hnv k (Finset.mem_filter.mp hk).1).1 (hnv k (Finset.mem_filter.mp hk).1).2).mpr
+      (Finset.mem_filter.mp hk).2
+  let f : Fin n → ℝ × ℝ := fun k => if h : k ∈ K then (hne k h).choose else (0, 0)
+  refine ⟨K.image f, ?_, ?_⟩
+  · ext x; simp only [Finset.coe_image, Set.mem_image, Finset.mem_coe, Set.mem_inter_iff, P, polyBoundary, Set.mem_iUnion]
+    refine ⟨fun ⟨k, hk, hx⟩ => by rw [← hx]; simp only [f, dif_pos hk]; exact ⟨(hne k hk).choose_spec.1, k, (hne k hk).choose_spec.2⟩,
+      fun ⟨hxr, k, hxs⟩ => ?_⟩
+    have hkE := hcov k ⟨x, hxr, hxs⟩
+    have hkK : k ∈ K := Finset.mem_filter.mpr ⟨hkE, (ray_seg_iff (hnv k hkE).1 (hnv k hkE).2).mp ⟨x, hxr, hxs⟩⟩
+    exact ⟨k, hkK, by simp only [f, dif_pos hkK]; exact ray_seg_subsing (hpE k hkE) (hnv k hkE).1 (hnv k hkE).2 (hne k hkK).choose_spec ⟨hxr, hxs⟩⟩
+  · rw [Finset.card_image_of_injOn (fun k hk l hl hfk => by
+      by_contra hkl
+      have hk' := Finset.mem_coe.mp hk; have hl' := Finset.mem_coe.mp hl
+      simp only [f, dif_pos hk', dif_pos hl'] at hfk
+      have h1 := (hne k hk').choose_spec; have h2 := (hne l hl').choose_spec; rw [hfk] at h1
+      obtain ⟨j, hj⟩ := seg_inter_vert hs hkl h1.2 h2.2
+      by_cases hjp : v j = p
+      · exact hpE k (Finset.mem_filter.mp hk').1 (hjp ▸ hj ▸ h1.2)
+      · exact g.2 j hjp (hj ▸ h1.1))]
+    unfold ind2; simp only [K, Finset.sum_boole]
 
--- =====================================================================
--- Block 2: Cyclic Arc Connectivity & Horizontal Sweep Invariant
--- =====================================================================
+lemma card_ray_off (hs : IsSimplePolygon v) {p u : ℝ × ℝ} (hp : p ∉ P v) (g : GoodDir v p u) :
+    ∃ T : Finset (ℝ × ℝ), (T : Set (ℝ × ℝ)) = R p u ∩ P v ∧ (T.card : ZMod 2) = rPar v p u :=
+  card_ray_edges hs Finset.univ g (fun k _ hm => hp (Set.mem_iUnion.mpr ⟨k, hm⟩)) (fun k _ => Finset.mem_univ k)
 
-/-- Step forward `t` times around the cycle `Fin n`. -/
-private def cycStep {n : ℕ} [NeZero n] (u : Fin n) (t : ℕ) : Fin n :=
-  (· + 1)^[t] u
+lemma card_ray_vert (hs : IsSimplePolygon v) {i : Fin n} {u : ℝ × ℝ} (g : GoodDir v (v i) u) :
+    ∃ T : Finset (ℝ × ℝ), (T : Set (ℝ × ℝ)) = R (v i) u ∩ P v ∧ (T.card : ZMod 2) = vPar v i u := by
+  apply card_ray_edges hs ((Finset.univ.erase i).erase (i - 1)) g
+  · intro k hk
+    exact v_not_mem_seg hs i k (Finset.mem_erase.mp (Finset.mem_erase.mp hk).2).1 (Finset.mem_erase.mp hk).1
+  · intro k ⟨x, ⟨t, ht, hxt⟩, ⟨s, hs0, hs1, hxs⟩⟩
+    have hno : ∀ j : Fin n, j ≠ i → x ∈ S (v i) (v j) → False := fun j hji ⟨s', hs0', _, hxs'⟩ => by
+      have hs' : 0 < s' := lt_of_le_of_ne hs0' (fun h => g.1 (by
+        have h1 := congrArg Prod.fst (hxt.symm.trans hxs'); have h2 := congrArg Prod.snd (hxt.symm.trans hxs')
+        rw [← h] at h1 h2; dsimp at h1 h2
+        exact Prod.ext ((mul_eq_zero.mp (show t * u.1 = 0 by linarith)).resolve_left (ne_of_gt ht))
+          ((mul_eq_zero.mp (show t * u.2 = 0 by linarith)).resolve_left (ne_of_gt ht))))
+      exact g.2 j (fun h => hji (hs.2.1 h)) ⟨t / s', div_pos ht hs', by
+        have h1 := congrArg Prod.fst (hxt.symm.trans hxs'); have h2 := congrArg Prod.snd (hxt.symm.trans hxs')
+        ext <;> dsimp at h1 h2 ⊢ <;> field_simp [ne_of_gt hs'] <;> linarith⟩
+    refine Finset.mem_erase.mpr ⟨fun hk => hno (i - 1) (fin_sub1_ne hs.1 i) ?_,
+      Finset.mem_erase.mpr ⟨fun hk => hno (i + 1) (fin_add1_ne hs.1 i) (hk ▸ ⟨s, hs0, hs1, hxs⟩), Finset.mem_univ k⟩⟩
+    unfold S; rw [s_symm]; convert (hk ▸ ⟨s, hs0, hs1, hxs⟩ : x ∈ closedSeg (v (i - 1)) (v (i - 1 + 1))); abel
 
-private lemma cycStep_zero {n : ℕ} [NeZero n] (u : Fin n) : cycStep u 0 = u := rfl
+lemma inward_iff_vPar (hs : IsSimplePolygon v) {i : Fin n} {u : ℝ × ℝ} (g : GoodDir v (v i) u) :
+    IsInwardRay v i u ↔ vPar v i u = 1 := by
+  obtain ⟨T, hTs, hTc⟩ := card_ray_vert hs g
+  have hodd : ∀ m : ℕ, Odd m ↔ (m : ZMod 2) = 1 := fun m => by
+    rw [Nat.odd_iff]; exact (ZMod.natCast_eq_natCast_iff' m 1 2).symm
+  refine ⟨fun ⟨_, _, U, hUs, hUo⟩ => by rw [← hTc, Finset.coe_injective (hTs.trans hUs.symm)]; exact (hodd _).mp hUo,
+    fun h1 => ⟨g.1, fun j hji => g.2 j (fun h => hji (hs.2.1 h)), T, hTs, (hodd _).mpr (hTc.trans h1)⟩⟩
 
-private lemma cycStep_succ {n : ℕ} [NeZero n] (u : Fin n) (t : ℕ) :
-    cycStep u (t + 1) = cycStep u t + 1 :=
-  Function.iterate_succ_apply' (· + 1) t u
+lemma vPar_diff (hs : IsSimplePolygon v) {i : Fin n} {u₁ u₂ : ℝ × ℝ}
+    (g1 : GoodDir v (v i) u₁) (g2 : GoodDir v (v i) u₂) (hu : 0 < X u₁ u₂) :
+    vPar v i u₁ + vPar v i u₂ = ind2 (C u₁ u₂ (sub2 (v (i + 1)) (v i))) + ind2 (C u₁ u₂ (sub2 (v (i - 1)) (v i))) := by
+  let E := (Finset.univ.erase i).erase (i - 1)
+  let g : Fin n → ZMod 2 := fun k => ind2 (C u₁ u₂ (sub2 (v k) (v i)))
+  have hray : ∀ j u, j ≠ i → GoodDir v (v i) u → sub2 (v j) (v i) ∉ R (0, 0) u := fun j u hji gd ⟨t, ht, h⟩ =>
+    gd.2 j (fun h' => hji (hs.2.1 h')) ⟨t, ht, Prod.ext (by linarith [congrArg Prod.fst h]) (by linarith [congrArg Prod.snd h])⟩
+  have hsum : vPar v i u₁ + vPar v i u₂ = ∑ k ∈ E, (g k + g (k + 1)) := by
+    unfold vPar; rw [← Finset.sum_add_distrib]
+    refine Finset.sum_congr rfl (fun k hk => ?_)
+    have hki' := (Finset.mem_erase.mp hk).1
+    have hki := (Finset.mem_erase.mp (Finset.mem_erase.mp hk).2).1
+    exact wedge_xor hu (fun ⟨t, h0, h1, h⟩ => v_not_mem_seg hs i k hki hki' ⟨t, h0, h1,
+      Prod.ext (by linarith [congrArg Prod.fst h]) (by linarith [congrArg Prod.snd h])⟩)
+      (hray k u₁ hki g1) (hray k u₂ hki g2) (hray (k + 1) u₁ (fun h => hki' (by rw [← h]; abel)) g1)
+      (hray (k + 1) u₂ (fun h => hki' (by rw [← h]; abel)) g2)
+  rw [hsum]
+  have hgi : g i = 0 := ind2_0.mpr (by rw [c_pos hu]; simp [X, cross2D])
+  have htot := sum_tel g
+  have h1 := Finset.add_sum_erase Finset.univ (fun k => g k + g (k + 1)) (Finset.mem_univ i)
+  have h2 := Finset.add_sum_erase (Finset.univ.erase i) (fun k => g k + g (k + 1))
+    (Finset.mem_erase.mpr ⟨fin_sub1_ne hs.1 i, Finset.mem_univ _⟩)
+  have hsub : (i - 1) + 1 = i := by abel
+  rw [← h1, ← h2, hsub, hgi, zero_add, add_zero] at htot
+  exact (by decide : ∀ a b : ZMod 2, a + b = 0 → a = b) _ _ (by linear_combination htot)
 
-private lemma cycStep_succ_left {n : ℕ} [NeZero n] (u : Fin n) (t : ℕ) :
-    cycStep u (t + 1) = cycStep (u + 1) t :=
-  Function.iterate_succ_apply (· + 1) t u
+lemma convVert_iff (hs : IsSimplePolygon v) {i : Fin n} (hc : IsConvexVertex v i)
+    {u : ℝ × ℝ} (g : GoodDir v (v i) u) : vPar v i u = 1 ↔ InAngleInterior v i u := by
+  refine ⟨fun h1 => hc u ((inward_iff_vPar hs g).mpr h1), fun ⟨a, b, ha, hb, hu⟩ => ?_⟩
+  set wM := sub2 (v (i - 1)) (v i); set wP := sub2 (v (i + 1)) (v i)
+  have hcr : X wP wM ≠ 0 := hs.2.2.1 i
+  obtain ⟨t, ht0, _, hne', hav'⟩ := exists_param (Finset.univ.image v) (v i) wP (smul2 (-1) wM)
+    (by unfold X cross2D at hcr ⊢; intro h; apply hcr; linarith) one_pos
+  set u' := add2 wP (smul2 t (smul2 (-1) wM))
+  have g' : GoodDir v (v i) u' := ⟨hne', fun j _ => hav' (v j) (Finset.mem_image_of_mem v (Finset.mem_univ j))⟩
+  have hnot : ¬ InAngleInterior v i u' := fun ⟨a', _, ha', _, hu'⟩ => by
+    have h1 := congrArg Prod.fst hu'; have h2 := congrArg Prod.snd hu'; dsimp at h1 h2
+    have : (a' + t) * X wP wM = 0 := by unfold X cross2D wP wM; dsimp; linear_combination wP.2 * h1 - wP.1 * h2
+    linarith [(mul_eq_zero.mp this).resolve_right hcr]
+  have hp' : vPar v i u' = 0 := by
+    by_contra h0; exact hnot (hc u' ((inward_iff_vPar hs g').mpr ((by decide : ∀ z : ZMod 2, z ≠ 0 → z = 1) _ h0)))
+  have hcu : X u' u = (a + t * b) * X wP wM := by rw [hu]; unfold X cross2D u' wP wM; ring
+  have hP1 : X u' wP = t * X wP wM := by unfold X cross2D u'; ring
+  have hP2 : X wP u = a * X wP wM := by rw [hu]; unfold X cross2D wP wM; ring
+  have hM2 : X wM u = -b * X wP wM := by rw [hu]; unfold X cross2D wP wM; ring
+  have hab : 0 < a + t * b := by nlinarith
+  rcases lt_or_gt_of_ne hcr with hn | hp
+  · have hpos : 0 < X u u' := by rw [show X u u' = -X u' u by unfold X cross2D; ring, hcu]; nlinarith
+    have hd := vPar_diff hs g g' hpos
+    rw [hp', add_zero, ind2_1.mpr ((c_pos hpos).mpr ⟨by rw [show X u wP = -X wP u by unfold X cross2D; ring, hP2]; nlinarith,
+        by rw [show X wP u' = -X u' wP by unfold X cross2D; ring, hP1]; nlinarith⟩),
+      ind2_0.mpr (fun hm => by have := ((c_pos hpos).mp hm).1; rw [show X u wM = -X wM u by unfold X cross2D; ring, hM2] at this; nlinarith),
+      add_zero] at hd; exact hd
+  · have hpos : 0 < X u' u := by rw [hcu]; nlinarith
+    have hd := vPar_diff hs g' g hpos
+    rw [hp', zero_add, ind2_1.mpr ((c_pos hpos).mpr ⟨by nlinarith, by nlinarith⟩),
+      ind2_0.mpr (fun hm => by have := ((c_pos hpos).mp hm).2; rw [hM2] at this; nlinarith), add_zero] at hd; exact hd
 
-private lemma cycStep_val {n : ℕ} [NeZero n] (hn : 2 ≤ n) (u : Fin n) (t : ℕ) :
-    (cycStep u t).val = (u.val + t) % n := by
-  induction t with
-  | zero => simp [cycStep_zero, Nat.mod_eq_of_lt u.isLt]
-  | succ t ih =>
-    rw [cycStep_succ, Fin.val_add, ih, Fin.val_one', Nat.mod_eq_of_lt (by omega : 1 < n)]
-    rw [Nat.mod_add_mod, add_assoc]
+lemma isCompact_seg (p q : ℝ × ℝ) : IsCompact (S p q) := by
+  have heq : S p q = (fun t : ℝ => ((1 - t) * p.1 + t * q.1, (1 - t) * p.2 + t * q.2)) '' Set.Icc 0 1 := by
+    ext x; exact ⟨fun ⟨t, h0, h1, hx⟩ => ⟨t, ⟨h0, h1⟩, hx.symm⟩, fun ⟨t, ⟨h0, h1⟩, hx⟩ => ⟨t, h0, h1, hx.symm⟩⟩
+  rw [heq]; exact isCompact_Icc.image (by fun_prop)
 
-/-- `SameArc V u w`: `u` and `w` lie in the same contiguous cyclic arc of `Fin n` contained in `V`. -/
-private def SameArc {n : ℕ} [NeZero n] (V : Finset (Fin n)) (u w : Fin n) : Prop :=
-  (∃ m : ℕ, (∀ t ≤ m, cycStep u t ∈ V) ∧ cycStep u m = w) ∨
-  (∃ m : ℕ, (∀ t ≤ m, cycStep w t ∈ V) ∧ cycStep w m = u)
+lemma isClosed_P (v : Fin n → ℝ × ℝ) : IsClosed (P v) := isClosed_iUnion_of_finite (fun _ => (isCompact_seg _ _).isClosed)
 
-private lemma sameArc_refl {n : ℕ} [NeZero n] {V : Finset (Fin n)} {u : Fin n} (hu : u ∈ V) :
-    SameArc V u u := by
-  refine Or.inl ⟨0, fun t ht => ?_, rfl⟩
-  have h0 : t = 0 := by omega
-  subst h0
-  exact hu
+lemma pPar_seg_good (hs : IsSimplePolygon v) {p q : ℝ × ℝ} (hpq : p ≠ q)
+    (hd : Disjoint (S p q) (P v)) (hno : ∀ j : Fin n, v j ∉ R p (sub2 q p)) : pPar v p = pPar v q := by
+  have hp : p ∉ P v := Set.disjoint_left.mp hd (l_mem _ _)
+  have hq : q ∉ P v := Set.disjoint_left.mp hd (r_mem _ _)
+  set u := sub2 q p
+  have hu : u ≠ (0, 0) := fun h => hpq (Prod.ext (by linarith [congrArg Prod.fst h]) (by linarith [congrArg Prod.snd h]))
+  have hsub : R q u ⊆ R p u := fun x ⟨t, ht, hx⟩ => ⟨t + 1, by linarith, by rw [hx]; ext <;> dsimp [u] <;> ring⟩
+  have gp : GoodDir v p u := ⟨hu, fun j _ => hno j⟩
+  have gq : GoodDir v q u := ⟨hu, fun j _ hm => hno j (hsub hm)⟩
+  obtain ⟨Tp, hTps, hTpc⟩ := card_ray_off hs hp gp; obtain ⟨Tq, hTqs, hTqc⟩ := card_ray_off hs hq gq
+  have hset : R p u ∩ P v = R q u ∩ P v := by
+    ext x; refine ⟨fun ⟨⟨t, ht, hx⟩, hxb⟩ => ⟨⟨t - 1, ?_, by rw [hx]; ext <;> dsimp [u] <;> ring⟩, hxb⟩, fun ⟨h1, h2⟩ => ⟨hsub h1, h2⟩⟩
+    by_contra hle; push Not at hle
+    exact Set.disjoint_left.mp hd ⟨t, le_of_lt ht, by linarith, by rw [hx]; ext <;> dsimp [u] <;> ring⟩ hxb
+  rw [pPar_eq hp gp, pPar_eq hq gq, ← hTpc, ← hTqc, Finset.coe_injective (hTps.trans (hset.trans hTqs.symm))]
 
-private lemma sameArc_symm {n : ℕ} [NeZero n] {V : Finset (Fin n)} {u w : Fin n}
-    (h : SameArc V u w) : SameArc V w u :=
-  h.elim Or.inr Or.inl
+lemma pPar_seg (hs : IsSimplePolygon v) {p q : ℝ × ℝ} (hd : Disjoint (S p q) (P v)) : pPar v p = pPar v q := by
+  by_cases hpq : p = q
+  · subst hpq; rfl
+  obtain ⟨r, hr, hball⟩ := (isCompact_seg p q).exists_thickening_subset_open (isClosed_P v).isOpen_compl
+    (fun x hx => Set.disjoint_left.mp hd hx)
+  set m : ℝ × ℝ := ((p.1 + q.1) / 2, (p.2 + q.2) / 2)
+  set perp : ℝ × ℝ := (-(q.2 - p.2), q.1 - p.1)
+  have hdp : 0 < (q.1 - p.1) ^ 2 + (q.2 - p.2) ^ 2 := by
+    rcases (by by_contra h; push Not at h; exact hpq (Prod.ext (by linarith) (by linarith)) : q.1 - p.1 ≠ 0 ∨ q.2 - p.2 ≠ 0) with h | h <;> positivity
+  set M := |perp.1| + |perp.2| + 1; have hM : 0 < M := by positivity
+  let bad := (Finset.univ.image v).image (fun w => -X (sub2 w p) (sub2 m p) / X (sub2 w p) perp) ∪
+             (Finset.univ.image v).image (fun w => -X (sub2 w q) (sub2 m q) / X (sub2 w q) perp)
+  obtain ⟨t, ht, htb⟩ := ((Set.Ioo_infinite (div_pos hr hM)).sdiff bad.finite_toSet).nonempty
+  set z := add2 m (smul2 t perp)
+  have htM : ∀ a : ℝ, |a| < M → ∀ s : ℝ, 0 ≤ s → s ≤ 1 → |s * t * a| < r := fun a ha s hs0 hs1 => by
+    rw [abs_mul, abs_mul, abs_of_nonneg hs0, abs_of_pos ht.1]
+    have hle : s * t * |a| ≤ t * |a| := by rw [mul_assoc]; exact mul_le_of_le_one_left (mul_nonneg (le_of_lt ht.1) (abs_nonneg _)) hs1
+    have hlt : t * |a| < (r / M) * M := by nlinarith [ht.1, ht.2, abs_nonneg a]
+    rw [div_mul_cancel₀ r (ne_of_gt hM)] at hlt; linarith
+  have hth : ∀ x ∈ S p q, ∀ y, dist y x < r → y ∉ P v := fun x hx y hy => hball (Metric.mem_thickening_iff.mpr ⟨x, hx, hy⟩)
+  have hd_seg : ∀ (a b : ℝ × ℝ) (f : ℝ → ℝ),
+      (∀ s, 0 ≤ s → s ≤ 1 → 0 ≤ f s ∧ f s ≤ 1 ∧
+        ((1 - s) * a.1 + s * b.1) - ((1 - f s) * p.1 + f s * q.1) = (if a = p then s else 1 - s) * t * perp.1 ∧
+        ((1 - s) * a.2 + s * b.2) - ((1 - f s) * p.2 + f s * q.2) = (if a = p then s else 1 - s) * t * perp.2) →
+      Disjoint (S a b) (P v) := fun a b f hf => Set.disjoint_left.mpr fun x ⟨s, hs0, hs1, hx⟩ => by
+    obtain ⟨hf0, hf1, h1, h2⟩ := hf s hs0 hs1
+    rw [hx]; refine hth ((1 - f s) * p.1 + f s * q.1, (1 - f s) * p.2 + f s * q.2) ⟨f s, hf0, hf1, rfl⟩ _ ?_
+    rw [Prod.dist_eq, max_lt_iff, Real.dist_eq, Real.dist_eq, h1, h2]
+    set u := if a = p then s else 1 - s
+    have hu : 0 ≤ u ∧ u ≤ 1 := by dsimp [u]; split_ifs <;> constructor <;> linarith
+    exact ⟨htM perp.1 (by dsimp [M]; linarith [abs_nonneg perp.2]) u hu.1 hu.2,
+           htM perp.2 (by dsimp [M]; linarith [abs_nonneg perp.1]) u hu.1 hu.2⟩
+  have hd1 := hd_seg p z (· / 2) (fun s h0 h1 => ⟨by linarith, by linarith,
+    by rw [if_pos rfl]; dsimp [z, m]; ring, by rw [if_pos rfl]; dsimp [z, m]; ring⟩)
+  have hd2 := hd_seg z q (fun s => (1 + s) / 2) (fun s h0 h1 => ⟨by linarith, by linarith,
+    by rw [if_neg (Ne.symm (fun h => by
+      have : ((q.1 - p.1) ^ 2 + (q.2 - p.2) ^ 2) / 2 = 0 := by
+        linear_combination (q.1 - p.1) * (-congrArg Prod.fst h) + (q.2 - p.2) * (-congrArg Prod.snd h)
+      linarith))]; dsimp [z, m]; ring,
+    by rw [if_neg (Ne.symm (fun h => by
+      have : ((q.1 - p.1) ^ 2 + (q.2 - p.2) ^ 2) / 2 = 0 := by
+        linear_combination (q.1 - p.1) * (-congrArg Prod.fst h) + (q.2 - p.2) * (-congrArg Prod.snd h)
+      linarith))]; dsimp [z, m]; ring⟩)
+  have hne : p ≠ z ∧ z ≠ q := ⟨fun h => by
+    have : ((q.1 - p.1) ^ 2 + (q.2 - p.2) ^ 2) / 2 = 0 := by
+      linear_combination (q.1 - p.1) * (-congrArg Prod.fst h) + (q.2 - p.2) * (-congrArg Prod.snd h)
+    linarith, fun h => by
+    have : ((q.1 - p.1) ^ 2 + (q.2 - p.2) ^ 2) / 2 = 0 := by
+      linear_combination (q.1 - p.1) * (-congrArg Prod.fst h) + (q.2 - p.2) * (-congrArg Prod.snd h)
+    linarith⟩
+  have hav : ∀ (a : ℝ × ℝ), a ∈ S p q → X (sub2 m a) perp ≠ 0 →
+      (∀ j : Fin n, X (sub2 (v j) a) perp ≠ 0 → -X (sub2 (v j) a) (sub2 m a) / X (sub2 (v j) a) perp ∈ bad) →
+      ∀ j : Fin n, ∀ s : ℝ, v j = add2 a (smul2 s (sub2 z a)) → False := fun a ha hcr hmem j s hjs => by
+    have hlin : X (sub2 (v j) a) (sub2 m a) + t * X (sub2 (v j) a) perp = 0 := by
+      unfold X cross2D; dsimp [z] at hjs ⊢
+      linear_combination (m.2 + t * perp.2 - a.2) * congrArg Prod.fst hjs - (m.1 + t * perp.1 - a.1) * congrArg Prod.snd hjs
+    by_cases hc : X (sub2 (v j) a) perp = 0
+    · have hc0 : X (sub2 (v j) a) (sub2 m a) = 0 := by rw [hc, mul_zero, add_zero] at hlin; exact hlin
+      have hd' := cramer (u := sub2 m a) (w := perp) (x := sub2 (v j) a) hcr
+      rw [hc, show X (sub2 m a) (sub2 (v j) a) = 0 by unfold X cross2D at hc0 ⊢; linarith] at hd'
+      have e1 := congrArg Prod.fst hd'; have e2 := congrArg Prod.snd hd'
+      simp only [zero_div, zero_mul, add_zero] at e1 e2
+      have hvj : v j = a := Prod.ext (by linarith) (by linarith)
+      exact Set.disjoint_left.mp hd ha (hvj ▸ Set.mem_iUnion.mpr ⟨j, l_mem _ _⟩)
+    · exact htb (Finset.mem_coe.mpr (by rw [show t = -X (sub2 (v j) a) (sub2 m a) / X (sub2 (v j) a) perp by field_simp [hc]; linarith]; exact hmem j hc))
+  have hno1 : ∀ j, v j ∉ R p (sub2 z p) := fun j ⟨s, _, hjs⟩ =>
+    hav p (l_mem p q) (by simp only [X, cross2D, m, perp]; nlinarith)
+      (fun j _ => Finset.mem_union_left _ (Finset.mem_image.mpr ⟨v j, Finset.mem_image_of_mem v (Finset.mem_univ j), rfl⟩)) j s hjs
+  have hno2 : ∀ j, v j ∉ R z (sub2 q z) := fun j ⟨s, _, hjs⟩ =>
+    hav q (r_mem p q) (by simp only [X, cross2D, m, perp]; nlinarith)
+      (fun j _ => Finset.mem_union_right _ (Finset.mem_image.mpr ⟨v j, Finset.mem_image_of_mem v (Finset.mem_univ j), rfl⟩))
+      j (1 - s) (by rw [hjs]; ext <;> dsimp <;> ring)
+  exact (pPar_seg_good hs hne.1 hd1 hno1).trans (pPar_seg_good hs hne.2 hd2 hno2)
 
-private lemma sameArc_mono {n : ℕ} [NeZero n] {V W : Finset (Fin n)} (hVW : V ⊆ W)
-    {u w : Fin n} (h : SameArc V u w) : SameArc W u w := by
-  rcases h with ⟨m, hm, heq⟩ | ⟨m, hm, heq⟩
-  · exact Or.inl ⟨m, fun t ht => hVW (hm t ht), heq⟩
-  · exact Or.inr ⟨m, fun t ht => hVW (hm t ht), heq⟩
-
-private lemma sameArc_step_right {n : ℕ} [NeZero n] {V : Finset (Fin n)} {u w : Fin n}
-    (h : SameArc V u w) (hw : w + 1 ∈ V) : SameArc V u (w + 1) := by
-  rcases h with ⟨m, hm, heq⟩ | ⟨m, hm, heq⟩
-  · refine Or.inl ⟨m + 1, fun t ht => ?_, by rw [cycStep_succ, heq]⟩
-    by_cases htm : t ≤ m
-    · exact hm t htm
-    · obtain rfl : t = m + 1 := by omega
-      rw [cycStep_succ, heq]; exact hw
-  · cases m with
-    | zero =>
-      have hwu : w = u := heq
-      subst hwu
-      refine Or.inl ⟨1, fun t ht => ?_, rfl⟩
-      interval_cases t
-      · exact hm 0 le_rfl
-      · exact hw
-    | succ m =>
-      refine Or.inr ⟨m, fun t ht => ?_, by rw [← cycStep_succ_left, heq]⟩
-      rw [← cycStep_succ_left]
-      exact hm (t + 1) (by omega)
-
-private lemma sameArc_step_left {n : ℕ} [NeZero n] {V : Finset (Fin n)} {u w : Fin n}
-    (h : SameArc V u w) (hw : w - 1 ∈ V) : SameArc V u (w - 1) := by
-  rcases h with ⟨m, hm, heq⟩ | ⟨m, hm, heq⟩
-  · cases m with
-    | zero =>
-      have huw : u = w := heq
-      subst huw
-      refine Or.inr ⟨1, fun t ht => ?_, by rw [cycStep_succ, cycStep_zero, sub_add_cancel]⟩
-      interval_cases t
-      · exact hw
-      · rw [cycStep_succ, cycStep_zero, sub_add_cancel]; exact hm 0 le_rfl
-    | succ m =>
-      refine Or.inl ⟨m, fun t ht => hm t (by omega), ?_⟩
-      rw [cycStep_succ] at heq
-      exact eq_sub_of_add_eq heq
-  · refine Or.inr ⟨m + 1, fun t ht => ?_, by rw [cycStep_succ_left, sub_add_cancel, heq]⟩
-    cases t with
-    | zero => exact hw
-    | succ t =>
-      rw [cycStep_succ_left, sub_add_cancel]
-      exact hm t (by omega)
-
-/-- If `a ∉ V` and `SameArc V (a - 1) (a + 1)` in `Fin n` (`n ≥ 3`), then `V` contains every vertex except `a`. -/
-private lemma sameArc_pred_succ_forces_full {n : ℕ} [NeZero n] (hn3 : 3 ≤ n)
-    {V : Finset (Fin n)} {a : Fin n} (ha : a ∉ V) (harc : SameArc V (a - 1) (a + 1)) :
-    ∀ x : Fin n, x ≠ a → x ∈ V := by
-  rcases harc with ⟨m, hm, heq⟩ | ⟨m, hm, heq⟩
-  · -- Arc from `a - 1` going forward to `a + 1` must hit `a` at step `t = 1`!
-    by_cases hm0 : m = 0
-    · exfalso
-      subst hm0
-      have h0 : a - 1 = a + 1 := heq
-      have h2 : cycStep (a - 1) 2 = a - 1 := by
-        rw [cycStep_succ, cycStep_succ, cycStep_zero, sub_add_cancel, ← h0]
-      have hv := congrArg Fin.val h2
-      rw [cycStep_val (by omega)] at hv
-      have hlt := (a - 1).isLt
-      by_cases hsum : (a - 1).val + 2 < n
-      · rw [Nat.mod_eq_of_lt hsum] at hv; omega
-      · rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)] at hv; omega
-    · exfalso
-      have h1 := hm 1 (by omega)
-      rw [cycStep_succ, cycStep_zero, sub_add_cancel] at h1
-      exact ha h1
-  · -- Arc from `a + 1` going forward to `a - 1` covers all `x ≠ a`!
-    have hm_ge : n - 2 ≤ m := by
-      by_contra hlt
-      push Not at hlt
-      have hstep2 : cycStep (a + 1) (m + 2) = a + 1 := by
-        rw [cycStep_succ, cycStep_succ, heq, sub_add_cancel]
-      have hv := congrArg Fin.val hstep2
-      rw [cycStep_val (by omega)] at hv
-      have hlt_a := (a + 1).isLt
-      by_cases hsum : (a + 1).val + (m + 2) < n
-      · rw [Nat.mod_eq_of_lt hsum] at hv; omega
-      · rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)] at hv; omega
-    intro x hxa
-    let d_val : ℕ := (x - (a + 1)).val
-    have hd_lt : d_val < n := (x - (a + 1)).isLt
-    have hd_ne : d_val ≠ n - 1 := by
-      intro hd_eq
-      apply hxa
-      have h1 : x - (a + 1) + 1 = 0 := by
-        apply Fin.ext
-        rw [Fin.val_add, Fin.val_one', Nat.mod_eq_of_lt (by omega : 1 < n)]
-        change (d_val + 1) % n = 0
-        rw [hd_eq, Nat.sub_add_cancel (by omega : 1 ≤ n), Nat.mod_self]
-      have h2 : x - (a + 1) + (a + 1) = a + 1 - 1 := by
-        have hsub : x - (a + 1) = -1 := eq_neg_of_add_eq_zero_left h1
-        rw [hsub]; abel
-      rw [sub_add_cancel, add_sub_cancel_right] at h2
-      exact h2
-    have hd_le : d_val ≤ n - 2 := by omega
-    have hmem := hm d_val (le_trans hd_le hm_ge)
-    have hx_eq : cycStep (a + 1) d_val = x := by
-      apply Fin.ext
-      rw [cycStep_val (by omega)]
-      have hv : d_val = (x.val + (n - (a + 1).val)) % n := by
-        dsimp [d_val]
-        rw [Fin.val_sub, add_comm]
-      have hlt_x := x.isLt
-      have hlt_a := (a + 1).isLt
-      rw [hv, Nat.add_mod_mod]
-      have hsum : (a + 1).val + (x.val + (n - (a + 1).val)) = x.val + n := by omega
-      rw [hsum, Nat.add_mod_right, Nat.mod_eq_of_lt hlt_x]
-    rwa [hx_eq] at hmem
-
-/-- The lower endpoint of an edge `k` with respect to `dot2 d`. -/
-private noncomputable def lowerEnd {n : ℕ} [NeZero n] (v : Fin n → ℝ × ℝ) (d : ℝ × ℝ) (k : Fin n) : Fin n :=
-  if dot2 d (v k) < dot2 d (v (k + 1)) then k else k + 1
-
-private lemma lowerEnd_lt_of_straddles {n : ℕ} [NeZero n] {v : Fin n → ℝ × ℝ} {d : ℝ × ℝ}
-    {y : ℝ} {k : Fin n} (hk : straddles v d y k) :
-    dot2 d (v (lowerEnd v d k)) < y := by
-  unfold lowerEnd
-  rcases hk with ⟨h1, h2⟩ | ⟨h1, h2⟩
-  · rw [if_pos (lt_trans h1 h2)]; exact h1
-  · rw [if_neg (not_lt.mpr (le_of_lt (lt_trans h1 h2)))]; exact h1
-
-/-- Pairs of adjacent elements in a list of even length all satisfy `P`. -/
-private def PairwiseMatched {α : Type*} (P : α → α → Prop) : List α → Prop
-  | [] => True
-  | [_] => False
-  | a :: b :: rest => P a b ∧ PairwiseMatched P rest
-
-private lemma pairwiseMatched_mono {α : Type*} {P Q : α → α → Prop}
-    (hPQ : ∀ a b, P a b → Q a b) : ∀ {L : List α}, PairwiseMatched P L → PairwiseMatched Q L
-  | [], _ => trivial
-  | [_], h => h
-  | _ :: _ :: _, ⟨h1, h2⟩ => ⟨hPQ _ _ h1, pairwiseMatched_mono hPQ h2⟩
-
-private lemma pairwiseMatched_append_even {α : Type*} {P : α → α → Prop} :
-    ∀ {L1 L2 : List α}, Even L1.length →
-      (PairwiseMatched P (L1 ++ L2) ↔ PairwiseMatched P L1 ∧ PairwiseMatched P L2)
-  | [], L2, _ => by simp [PairwiseMatched]
-  | [_], _, h => by simp at h
-  | a :: b :: rest, L2, h => by
-    have hrest : Even rest.length := by
-      simp only [List.length_cons] at h
-      obtain ⟨k, hk⟩ := h
-      exact ⟨k - 1, by omega⟩
-    simp only [List.cons_append, PairwiseMatched, pairwiseMatched_append_even hrest, and_assoc]
-
-private lemma pairwiseMatched_insert_pair {α : Type*} {P : α → α → Prop}
-    {L1 L2 : List α} {a b : α} (heven : Even L1.length)
-    (hL : PairwiseMatched P (L1 ++ L2)) (hab : P a b) :
-    PairwiseMatched P (L1 ++ [a, b] ++ L2) := by
-  rw [List.append_assoc, pairwiseMatched_append_even heven]
-  rw [pairwiseMatched_append_even heven] at hL
-  exact ⟨hL.1, hab, hL.2⟩
-
-private lemma pairwiseMatched_extract_pair {α : Type*} {P : α → α → Prop}
-    {L1 L2 : List α} {a b : α} (heven : Even L1.length)
-    (hL : PairwiseMatched P (L1 ++ [a, b] ++ L2)) :
-    P a b ∧ PairwiseMatched P (L1 ++ L2) := by
-  rw [List.append_assoc, pairwiseMatched_append_even heven] at hL
-  exact ⟨hL.2.1, (pairwiseMatched_append_even heven).mpr ⟨hL.1, hL.2.2⟩⟩
-
-private lemma pairwiseMatched_replace_one {α : Type*} {P : α → α → Prop}
-    {L2 : List α} {a b : α}
-    (hrep1 : ∀ x, P x a → P x b) (hrep2 : ∀ x, P a x → P b x) :
-    ∀ {L1 : List α}, PairwiseMatched P (L1 ++ a :: L2) → PairwiseMatched P (L1 ++ b :: L2)
-  | [], hL => by
-    cases L2 with
-    | nil => exact hL
-    | cons c rest => exact ⟨hrep2 c hL.1, hL.2⟩
-  | [x], hL => ⟨hrep1 x hL.1, hL.2⟩
-  | _ :: _ :: _, hL => ⟨hL.1, pairwiseMatched_replace_one hrep1 hrep2 hL.2⟩
-
--- =====================================================================
--- Block 3: Sorting straddling edges & Sweep Uniqueness Theorem
--- =====================================================================
-
-private lemma edgeX_order_const_on_interval {n : ℕ} [NeZero n] {v : Fin n → ℝ × ℝ} {d : ℝ × ℝ}
-    (hd : d ≠ (0, 0)) (hS : IsSimplePolygon v) {j k : Fin n} (hjk : j ≠ k)
-    {y1 y2 : ℝ} (hy12 : y1 ≤ y2)
-    (hj : ∀ y ∈ Set.Icc y1 y2, straddles v d y j)
-    (hk : ∀ y ∈ Set.Icc y1 y2, straddles v d y k)
-    (h1 : edgeX v d y1 j < edgeX v d y1 k) :
-    edgeX v d y2 j < edgeX v d y2 k := by
-  by_contra hle
-  push Not at hle
-  have hne2 := edgeX_ne_of_simple hd hS hjk (hj y2 ⟨hy12, le_rfl⟩) (hk y2 ⟨hy12, le_rfl⟩)
-  have h2 : edgeX v d y2 k < edgeX v d y2 j := lt_of_le_of_ne hle hne2.symm
-  -- Linear interpolation: `edgeX v d y j - edgeX v d y k` is affine in `y`!
-  let f : ℝ → ℝ := fun y => edgeX v d y k - edgeX v d y j
-  have hf1 : 0 < f y1 := sub_pos.mpr h1
-  have hf2 : f y2 < 0 := sub_neg.mpr h2
-  let t : ℝ := f y1 / (f y1 - f y2)
-  have ht0 : 0 < t := div_pos hf1 (by linarith)
-  have ht1 : t < 1 := (div_lt_one (by linarith)).mpr (by linarith)
-  let ym : ℝ := (1 - t) * y1 + t * y2
-  have hym : ym ∈ Set.Icc y1 y2 := ⟨by nlinarith, by nlinarith⟩
-  have haff : ∀ k0 : Fin n, edgeX v d ym k0 = (1 - t) * edgeX v d y1 k0 + t * edgeX v d y2 k0 := by
-    intro k0
-    dsimp only [edgeX, ym]
-    ring
-  have hfym : f ym = 0 := by
-    dsimp only [f]
-    rw [haff k, haff j]
-    have : (1 - t) * edgeX v d y1 k + t * edgeX v d y2 k -
-        ((1 - t) * edgeX v d y1 j + t * edgeX v d y2 j) =
-        (1 - t) * f y1 + t * f y2 := by dsimp [f]; ring
-    rw [this]
-    dsimp [t]
-    have hden : f y1 - f y2 ≠ 0 := by linarith
-    field_simp [hden]
-    ring
-  exact edgeX_ne_of_simple hd hS hjk (hj ym hym) (hk ym hym) (sub_eq_zero.mp hfym).symm
-
-/-- For an edge `k` straddling `y_a`, as `y → y_a`, `edgeX v d y k` stays strictly on the same side
-of `dot2 (rotR d) (v a)` as at `y_a`, and any incident edge `e` of `v_a` approaches `dot2 (rotR d) (v a)`. -/
-private lemma edgeX_near_vertex_sep {n : ℕ} [NeZero n] {v : Fin n → ℝ × ℝ} {d : ℝ × ℝ}
-    (hd : d ≠ (0, 0)) (hS : IsSimplePolygon v)
-    (_hdist : ∀ i j : Fin n, i ≠ j → dot2 d (v i) ≠ dot2 d (v j))
-    (a : Fin n) :
-    ∃ δ > 0,
-      (∀ k : Fin n, straddles v d (dot2 d (v a)) k →
-        ∀ y : ℝ, |y - dot2 d (v a)| ≤ δ →
-          straddles v d y k ∧
-          (dot2 (rotR d) (v a) < edgeX v d (dot2 d (v a)) k ↔
-            dot2 (rotR d) (v a) < edgeX v d y k) ∧
-          (∀ e ∈ ({a - 1, a} : Finset (Fin n)), straddles v d y e →
-            (dot2 (rotR d) (v a) < edgeX v d (dot2 d (v a)) k ↔ edgeX v d y e < edgeX v d y k))) := by
+lemma pPar_near (hs : IsSimplePolygon v) {i : Fin n} (hc : IsConvexVertex v i) {u : ℝ × ℝ} (g : GoodDir v (v i) u) :
+    ∃ ε₀ > 0, ∀ ε, 0 < ε → ε < ε₀ →
+      add2 (v i) (smul2 ε u) ∉ P v ∧ (pPar v (add2 (v i) (smul2 ε u)) = 1 ↔ InAngleInterior v i u) := by
   classical
-  -- Simply take the minimum positive margin over all `k : Fin n`!
-  let y0 := dot2 d (v a)
-  let x0 := dot2 (rotR d) (v a)
-  -- For each `k`, build a positive `δ_k` that works for `k`
-  have hper : ∀ k : Fin n, ∃ δk > 0,
-      straddles v d y0 k →
-        ∀ y : ℝ, |y - y0| ≤ δk →
-          straddles v d y k ∧
-          (x0 < edgeX v d y0 k ↔ x0 < edgeX v d y k) ∧
-          (∀ e ∈ ({a - 1, a} : Finset (Fin n)), straddles v d y e →
-            (x0 < edgeX v d y0 k ↔ edgeX v d y e < edgeX v d y k)) := by
-    intro k
-    by_cases hk : straddles v d y0 k
-    · have hgap : 0 < min |dot2 d (v k) - y0| |dot2 d (v (k + 1)) - y0| := by
-        apply lt_min
-        · rcases hk with ⟨h1, h2⟩ | ⟨h1, h2⟩ <;> exact abs_pos.mpr (by linarith)
-        · rcases hk with ⟨h1, h2⟩ | ⟨h1, h2⟩ <;> exact abs_pos.mpr (by linarith)
-      have hne := edgeX_ne_vertex_of_simple hd hS hk
-      have hxgap : 0 < |edgeX v d y0 k - x0| := abs_pos.mpr (sub_ne_zero.mpr hne)
-      let slopeK : ℝ := |(dot2 (rotR d) (v (k + 1)) - dot2 (rotR d) (v k)) /
-        (dot2 d (v (k + 1)) - dot2 d (v k))|
-      let slope1 : ℝ := |(dot2 (rotR d) (v a) - dot2 (rotR d) (v (a - 1))) /
-        (dot2 d (v a) - dot2 d (v (a - 1)))|
-      let slope2 : ℝ := |(dot2 (rotR d) (v (a + 1)) - dot2 (rotR d) (v a)) /
-        (dot2 d (v (a + 1)) - dot2 d (v a))|
-      let M : ℝ := slopeK + slope1 + slope2 + 1
-      have hM : 0 < M := by positivity
-      refine ⟨min (min |dot2 d (v k) - y0| |dot2 d (v (k + 1)) - y0| / 2)
-        (|edgeX v d y0 k - x0| / (4 * M)), lt_min (by positivity) (by positivity), fun _ y hy => ?_⟩
-      have hy_gap : |y - y0| ≤ min |dot2 d (v k) - y0| |dot2 d (v (k + 1)) - y0| / 2 :=
-        le_trans hy (min_le_left _ _)
-      have hy_x : |y - y0| ≤ |edgeX v d y0 k - x0| / (4 * M) :=
-        le_trans hy (min_le_right _ _)
-      have hstr : straddles v d y k := by
-        have h1 : |y - y0| < |dot2 d (v k) - y0| := by
-          have := le_trans hy_gap (div_le_div_of_nonneg_right (min_le_left _ _) (by norm_num))
-          linarith [lt_of_lt_of_le hgap (min_le_left _ _)]
-        have h2 : |y - y0| < |dot2 d (v (k + 1)) - y0| := by
-          have := le_trans hy_gap (div_le_div_of_nonneg_right (min_le_right _ _) (by norm_num))
-          linarith [lt_of_lt_of_le hgap (min_le_right _ _)]
-        rcases hk with ⟨ha1, ha2⟩ | ⟨ha1, ha2⟩
-        · have h1' : |dot2 d (v k) - y0| = y0 - dot2 d (v k) := by rw [abs_of_neg (by linarith)]; ring
-          have h2' : |dot2 d (v (k + 1)) - y0| = dot2 d (v (k + 1)) - y0 := abs_of_pos (by linarith)
-          rw [h1'] at h1; rw [h2'] at h2
-          exact Or.inl ⟨by linarith [(abs_lt.mp h1).1], by linarith [(abs_lt.mp h2).2]⟩
-        · have h1' : |dot2 d (v k) - y0| = dot2 d (v k) - y0 := abs_of_pos (by linarith)
-          have h2' : |dot2 d (v (k + 1)) - y0| = y0 - dot2 d (v (k + 1)) := by rw [abs_of_neg (by linarith)]; ring
-          rw [h1'] at h1; rw [h2'] at h2
-          exact Or.inr ⟨by linarith [(abs_lt.mp h2).1], by linarith [(abs_lt.mp h1).2]⟩
-      have hdiffK : |edgeX v d y k - edgeX v d y0 k| ≤ slopeK * |y - y0| := by
-        have hlin : edgeX v d y k - edgeX v d y0 k =
-            ((dot2 (rotR d) (v (k + 1)) - dot2 (rotR d) (v k)) /
-              (dot2 d (v (k + 1)) - dot2 d (v k))) * (y - y0) := by
-          dsimp only [edgeX]; ring
-        rw [hlin, abs_mul]
-      have hdiffK_lt : |edgeX v d y k - edgeX v d y0 k| < |edgeX v d y0 k - x0| / 3 := by
-        have h1 : slopeK * |y - y0| ≤ M * (|edgeX v d y0 k - x0| / (4 * M)) := by
-          have hsk : slopeK ≤ M := by dsimp [M]; linarith [abs_nonneg ((dot2 (rotR d) (v a) - dot2 (rotR d) (v (a - 1))) / (dot2 d (v a) - dot2 d (v (a - 1)))), abs_nonneg ((dot2 (rotR d) (v (a + 1)) - dot2 (rotR d) (v a)) / (dot2 d (v (a + 1)) - dot2 d (v a)))]
-          exact mul_le_mul hsk hy_x (abs_nonneg _) hM.le
-        have h2 : M * (|edgeX v d y0 k - x0| / (4 * M)) = |edgeX v d y0 k - x0| / 4 := by
-          field_simp [hM.ne']
-        linarith
-      refine ⟨hstr, ?_, ?_⟩
-      · constructor
-        · intro hlt
-          have hpos : |edgeX v d y0 k - x0| = edgeX v d y0 k - x0 := abs_of_pos (by linarith)
-          linarith [(abs_lt.mp hdiffK_lt).1, hpos]
-        · intro hlt
-          by_contra hge
-          push Not at hge
-          have hneg : |edgeX v d y0 k - x0| = x0 - edgeX v d y0 k := by rw [abs_of_nonpos (by linarith)]; ring
-          linarith [(abs_lt.mp hdiffK_lt).2, hneg]
-      · intro e he hstre
-        have hdiffE : |edgeX v d y e - x0| < |edgeX v d y0 k - x0| / 3 := by
-          have he_cases : e = a - 1 ∨ e = a := by simpa using he
-          rcases he_cases with he1 | he2
-          · subst he1
-            have ha1 : a - 1 + 1 = a := sub_add_cancel a 1
-            have hlin : edgeX v d y (a - 1) - x0 =
-                ((dot2 (rotR d) (v a) - dot2 (rotR d) (v (a - 1))) /
-                  (dot2 d (v a) - dot2 d (v (a - 1)))) * (y - y0) := by
-              dsimp only [edgeX]
-              rw [ha1]
-              have hden : dot2 d (v a) - dot2 d (v (a - 1)) ≠ 0 := by
-                have := straddles_denom_ne_zero hstre; rwa [ha1] at this
-              dsimp [x0, y0]
-              field_simp [hden]
-              ring
-            rw [hlin, abs_mul]
-            have hs1 : slope1 ≤ M := by dsimp [M]; linarith [abs_nonneg ((dot2 (rotR d) (v (k + 1)) - dot2 (rotR d) (v k)) / (dot2 d (v (k + 1)) - dot2 d (v k))), abs_nonneg ((dot2 (rotR d) (v (a + 1)) - dot2 (rotR d) (v a)) / (dot2 d (v (a + 1)) - dot2 d (v a)))]
-            have h1 : slope1 * |y - y0| ≤ M * (|edgeX v d y0 k - x0| / (4 * M)) :=
-              mul_le_mul hs1 hy_x (abs_nonneg _) hM.le
-            have h2 : M * (|edgeX v d y0 k - x0| / (4 * M)) = |edgeX v d y0 k - x0| / 4 := by
-              field_simp [hM.ne']
-            linarith
-          · rw [he2]
-            have hlin : edgeX v d y a - x0 =
-                ((dot2 (rotR d) (v (a + 1)) - dot2 (rotR d) (v a)) /
-                  (dot2 d (v (a + 1)) - dot2 d (v a))) * (y - y0) := by
-              dsimp only [edgeX, x0, y0]; ring
-            rw [hlin, abs_mul]
-            have hs2 : slope2 ≤ M := by dsimp [M]; linarith [abs_nonneg ((dot2 (rotR d) (v (k + 1)) - dot2 (rotR d) (v k)) / (dot2 d (v (k + 1)) - dot2 d (v k))), abs_nonneg ((dot2 (rotR d) (v a) - dot2 (rotR d) (v (a - 1))) / (dot2 d (v a) - dot2 d (v (a - 1))))]
-            have h1 : slope2 * |y - y0| ≤ M * (|edgeX v d y0 k - x0| / (4 * M)) :=
-              mul_le_mul hs2 hy_x (abs_nonneg _) hM.le
-            have h2 : M * (|edgeX v d y0 k - x0| / (4 * M)) = |edgeX v d y0 k - x0| / 4 := by
-              field_simp [hM.ne']
-            linarith
-        constructor
-        · intro hlt
-          have hpos : |edgeX v d y0 k - x0| = edgeX v d y0 k - x0 := abs_of_pos (by linarith)
-          linarith [(abs_lt.mp hdiffK_lt).1, (abs_lt.mp hdiffE).2, hpos]
-        · intro hlt
-          by_contra hge
-          push Not at hge
-          have hneg : |edgeX v d y0 k - x0| = x0 - edgeX v d y0 k := by rw [abs_of_nonpos (by linarith)]; ring
-          linarith [(abs_lt.mp hdiffK_lt).2, (abs_lt.mp hdiffE).1, hneg]
-    · exact ⟨1, zero_lt_one, fun h => (hk h).elim⟩
-  choose δf hδpos hδprop using hper
-  let δ := Finset.univ.inf' Finset.univ_nonempty δf
-  refine ⟨δ, (Finset.lt_inf'_iff _).mpr fun k _ => hδpos k, fun k hk y hy => ?_⟩
-  exact hδprop k hk y (le_trans hy (Finset.inf'_le δf (Finset.mem_univ k)))
+  obtain ⟨U, hUs, hUc⟩ := card_ray_vert hs g
+  have hts : ∀ x ∈ U, ∃ t > 0, x = add2 (v i) (smul2 t u) := fun x hx =>
+    let ⟨t, ht, h⟩ := (hUs ▸ Finset.mem_coe.mpr hx).1; ⟨t, ht, h⟩
+  let T := U.attach.image (fun x => (hts x.1 x.2).choose)
+  obtain ⟨ε₀, hε0, hle⟩ : ∃ ε₀ > 0, ∀ t ∈ T, ε₀ ≤ t := by
+    by_cases hne : T.Nonempty
+    · obtain ⟨x, _, hx⟩ := Finset.mem_image.mp (T.min'_mem hne)
+      exact ⟨T.min' hne, hx ▸ (hts x.1 x.2).choose_spec.1, fun t ht => T.min'_le t ht⟩
+    · exact ⟨1, one_pos, fun t ht => (hne ⟨t, ht⟩).elim⟩
+  refine ⟨ε₀, hε0, fun ε hε hεl => ?_⟩
+  set p := add2 (v i) (smul2 ε u)
+  have hpn : p ∉ P v := fun hpb => by
+    have hm : p ∈ U := Finset.mem_coe.mp (hUs ▸ ⟨⟨ε, hε, rfl⟩, hpb⟩)
+    set t' := (hts p hm).choose with ht'd
+    have hsp : 0 < t' ∧ p = add2 (v i) (smul2 t' u) := (hts p hm).choose_spec
+    have heq : t' = ε := by
+      have h1 := congrArg Prod.fst hsp.2; have h2 := congrArg Prod.snd hsp.2; dsimp [p] at h1 h2
+      rcases (by by_contra h; push Not at h; exact g.1 (Prod.ext h.1 h.2) : u.1 ≠ 0 ∨ u.2 ≠ 0) with hx | hy
+      · linarith [(mul_eq_zero.mp (show (ε - t') * u.1 = 0 by linarith)).resolve_right hx]
+      · linarith [(mul_eq_zero.mp (show (ε - t') * u.2 = 0 by linarith)).resolve_right hy]
+    linarith [hle t' (Finset.mem_image.mpr ⟨⟨p, hm⟩, Finset.mem_attach _ _, ht'd.symm⟩)]
+  have hsub : R p u ⊆ R (v i) u := fun x ⟨t, ht, hx⟩ => ⟨ε + t, by linarith, by rw [hx]; ext <;> dsimp [p] <;> ring⟩
+  have gp : GoodDir v p u := ⟨g.1, fun j _ hm => by
+    by_cases hji : j = i
+    · subst hji; rcases hm with ⟨t, ht, h⟩
+      have h1 := congrArg Prod.fst h; have h2 := congrArg Prod.snd h; dsimp [p] at h1 h2
+      exact g.1 (Prod.ext ((mul_eq_zero.mp (show (ε + t) * u.1 = 0 by linarith)).resolve_left (by linarith))
+        ((mul_eq_zero.mp (show (ε + t) * u.2 = 0 by linarith)).resolve_left (by linarith)))
+    · exact g.2 j (fun h => hji (hs.2.1 h)) (hsub hm)⟩
+  have hset : R p u ∩ P v = R (v i) u ∩ P v := by
+    ext x; refine ⟨fun ⟨h1, h2⟩ => ⟨hsub h1, h2⟩, fun ⟨h1, h2⟩ => ?_⟩
+    have hm : x ∈ U := Finset.mem_coe.mp (hUs ▸ ⟨h1, h2⟩)
+    set t' := (hts x hm).choose with ht'd
+    have hsp : 0 < t' ∧ x = add2 (v i) (smul2 t' u) := (hts x hm).choose_spec
+    have hgt : ε < t' := lt_of_lt_of_le hεl (hle t' (Finset.mem_image.mpr ⟨⟨x, hm⟩, Finset.mem_attach _ _, ht'd.symm⟩))
+    exact ⟨⟨t' - ε, by linarith, by rw [hsp.2]; ext <;> dsimp [p] <;> ring⟩, h2⟩
+  obtain ⟨Up, hUps, hUpc⟩ := card_ray_off hs hpn gp
+  refine ⟨hpn, ?_⟩
+  rw [pPar_eq hpn gp, ← hUpc, Finset.coe_injective (hUps.trans (hset.trans hUs.symm)), hUc]
+  exact convVert_iff hs hc g
 
-/-- Sort a finset of straddling edges at height `y` in DECREASING order of `edgeX`. -/
-private noncomputable def sortedEdges {n : ℕ} [NeZero n] (v : Fin n → ℝ × ℝ) (d : ℝ × ℝ) (y : ℝ) :
-    List (Fin n) :=
-  (Finset.univ.filter (fun k : Fin n => straddles v d y k)).sort
-    (lexLe (fun k => -edgeX v d y k))
+/-! ### Part 4: Linear Maps, Reversal, and Mirror Symmetry -/
 
-private lemma sortedEdges_nodup {n : ℕ} [NeZero n] (v : Fin n → ℝ × ℝ) (d : ℝ × ℝ) (y : ℝ) :
-    (sortedEdges v d y).Nodup :=
-  Finset.sort_nodup _ _
+def lin2 (a b c d : ℝ) (p : ℝ × ℝ) : ℝ × ℝ := (a * p.1 + b * p.2, c * p.1 + d * p.2)
 
-private lemma mem_sortedEdges {n : ℕ} [NeZero n] {v : Fin n → ℝ × ℝ} {d : ℝ × ℝ} {y : ℝ} {k : Fin n} :
-    k ∈ sortedEdges v d y ↔ straddles v d y k := by
-  simp [sortedEdges]
+lemma lin2_X (a b c d : ℝ) (u w : ℝ × ℝ) : cross2D (lin2 a b c d u) (lin2 a b c d w) = (a * d - b * c) * cross2D u w := by
+  unfold cross2D lin2; ring
 
-private lemma sortedEdges_sorted {n : ℕ} [NeZero n] (v : Fin n → ℝ × ℝ) (d : ℝ × ℝ) (y : ℝ) :
-    (sortedEdges v d y).Pairwise (fun j k => edgeX v d y k ≤ edgeX v d y j) := by
-  refine (Finset.pairwise_sort _ _).imp ?_
-  intro j k h
-  have := lexLe_imp_le h
-  linarith
+lemma lin2_bij {a b c d : ℝ} (h : a * d - b * c ≠ 0) : Function.Bijective (lin2 a b c d) := by
+  set D := a * d - b * c; have hD : D ≠ 0 := h
+  refine Function.bijective_iff_has_inverse.mpr ⟨lin2 (d / D) (-b / D) (-c / D) (a / D), fun p => ?_, fun p => ?_⟩
+  · ext <;> dsimp [lin2] <;> apply mul_left_cancel₀ hD
+    · rw [show D * (d / D * (a * p.1 + b * p.2) + -b / D * (c * p.1 + d * p.2)) = d * (a * p.1 + b * p.2) - b * (c * p.1 + d * p.2) by field_simp [hD]; ring]; dsimp [D]; ring
+    · rw [show D * (-c / D * (a * p.1 + b * p.2) + a / D * (c * p.1 + d * p.2)) = -c * (a * p.1 + b * p.2) + a * (c * p.1 + d * p.2) by field_simp [hD]]; dsimp [D]; ring
+  · ext <;> dsimp [lin2] <;> apply mul_left_cancel₀ hD
+    · rw [show D * (a * (d / D * p.1 + -b / D * p.2) + b * (-c / D * p.1 + a / D * p.2)) = a * (d * p.1 - b * p.2) + b * (-c * p.1 + a * p.2) by field_simp [hD]; ring]; dsimp [D]; ring
+    · rw [show D * (c * (d / D * p.1 + -b / D * p.2) + d * (-c / D * p.1 + a / D * p.2)) = c * (d * p.1 - b * p.2) + d * (-c * p.1 + a * p.2) by field_simp [hD]; ring]; dsimp [D]; ring
 
-private lemma sortedEdges_strict_sorted {n : ℕ} [NeZero n] {v : Fin n → ℝ × ℝ} {d : ℝ × ℝ} {y : ℝ}
-    (hd : d ≠ (0, 0)) (hS : IsSimplePolygon v) :
-    (sortedEdges v d y).Pairwise (fun j k => edgeX v d y k < edgeX v d y j) := by
-  have haux : ∀ L : List (Fin n),
-      L.Pairwise (fun j k => edgeX v d y k ≤ edgeX v d y j) →
-      L.Nodup → (∀ a ∈ L, straddles v d y a) →
-      L.Pairwise (fun j k => edgeX v d y k < edgeX v d y j) := by
-    intro L
-    induction L with
-    | nil => intro _ _ _; exact List.Pairwise.nil
-    | cons a rest ih =>
-      intro hpw hnd hmem
-      rw [List.pairwise_cons] at hpw ⊢
-      rw [List.nodup_cons] at hnd
-      refine ⟨fun b hb => ?_, ih hpw.2 hnd.2 (fun x hx => hmem x (List.mem_cons_of_mem a hx))⟩
-      have hle := hpw.1 b hb
-      have hne : a ≠ b := fun h => hnd.1 (h ▸ hb)
-      exact lt_of_le_of_ne hle (edgeX_ne_of_simple hd hS hne
-        (hmem a (List.mem_cons_self ..)) (hmem b (List.mem_cons_of_mem a hb))).symm
-  exact haux _ (sortedEdges_sorted v d y) (sortedEdges_nodup v d y) (fun _ ha => mem_sortedEdges.mp ha)
+lemma lin2_S (a b c d : ℝ) (p q : ℝ × ℝ) : lin2 a b c d '' closedSeg p q = closedSeg (lin2 a b c d p) (lin2 a b c d q) := by
+  ext y; exact ⟨fun ⟨_, ⟨t, h0, h1, rfl⟩, hy⟩ => ⟨t, h0, h1, by rw [← hy]; unfold lin2; ext <;> dsimp <;> ring⟩,
+    fun ⟨t, h0, h1, hy⟩ => ⟨_, ⟨t, h0, h1, rfl⟩, by rw [hy]; unfold lin2; ext <;> dsimp <;> ring⟩⟩
 
-/-- Two strictly-ordered nodup lists with the same membership are equal! -/
-private lemma list_eq_of_strict_pairwise {α : Type*} {r : α → α → Prop}
-    (hasym : ∀ a b, r a b → ¬ r b a) :
-    ∀ {L1 L2 : List α}, L1.Pairwise r → L2.Pairwise r → (∀ x, x ∈ L1 ↔ x ∈ L2) → L1 = L2
-  | [], [], _, _, _ => rfl
-  | [], b :: _, _, _, h => ((by simpa using (h b).mpr (List.mem_cons_self ..) : False)).elim
-  | a :: _, [], _, _, h => ((by simpa using (h a).mp (List.mem_cons_self ..) : False)).elim
-  | a :: t1, b :: t2, h1, h2, hmem => by
-    rw [List.pairwise_cons] at h1 h2
-    have hab : a = b := by
-      by_contra hne
-      have ha2 : a ∈ t2 := by
-        have := (hmem a).mp (List.mem_cons_self ..)
-        exact (List.mem_cons.mp this).resolve_left hne
-      have hb1 : b ∈ t1 := by
-        have := (hmem b).mpr (List.mem_cons_self ..)
-        exact (List.mem_cons.mp this).resolve_left (Ne.symm hne)
-      exact hasym a b (h1.1 b hb1) (h2.1 a ha2)
-    subst hab
-    congr 1
-    apply list_eq_of_strict_pairwise hasym h1.2 h2.2
-    intro x
-    by_cases hxa' : x = a
-    · rw [hxa']
-      have h1a : a ∉ t1 := fun hm => hasym a a (h1.1 a hm) (h1.1 a hm)
-      have h2a : a ∉ t2 := fun hm => hasym a a (h2.1 a hm) (h2.1 a hm)
-      simp [h1a, h2a]
-    · have := hmem x
-      simp [hxa'] at this
-      exact this
+lemma lin2_R (a b c d : ℝ) (p u : ℝ × ℝ) : lin2 a b c d '' openRay p u = openRay (lin2 a b c d p) (lin2 a b c d u) := by
+  ext y; exact ⟨fun ⟨_, ⟨t, ht, rfl⟩, hy⟩ => ⟨t, ht, by rw [← hy]; unfold lin2; ext <;> dsimp <;> ring⟩,
+    fun ⟨t, ht, hy⟩ => ⟨_, ⟨t, ht, rfl⟩, by rw [hy]; unfold lin2; ext <;> dsimp <;> ring⟩⟩
 
-private lemma sortedEdges_eq_on_interval {n : ℕ} [NeZero n] {v : Fin n → ℝ × ℝ} {d : ℝ × ℝ}
-    (hd : d ≠ (0, 0)) (hS : IsSimplePolygon v) {y1 y2 : ℝ} (hy12 : y1 ≤ y2)
-    (hno : ∀ i : Fin n, dot2 d (v i) ∉ Set.Icc y1 y2) :
-    sortedEdges v d y1 = sortedEdges v d y2 := by
-  have hstr_eq : ∀ k : Fin n, straddles v d y1 k ↔ straddles v d y2 k := by
-    intro k
-    have hk1 := hno k
-    have hk2 := hno (k + 1)
-    simp only [Set.mem_Icc, not_and_or, not_le] at hk1 hk2
-    unfold straddles
-    constructor <;> rintro (⟨h1, h2⟩ | ⟨h1, h2⟩)
-    · exact Or.inl ⟨by linarith, by rcases hk2 with h | h <;> linarith⟩
-    · exact Or.inr ⟨by linarith, by rcases hk1 with h | h <;> linarith⟩
-    · exact Or.inl ⟨by rcases hk1 with h | h <;> linarith, by linarith⟩
-    · exact Or.inr ⟨by rcases hk2 with h | h <;> linarith, by linarith⟩
-  have hstr_all : ∀ k, straddles v d y1 k → ∀ y ∈ Set.Icc y1 y2, straddles v d y k := by
-    intro k hk y ⟨hy1, hy2⟩
-    have h1 := hk
-    have h2 := (hstr_eq k).mp hk
-    rcases h1 with ⟨a1, a2⟩ | ⟨a1, a2⟩ <;> rcases h2 with ⟨b1, b2⟩ | ⟨b1, b2⟩
-    · exact Or.inl ⟨by linarith, by linarith⟩
-    · linarith
-    · linarith
-    · exact Or.inr ⟨by linarith, by linarith⟩
-  have hpw2 : (sortedEdges v d y2).Pairwise (fun j k => edgeX v d y1 k < edgeX v d y1 j) := by
-    refine (sortedEdges_strict_sorted hd hS (y := y2)).imp_of_mem ?_
-    intro j k hj hk hlt
-    have hj1 := (hstr_eq j).mpr (mem_sortedEdges.mp hj)
-    have hk1 := (hstr_eq k).mpr (mem_sortedEdges.mp hk)
-    by_contra hge
-    push Not at hge
-    have hne : j ≠ k := fun h => by subst h; linarith
-    have hlt1 : edgeX v d y1 j < edgeX v d y1 k :=
-      lt_of_le_of_ne hge (edgeX_ne_of_simple hd hS hne hj1 hk1)
-    have hlt2 := edgeX_order_const_on_interval hd hS hne hy12 (hstr_all j hj1) (hstr_all k hk1) hlt1
-    linarith
-  apply list_eq_of_strict_pairwise (r := fun j k => edgeX v d y1 k < edgeX v d y1 j)
-    (fun _ _ h => not_lt_of_gt h)
-  · exact sortedEdges_strict_sorted hd hS
-  · exact hpw2
-  · intro k; rw [mem_sortedEdges, mem_sortedEdges, hstr_eq k]
+lemma lin2_P (a b c d : ℝ) (v : Fin n → ℝ × ℝ) : lin2 a b c d '' polyBoundary v = polyBoundary (lin2 a b c d ∘ v) := by
+  unfold polyBoundary; rw [Set.image_iUnion]; exact Set.iUnion_congr (fun i => lin2_S a b c d _ _)
 
-/-- Unique global maximum for any generic direction `d`. -/
-private lemma unique_local_max {n : ℕ} [NeZero n] {v : Fin n → ℝ × ℝ}
-    (hS : IsSimplePolygon v) (hC : ∀ i : Fin n, IsConvexVertex v i)
-    {d : ℝ × ℝ} (hd : d ≠ (0, 0))
-    (hdist : ∀ i j : Fin n, i ≠ j → dot2 d (v i) ≠ dot2 d (v j))
-    (a : Fin n)
-    (hmax : dot2 d (v (a - 1)) < dot2 d (v a) ∧ dot2 d (v (a + 1)) < dot2 d (v a)) :
-    ∀ x : Fin n, dot2 d (v x) ≤ dot2 d (v a) := by
+lemma lin2_sim {a b c d : ℝ} (h : a * d - b * c ≠ 0) (hs : IsSimplePolygon v) : IsSimplePolygon (lin2 a b c d ∘ v) := by
+  rcases hs with ⟨hn, hinj, hcr, hd, ha⟩; have hb := lin2_bij h
+  refine ⟨hn, hb.1.comp hinj, fun i => ?_, fun i j h1 h2 h3 => ?_, fun i => ?_⟩
+  · have e : ∀ k, ((lin2 a b c d (v k)).1 - (lin2 a b c d (v i)).1, (lin2 a b c d (v k)).2 - (lin2 a b c d (v i)).2) =
+        lin2 a b c d ((v k).1 - (v i).1, (v k).2 - (v i).2) := fun k => by unfold lin2; ext <;> dsimp <;> ring
+    dsimp; rw [e, e, lin2_X]; exact mul_ne_zero h (hcr i)
+  · dsimp; rw [← lin2_S, ← lin2_S]; exact Set.disjoint_image_of_injective hb.1 (hd i j h1 h2 h3)
+  · dsimp; rw [← lin2_S, ← lin2_S, ← Set.image_inter hb.1, ha i, Set.image_singleton]
+
+lemma lin2_conv {a b c d : ℝ} (h : a * d - b * c ≠ 0) {i : Fin n} (hc : IsConvexVertex v i) :
+    IsConvexVertex (lin2 a b c d ∘ v) i := by
   classical
-  -- Sort vertices in strictly increasing order of `dot2 d (v ·)`
-  let verts : List (Fin n) := Finset.univ.sort (lexLe (fun i => dot2 d (v i)))
-  have hverts_len : verts.length = n := by
-    simp [verts, Finset.length_sort]
-  have hverts_mem : ∀ i : Fin n, i ∈ verts := fun i => by simp [verts]
-  have hverts_nd : verts.Nodup := Finset.sort_nodup _ _
-  have hverts_strict : verts.Pairwise (fun i j => dot2 d (v i) < dot2 d (v j)) := by
-    have hpw : verts.Pairwise (fun i j => dot2 d (v i) ≤ dot2 d (v j)) :=
-      (Finset.pairwise_sort Finset.univ (lexLe (fun i => dot2 d (v i)))).imp (fun h => lexLe_imp_le h)
-    exact (List.pairwise_iff_getElem.mpr fun i j hi hj hij => by
-      have hle := List.pairwise_iff_getElem.mp hpw i j hi hj hij
-      have hne : verts[i] ≠ verts[j] := fun h => by
-        have hinj := List.nodup_iff_injective_getElem.mp hverts_nd
-        have heq := hinj (a₁ := ⟨i, hi⟩) (a₂ := ⟨j, hj⟩) h
-        have hval := congrArg Fin.val heq
-        dsimp at hval
-        omega
-      exact lt_of_le_of_ne hle (hdist _ _ hne))
-  let V : ℕ → Finset (Fin n) := fun t =>
-    Finset.univ.filter (fun x : Fin n => ∃ i : Fin n, i.val ≤ t ∧ verts[i.val]'(by omega) = x)
-  have hV_card : ∀ t < n, (V t).card = t + 1 := by
-    intro t ht
-    let f : Fin (t + 1) → Fin n := fun i => verts[i.val]'(by omega)
-    have hV_eq : V t = Finset.univ.image f := by
-      ext x
-      simp only [V, Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_image, f]
-      constructor
-      · rintro ⟨i, hi, rfl⟩
-        exact ⟨⟨i.val, by omega⟩, rfl⟩
-      · rintro ⟨i, rfl⟩
-        have hilt : i.val < t + 1 := i.isLt
-        exact ⟨⟨i.val, by omega⟩, by dsimp; omega, rfl⟩
-    rw [hV_eq, Finset.card_image_of_injective]
-    · simp
-    · intro i j hij
-      have hinj := List.nodup_iff_injective_getElem.mp hverts_nd
-      have heq := hinj (a₁ := ⟨i.val, by omega⟩) (a₂ := ⟨j.val, by omega⟩) hij
-      exact Fin.ext (by simpa using congrArg Fin.val heq)
-  have hverts_lt : ∀ {i j : ℕ} (hi : i < n) (hj : j < n), i < j →
-      dot2 d (v (verts[i]'(by omega))) < dot2 d (v (verts[j]'(by omega))) := by
-    intro i j hi hj hij
-    exact List.pairwise_iff_getElem.mp hverts_strict i j (by omega) (by omega) hij
-  have hmem_V_iff : ∀ {t : ℕ} (ht : t < n) (x : Fin n),
-      x ∈ V t ↔ dot2 d (v x) ≤ dot2 d (v (verts[t]'(by omega))) := by
-    intro t ht x
-    obtain ⟨ix, hix_lt, hix_eq⟩ := List.mem_iff_getElem.mp (hverts_mem x)
-    rw [hverts_len] at hix_lt
-    simp only [V, Finset.mem_filter, Finset.mem_univ, true_and]
-    constructor
-    · rintro ⟨i, hi, rfl⟩
-      by_cases h : i.val = t
-      · simp [h]
-      · exact le_of_lt (hverts_lt i.isLt ht (by omega))
-    · intro hle
-      refine ⟨⟨ix, hix_lt⟩, ?_, hix_eq⟩
-      by_contra hgt
-      push Not at hgt
-      have := hverts_lt ht hix_lt hgt
-      rw [hix_eq] at this
-      linarith
-  -- Midpoint height between `verts[t]` and `verts[t+1]`
-  let midY : (t : ℕ) → t + 1 < n → ℝ := fun t ht =>
-    (dot2 d (v (verts[t]'(by omega))) + dot2 d (v (verts[t + 1]'(by omega)))) / 2
-  have hmid_between : ∀ t (ht : t + 1 < n),
-      dot2 d (v (verts[t]'(by omega))) < midY t ht ∧
-      midY t ht < dot2 d (v (verts[t + 1]'(by omega))) := by
-    intro t ht
-    have hlt := hverts_lt (by omega) ht (Nat.lt_succ_self t)
-    dsimp [midY]
-    constructor <;> linarith
-  -- Induction invariant: for every `t` with `t + 1 < n`, `sortedEdges v d (midY t ht)` is pairwise matched in `V t`,
-  -- AND `verts[t]` is not a local maximum!
-  have hinv : ∀ t (ht : t + 1 < n),
-      PairwiseMatched (fun j k => SameArc (V t) (lowerEnd v d j) (lowerEnd v d k))
-        (sortedEdges v d (midY t ht)) ∧
-      ¬ (dot2 d (v (verts[t]'(by omega) - 1)) < dot2 d (v (verts[t]'(by omega))) ∧
-         dot2 d (v (verts[t]'(by omega) + 1)) < dot2 d (v (verts[t]'(by omega)))) := by
-    intro t
-    induction t with
-    | zero =>
-      intro ht
-      let v0 := verts[0]'(by omega)
-      have hv0_min : ∀ x : Fin n, x ≠ v0 → dot2 d (v v0) < dot2 d (v x) := by
-        intro x hx
-        obtain ⟨ix, hix_lt, hix_eq⟩ := List.mem_iff_getElem.mp (hverts_mem x)
-        rw [hverts_len] at hix_lt
-        have hix_pos : 0 < ix := by
-          by_contra h0; have : ix = 0 := by omega
-          subst this; exact hx hix_eq.symm
-        rw [← hix_eq]
-        exact hverts_lt (by omega) hix_lt hix_pos
-      have hv0_ne_pred : v0 - 1 ≠ v0 := fin_sub_one_ne (by omega : 2 ≤ n) v0
-      refine ⟨?_, fun hmax0 => by linarith [hv0_min (v0 - 1) hv0_ne_pred, hmax0.1]⟩
-      have hstr_iff : ∀ k : Fin n, straddles v d (midY 0 ht) k ↔ k = v0 - 1 ∨ k = v0 := by
-        intro k
-        have hmb := hmid_between 0 ht
-        have hother : ∀ x : Fin n, x ≠ v0 → midY 0 ht < dot2 d (v x) := by
-          intro x hx
-          obtain ⟨ix, hix_lt, hix_eq⟩ := List.mem_iff_getElem.mp (hverts_mem x)
-          rw [hverts_len] at hix_lt
-          have hix_ge : 1 ≤ ix := by
-            by_contra h0; have : ix = 0 := by omega
-            subst this; exact hx hix_eq.symm
-          by_cases h1 : ix = 1
-          · subst h1; rw [← hix_eq]; exact hmb.2
-          · have := hverts_lt ht hix_lt (by omega)
-            rw [hix_eq] at this; linarith
-        have hn3 := hS.1
-        have hv0_ne_succ : v0 + 1 ≠ v0 := (fin_ne_add_one (by omega : 2 ≤ n) v0).symm
-        constructor
-        · intro hstr
-          by_contra hneither
-          push Not at hneither
-          have hk1 : k ≠ v0 := hneither.2
-          have hk2 : k + 1 ≠ v0 := fun h => hneither.1 (eq_sub_of_add_eq h)
-          have h1 := hother k hk1
-          have h2 := hother (k + 1) hk2
-          rcases hstr with ⟨a1, a2⟩ | ⟨a1, a2⟩ <;> linarith
-        · rintro (rfl | rfl)
-          · have heq : v0 - 1 + 1 = v0 := sub_add_cancel v0 1
-            rw [straddles, heq]
-            exact Or.inr ⟨hmb.1, hother (v0 - 1) hv0_ne_pred⟩
-          · exact Or.inl ⟨hmb.1, hother (v0 + 1) hv0_ne_succ⟩
-      -- So `sortedEdges v d (midY 0 ht)` has length 2, consisting of `v0 - 1` and `v0`!
-      have hcard2 : (sortedEdges v d (midY 0 ht)).length = 2 := by
-        have hnd := sortedEdges_nodup v d (midY 0 ht)
-        have hto : (sortedEdges v d (midY 0 ht)).toFinset = {v0 - 1, v0} := by
-          ext k; simp [mem_sortedEdges, hstr_iff]
-        have hlen := List.toFinset_card_of_nodup hnd
-        rw [hto, Finset.card_pair hv0_ne_pred] at hlen
-        exact hlen.symm
-      cases hL : sortedEdges v d (midY 0 ht) with
-      | nil => simp [hL] at hcard2
-      | cons e1 rest =>
-        cases rest with
-        | nil => simp [hL] at hcard2
-        | cons e2 rest2 =>
-          cases rest2 with
-          | cons _ _ => simp [hL] at hcard2
-          | nil =>
-            have he1 : e1 = v0 - 1 ∨ e1 = v0 := (hstr_iff e1).mp (mem_sortedEdges.mp (by simp [hL]))
-            have he2 : e2 = v0 - 1 ∨ e2 = v0 := (hstr_iff e2).mp (mem_sortedEdges.mp (by simp [hL]))
-            have hlow : ∀ e, (e = v0 - 1 ∨ e = v0) → lowerEnd v d e = v0 := by
-              rintro e (rfl | rfl)
-              · unfold lowerEnd
-                rw [sub_add_cancel]
-                rw [if_neg (not_lt.mpr (le_of_lt (hv0_min (v0 - 1) hv0_ne_pred)))]
-              · unfold lowerEnd
-                have hne : v0 + 1 ≠ v0 := (fin_ne_add_one (by omega : 2 ≤ n) v0).symm
-                rw [if_pos (hv0_min (v0 + 1) hne)]
-            refine ⟨?_, trivial⟩
-            dsimp only
-            rw [hlow e1 he1, hlow e2 he2]
-            exact sameArc_refl ((hmem_V_iff (by omega) v0).mpr le_rfl)
-    | succ t ih =>
-      intro ht
-      have hprev := (ih (by omega)).1
-      -- Transition across vertex `w := verts[t + 1]` from `y_lo := midY t` to `y_hi := midY (t + 1)`
-      let w := verts[t + 1]'(by omega)
-      let yw := dot2 d (v w)
-      let y_lo := midY t (by omega)
-      let y_hi := midY (t + 1) ht
-      have hylo_lt : y_lo < yw := (hmid_between t (by omega)).2
-      have hyw_lt : yw < y_hi := (hmid_between (t + 1) ht).1
-      -- Pick `ε > 0` small enough using `edgeX_near_vertex_sep` so that `y_lo' = yw - ε` and `y_hi' = yw + ε`
-      -- give the exact same sorted lists as `y_lo` and `y_hi`!
-      obtain ⟨δ, hδpos, hsep⟩ := edgeX_near_vertex_sep hd hS hdist w
-      let ε : ℝ := min δ (min ((yw - y_lo) / 2) ((y_hi - yw) / 2))
-      have hεpos : 0 < ε := lt_min hδpos (lt_min (by linarith) (by linarith))
-      let y1 := yw - ε
-      let y2 := yw + ε
-      have hy_lo_le : y_lo ≤ y1 := by
-        have : ε ≤ (yw - y_lo) / 2 := le_trans (min_le_right _ _) (min_le_left _ _)
-        dsimp [y1]; linarith
-      have hy2_le : y2 ≤ y_hi := by
-        have : ε ≤ (y_hi - yw) / 2 := le_trans (min_le_right _ _) (min_le_right _ _)
-        dsimp [y2]; linarith
-      have hno1 : ∀ x : Fin n, dot2 d (v x) ∉ Set.Icc y_lo y1 := by
-        intro x ⟨h1, h2⟩
-        obtain ⟨ix, hix_lt, hix_eq⟩ := List.mem_iff_getElem.mp (hverts_mem x)
-        rw [hverts_len] at hix_lt
-        by_cases hle : ix ≤ t
-        · have hxle : dot2 d (v x) ≤ dot2 d (v (verts[t]'(by omega))) := by
-            rw [← hix_eq]
-            by_cases he : ix = t
-            · simp [he]
-            · exact le_of_lt (hverts_lt hix_lt (by omega) (by omega))
-          linarith [(hmid_between t (by omega)).1]
-        · have hxge : yw ≤ dot2 d (v x) := by
-            rw [← hix_eq]
-            by_cases he : ix = t + 1
-            · simp [he, yw, w]
-            · exact le_of_lt (hverts_lt (by omega) hix_lt (by omega))
-          dsimp [y1] at h2; linarith
-      have hno2 : ∀ x : Fin n, dot2 d (v x) ∉ Set.Icc y2 y_hi := by
-        intro x ⟨h1, h2⟩
-        obtain ⟨ix, hix_lt, hix_eq⟩ := List.mem_iff_getElem.mp (hverts_mem x)
-        rw [hverts_len] at hix_lt
-        by_cases hle : ix ≤ t + 1
-        · have hxle : dot2 d (v x) ≤ yw := by
-            rw [← hix_eq]
-            by_cases he : ix = t + 1
-            · simp [he, yw, w]
-            · exact le_of_lt (hverts_lt hix_lt (by omega) (by omega))
-          dsimp [y2] at h1; linarith
-        · have hxge : dot2 d (v (verts[t + 2]'(by omega))) ≤ dot2 d (v x) := by
-            rw [← hix_eq]
-            by_cases he : ix = t + 2
-            · simp [he]
-            · exact le_of_lt (hverts_lt ht hix_lt (by omega))
-          linarith [(hmid_between (t + 1) ht).2]
-      have hL1_eq : sortedEdges v d y_lo = sortedEdges v d y1 :=
-        sortedEdges_eq_on_interval hd hS hy_lo_le hno1
-      have hL2_eq : sortedEdges v d y2 = sortedEdges v d y_hi :=
-        sortedEdges_eq_on_interval hd hS hy2_le hno2
-      rw [hL1_eq] at hprev
-      rw [← hL2_eq]
-      -- Now compare `sortedEdges v d y1` and `sortedEdges v d y2`!
-      have hsubV : V t ⊆ V (t + 1) := by
-        intro x hx
-        rw [hmem_V_iff (by omega)] at hx
-        rw [hmem_V_iff (by omega)]
-        exact le_trans hx (le_of_lt (hverts_lt (by omega) (by omega) (Nat.lt_succ_self t)))
-      have hw_mem : w ∈ V (t + 1) := (hmem_V_iff (by omega) w).mpr le_rfl
-      have hw_not_prev : w ∉ V t := by
-        intro hmem
-        have hle := (hmem_V_iff (by omega) w).mp hmem
-        have hlt := hverts_lt (by omega) (by omega) (Nat.lt_succ_self t)
-        linarith
-      -- For every non-incident edge `k ∉ {w - 1, w}`, `straddles y1 k ↔ straddles yw k ↔ straddles y2 k`!
-      have hnoninc : ∀ k : Fin n, k ≠ w - 1 → k ≠ w →
-          (straddles v d y1 k ↔ straddles v d yw k) ∧
-          (straddles v d y2 k ↔ straddles v d yw k) := by
-        intro k hk1 hk2
-        have hne1 : k ≠ w := hk2
-        have hne2 : k + 1 ≠ w := fun h => hk1 (eq_sub_of_add_eq h)
-        have hnot1 : dot2 d (v k) ∉ Set.Icc y1 y2 := by
-          intro ⟨ha, hb⟩
-          have : dot2 d (v k) = yw := by
-            by_contra hneq
-            obtain ⟨ik, hik_lt, hik_eq⟩ := List.mem_iff_getElem.mp (hverts_mem k)
-            rw [hverts_len] at hik_lt
-            by_cases hlt : ik ≤ t
-            · have : dot2 d (v k) ≤ dot2 d (v (verts[t]'(by omega))) := by
-                rw [← hik_eq]
-                by_cases he : ik = t
-                · simp [he]
-                · exact le_of_lt (hverts_lt hik_lt (by omega) (by omega))
-              linarith [(hmid_between t (by omega)).1]
-            · by_cases he : ik = t + 1
-              · apply hne1; rw [← hik_eq]; simp [w, he]
-              · have : dot2 d (v (verts[t + 2]'(by omega))) ≤ dot2 d (v k) := by
-                  rw [← hik_eq]
-                  by_cases he2 : ik = t + 2
-                  · simp [he2]
-                  · exact le_of_lt (hverts_lt ht hik_lt (by omega))
-                linarith [(hmid_between (t + 1) ht).2]
-          exact hdist k w hne1 this
-        have hnot2 : dot2 d (v (k + 1)) ∉ Set.Icc y1 y2 := by
-          intro ⟨ha, hb⟩
-          have : dot2 d (v (k + 1)) = yw := by
-            by_contra hneq
-            obtain ⟨ik, hik_lt, hik_eq⟩ := List.mem_iff_getElem.mp (hverts_mem (k + 1))
-            rw [hverts_len] at hik_lt
-            by_cases hlt : ik ≤ t
-            · have : dot2 d (v (k + 1)) ≤ dot2 d (v (verts[t]'(by omega))) := by
-                rw [← hik_eq]
-                by_cases he : ik = t
-                · simp [he]
-                · exact le_of_lt (hverts_lt hik_lt (by omega) (by omega))
-              linarith [(hmid_between t (by omega)).1]
-            · by_cases he : ik = t + 1
-              · apply hne2; rw [← hik_eq]; simp [w, he]
-              · have : dot2 d (v (verts[t + 2]'(by omega))) ≤ dot2 d (v (k + 1)) := by
-                  rw [← hik_eq]
-                  by_cases he2 : ik = t + 2
-                  · simp [he2]
-                  · exact le_of_lt (hverts_lt ht hik_lt (by omega))
-                linarith [(hmid_between (t + 1) ht).2]
-          exact hdist (k + 1) w hne2 this
-        have hy1w : y1 ≤ yw := by dsimp [y1]; linarith
-        have hyw2 : yw ≤ y2 := by dsimp [y2]; linarith
-        simp only [Set.mem_Icc, not_and_or, not_le] at hnot1 hnot2
-        unfold straddles
-        constructor <;> constructor <;> rintro (⟨a1, a2⟩ | ⟨a1, a2⟩)
-        · exact Or.inl ⟨by rcases hnot1 with h | h <;> linarith, by rcases hnot2 with h | h <;> linarith⟩
-        · exact Or.inr ⟨by rcases hnot2 with h | h <;> linarith, by rcases hnot1 with h | h <;> linarith⟩
-        · exact Or.inl ⟨by rcases hnot1 with h | h <;> linarith, by rcases hnot2 with h | h <;> linarith⟩
-        · exact Or.inr ⟨by rcases hnot2 with h | h <;> linarith, by rcases hnot1 with h | h <;> linarith⟩
-        · exact Or.inl ⟨by rcases hnot1 with h | h <;> linarith, by rcases hnot2 with h | h <;> linarith⟩
-        · exact Or.inr ⟨by rcases hnot2 with h | h <;> linarith, by rcases hnot1 with h | h <;> linarith⟩
-        · exact Or.inl ⟨by rcases hnot1 with h | h <;> linarith, by rcases hnot2 with h | h <;> linarith⟩
-        · exact Or.inr ⟨by rcases hnot2 with h | h <;> linarith, by rcases hnot1 with h | h <;> linarith⟩
-      -- Split `sortedEdges v d yw` into prefix `P` (to the right of `w`) and suffix `Q` (to the left of `w`)!
-      let Lw := sortedEdges v d yw
-      let P := Lw.filter (fun k => dot2 (rotR d) (v w) < edgeX v d yw k)
-      let Q := Lw.filter (fun k => ¬ (dot2 (rotR d) (v w) < edgeX v d yw k))
-      have hLw_eq : Lw = P ++ Q := by
-        have hsplit : ∀ L : List (Fin n), L.Pairwise (fun j k => edgeX v d yw k < edgeX v d yw j) →
-            L = L.filter (fun k => decide (dot2 (rotR d) (v w) < edgeX v d yw k)) ++
-                L.filter (fun k => decide (¬ dot2 (rotR d) (v w) < edgeX v d yw k)) := by
-          intro L
-          induction L with
-          | nil => intro _; simp
-          | cons x xs ih =>
-            intro hpw
-            rw [List.pairwise_cons] at hpw
-            by_cases hx : dot2 (rotR d) (v w) < edgeX v d yw x
-            · rw [List.filter_cons, List.filter_cons, if_pos (by simp [hx]), if_neg (by simp [hx]),
-                List.cons_append]
-              congr 1
-              exact ih hpw.2
-            · have hxs : ∀ z ∈ xs, ¬ (dot2 (rotR d) (v w) < edgeX v d yw z) := by
-                intro z hz hgt
-                exact hx (lt_trans hgt (hpw.1 z hz))
-              have hf1 : xs.filter (fun k => decide (dot2 (rotR d) (v w) < edgeX v d yw k)) = [] := by
-                rw [List.filter_eq_nil_iff]
-                intro z hz
-                simp [hxs z hz]
-              have hf2 : xs.filter (fun k => decide (¬ dot2 (rotR d) (v w) < edgeX v d yw k)) = xs := by
-                rw [List.filter_eq_self]
-                intro z hz
-                simp [hxs z hz]
-              rw [List.filter_cons, List.filter_cons, if_neg (by simp [hx]), if_pos (by simp [hx]),
-                hf1, hf2, List.nil_append]
-        exact hsplit Lw (sortedEdges_strict_sorted hd hS (y := yw))
-      -- Order among elements of `Lw` is identical at `y1`, `yw`, and `y2`!
-      have hord_same : ∀ y ∈ Set.Icc y1 y2,
-          Lw.Pairwise (fun j k => edgeX v d y k < edgeX v d y j) := by
-        intro y ⟨hy1, hy2⟩
-        have hpw := sortedEdges_strict_sorted hd hS (y := yw)
-        refine hpw.imp_of_mem fun {j k} hj hk hlt => ?_
-        have hstrj : straddles v d yw j := mem_sortedEdges.mp hj
-        have hstrk : straddles v d yw k := mem_sortedEdges.mp hk
-        have hne : j ≠ k := fun h => by subst h; linarith
-        have hstr_Icc : ∀ m, straddles v d yw m → ∀ z ∈ Set.Icc y1 y2, straddles v d z m := by
-          intro m hm z ⟨hz1, hz2⟩
-          exact (hsep m hm z (abs_le.mpr ⟨by dsimp [y1] at hz1; linarith [min_le_left δ (min ((yw - y_lo) / 2) ((y_hi - yw) / 2))],
-            by dsimp [y2] at hz2; linarith [min_le_left δ (min ((yw - y_lo) / 2) ((y_hi - yw) / 2))]⟩)).1
-        by_cases hyw_le : y ≤ yw
-        · by_contra hge; push Not at hge
-          have hlt_y : edgeX v d y j < edgeX v d y k :=
-            lt_of_le_of_ne hge (edgeX_ne_of_simple hd hS hne (hstr_Icc j hstrj y ⟨hy1, hy2⟩) (hstr_Icc k hstrk y ⟨hy1, hy2⟩))
-          have := edgeX_order_const_on_interval hd hS hne hyw_le
-            (fun z hz => hstr_Icc j hstrj z ⟨le_trans hy1 hz.1, le_trans hz.2 (by dsimp [y2]; linarith)⟩)
-            (fun z hz => hstr_Icc k hstrk z ⟨le_trans hy1 hz.1, le_trans hz.2 (by dsimp [y2]; linarith)⟩)
-            hlt_y
-          linarith
-        · have hyw_le' : yw ≤ y := le_of_not_ge hyw_le
-          exact edgeX_order_const_on_interval hd hS hne.symm hyw_le'
-            (fun z hz => hstr_Icc k hstrk z ⟨le_trans (by dsimp [y1]; linarith) hz.1, le_trans hz.2 hy2⟩)
-            (fun z hz => hstr_Icc j hstrj z ⟨le_trans (by dsimp [y1]; linarith) hz.1, le_trans hz.2 hy2⟩)
-            hlt
-      -- Now split into the 4 sign cases for `dot2 d (v (w - 1))` and `dot2 d (v (w + 1))` vs `yw`!
-      have hn3 := hS.1
-      have hw_ne_pred : w - 1 ≠ w := fin_sub_one_ne (by omega : 2 ≤ n) w
-      have hw_ne_succ : w + 1 ≠ w := (fin_ne_add_one (by omega : 2 ≤ n) w).symm
-      have hpred_ne : dot2 d (v (w - 1)) ≠ yw := hdist (w - 1) w hw_ne_pred
-      have hsucc_ne : dot2 d (v (w + 1)) ≠ yw := hdist (w + 1) w hw_ne_succ
-      have hw1 : w - 1 + 1 = w := sub_add_cancel w 1
-      have hinc_not_yw : ∀ e ∈ ({w - 1, w} : Finset (Fin n)), ¬ straddles v d yw e := by
-        intro e he hstr
-        rcases (by simpa using he : e = w - 1 ∨ e = w) with rfl | rfl
-        · rw [straddles, hw1] at hstr
-          rcases hstr with ⟨_, h⟩ | ⟨h, _⟩ <;> linarith
-        · rw [straddles] at hstr
-          rcases hstr with ⟨h, _⟩ | ⟨_, h⟩ <;> linarith
-      -- Helper to prove `sortedEdges v d y = L` using `list_eq_of_strict_pairwise`
-      have hlist_eq : ∀ (y : ℝ) (L : List (Fin n)),
-          L.Pairwise (fun j k => edgeX v d y k < edgeX v d y j) →
-          (∀ k, k ∈ L ↔ straddles v d y k) → sortedEdges v d y = L := fun y L hpwL hmemL =>
-        list_eq_of_strict_pairwise (fun _ _ h => not_lt_of_gt h)
-          (sortedEdges_strict_sorted hd hS) hpwL (fun k => by rw [mem_sortedEdges, hmemL])
-      -- Now 4 cases on `(y(w-1) < yw or > yw) × (y(w+1) < yw or > yw)`!
-      have hy_lo_lt_pred_or : ∀ x : Fin n, dot2 d (v x) < yw → dot2 d (v x) < y1 := by
-        intro x hx
-        have hmem : x ∈ V t := by
-          obtain ⟨ix, hix_lt, hix_eq⟩ := List.mem_iff_getElem.mp (hverts_mem x)
-          rw [hverts_len] at hix_lt
-          have hix_le : ix ≤ t := by
-            by_contra hgt; push Not at hgt
-            by_cases he : ix = t + 1
-            · rw [← hix_eq] at hx; simp [he, yw, w] at hx
-            · have := hverts_lt (i := t + 1) (by omega) hix_lt (by omega)
-              rw [hix_eq] at this; linarith
-          exact (hmem_V_iff (by omega) x).mpr (by
-            rw [← hix_eq]
-            by_cases he : ix = t
-            · simp [he]
-            · exact le_of_lt (hverts_lt hix_lt (by omega) (by omega)))
-        have hle := (hmem_V_iff (by omega) x).mp hmem
-        have := (hmid_between t (by omega)).1
-        linarith
-      have hy_hi_gt_or : ∀ x : Fin n, yw < dot2 d (v x) → y2 < dot2 d (v x) := by
-        intro x hx
-        obtain ⟨ix, hix_lt, hix_eq⟩ := List.mem_iff_getElem.mp (hverts_mem x)
-        rw [hverts_len] at hix_lt
-        have hix_ge : t + 2 ≤ ix := by
-          by_contra hlt; push Not at hlt
-          by_cases he : ix = t + 1
-          · rw [← hix_eq] at hx; simp [he, yw, w] at hx
-          · have := hverts_lt (j := t + 1) hix_lt (by omega) (by omega)
-            rw [hix_eq] at this; linarith
-        have hge : dot2 d (v (verts[t + 2]'(by omega))) ≤ dot2 d (v x) := by
-          rw [← hix_eq]
-          by_cases he : ix = t + 2
-          · simp [he]
-          · exact le_of_lt (hverts_lt ht hix_lt (by omega))
-        linarith [(hmid_between (t + 1) ht).2]
-      rcases lt_or_gt_of_ne hpred_ne with hpred_lt | hpred_gt <;>
-        rcases lt_or_gt_of_ne hsucc_ne with hsucc_lt | hsucc_gt
-      · -- CASE 1: Local maximum at `w`! Contradicts `t + 1 < n`!
-        exfalso
-        have hevenP : Even P.length := by
-          have hE := even_right_crossings_at_extremum hS hC hd hdist w (Or.inr ⟨hpred_lt, hsucc_lt⟩)
-          have hPcard : P.length = (Finset.univ.filter (fun k : Fin n =>
-              straddles v d yw k ∧ dot2 (rotR d) (v w) < edgeX v d yw k)).card := by
-            have hnd : P.Nodup := (sortedEdges_nodup v d yw).filter _
-            rw [← List.toFinset_card_of_nodup hnd]
-            congr 1; ext k; simp [P, Lw, mem_sortedEdges]
-          rw [hPcard]; exact hE
-        -- At `y1`, both `w - 1` and `w` straddle `y1` and sit strictly between `P` and `Q`!
-        have hstr1 : straddles v d y1 (w - 1) := by
-          rw [straddles, hw1]; exact Or.inl ⟨hy_lo_lt_pred_or (w - 1) hpred_lt, by dsimp [y1]; linarith⟩
-        have hstr2 : straddles v d y1 w := by
-          rw [straddles]; exact Or.inr ⟨hy_lo_lt_pred_or (w + 1) hsucc_lt, by dsimp [y1]; linarith⟩
-        have hne12 : edgeX v d y1 (w - 1) ≠ edgeX v d y1 w :=
-          edgeX_ne_of_simple hd hS hw_ne_pred hstr1 hstr2
-        let eA := if edgeX v d y1 w < edgeX v d y1 (w - 1) then w - 1 else w
-        let eB := if edgeX v d y1 w < edgeX v d y1 (w - 1) then w else w - 1
-        have heAB_lt : edgeX v d y1 eB < edgeX v d y1 eA := by
-          dsimp [eA, eB]; split_ifs with h
-          · exact h
-          · exact lt_of_le_of_ne (not_lt.mp h) hne12
-        have hL1 : sortedEdges v d y1 = P ++ [eA, eB] ++ Q := by
-          rw [List.append_assoc]
-          apply hlist_eq y1 (P ++ eA :: eB :: Q)
-          · have hpwPQ : (P ++ Q).Pairwise (fun j k => edgeX v d y1 k < edgeX v d y1 j) := by
-              rw [← hLw_eq]; exact hord_same y1 ⟨le_rfl, by dsimp [y1, y2]; linarith⟩
-            rw [List.pairwise_append] at hpwPQ ⊢
-            refine ⟨hpwPQ.1, ?_, fun a ha b hb => ?_⟩
-            · rw [List.pairwise_cons, List.pairwise_cons]
-              refine ⟨fun b hb => ?_, fun b hb => ?_, hpwPQ.2.1⟩
-              · rcases List.mem_cons.mp hb with rfl | hbQ
-                · exact heAB_lt
-                · have hbk : straddles v d yw b := mem_sortedEdges.mp (List.mem_of_mem_filter hbQ)
-                  have hnotgt : ¬ dot2 (rotR d) (v w) < edgeX v d yw b := by
-                    simpa using (List.mem_filter.mp hbQ).2
-                  have hsep_b := (hsep b hbk y1 (by rw [show y1 - yw = -ε by dsimp [y1]; ring, abs_neg, abs_of_pos hεpos]; exact min_le_left _ _)).2.2
-                  have heA_mem : eA ∈ ({w - 1, w} : Finset (Fin n)) := by dsimp [eA]; split_ifs <;> simp
-                  have heA_str : straddles v d y1 eA := by dsimp [eA]; split_ifs <;> assumption
-                  have hnotlt := mt (hsep_b eA heA_mem heA_str).mpr hnotgt
-                  exact lt_of_le_of_ne (not_lt.mp hnotlt)
-                    (edgeX_ne_of_simple hd hS (fun h => hinc_not_yw eA heA_mem (h ▸ hbk))
-                      (hsep b hbk y1 (by rw [show y1 - yw = -ε by dsimp [y1]; ring, abs_neg, abs_of_pos hεpos]; exact min_le_left _ _)).1 heA_str)
-              · have hbk : straddles v d yw b := mem_sortedEdges.mp (List.mem_of_mem_filter hb)
-                have hnotgt : ¬ dot2 (rotR d) (v w) < edgeX v d yw b := by
-                  simpa using (List.mem_filter.mp hb).2
-                have hsep_b := (hsep b hbk y1 (by rw [show y1 - yw = -ε by dsimp [y1]; ring, abs_neg, abs_of_pos hεpos]; exact min_le_left _ _)).2.2
-                have heB_mem : eB ∈ ({w - 1, w} : Finset (Fin n)) := by dsimp [eB]; split_ifs <;> simp
-                have heB_str : straddles v d y1 eB := by dsimp [eB]; split_ifs <;> assumption
-                have hnotlt := mt (hsep_b eB heB_mem heB_str).mpr hnotgt
-                exact lt_of_le_of_ne (not_lt.mp hnotlt)
-                  (edgeX_ne_of_simple hd hS (fun h => hinc_not_yw eB heB_mem (h ▸ hbk))
-                    (hsep b hbk y1 (by rw [show y1 - yw = -ε by dsimp [y1]; ring, abs_neg, abs_of_pos hεpos]; exact min_le_left _ _)).1 heB_str)
-            · rcases List.mem_cons.mp hb with rfl | hb2
-              · have hak : straddles v d yw a := mem_sortedEdges.mp (List.mem_of_mem_filter ha)
-                have hgt : dot2 (rotR d) (v w) < edgeX v d yw a := by simpa using (List.mem_filter.mp ha).2
-                have heA_mem : eA ∈ ({w - 1, w} : Finset (Fin n)) := by dsimp [eA]; split_ifs <;> simp
-                have heA_str : straddles v d y1 eA := by dsimp [eA]; split_ifs <;> assumption
-                exact ((hsep a hak y1 (by rw [show y1 - yw = -ε by dsimp [y1]; ring, abs_neg, abs_of_pos hεpos]; exact min_le_left _ _)).2.2 eA heA_mem heA_str).mp hgt
-              · rcases List.mem_cons.mp hb2 with rfl | hbQ
-                · have hak : straddles v d yw a := mem_sortedEdges.mp (List.mem_of_mem_filter ha)
-                  have hgt : dot2 (rotR d) (v w) < edgeX v d yw a := by simpa using (List.mem_filter.mp ha).2
-                  have heB_mem : eB ∈ ({w - 1, w} : Finset (Fin n)) := by dsimp [eB]; split_ifs <;> simp
-                  have heB_str : straddles v d y1 eB := by dsimp [eB]; split_ifs <;> assumption
-                  exact ((hsep a hak y1 (by rw [show y1 - yw = -ε by dsimp [y1]; ring, abs_neg, abs_of_pos hεpos]; exact min_le_left _ _)).2.2 eB heB_mem heB_str).mp hgt
-                · exact hpwPQ.2.2 a ha b hbQ
-          · intro k
-            by_cases hk1 : k = w - 1
-            · subst hk1; simp only [List.mem_append, List.mem_cons, hstr1, iff_true]
-              right; dsimp [eA, eB]; split_ifs <;> simp
-            · by_cases hk2 : k = w
-              · subst hk2; simp only [List.mem_append, List.mem_cons, hstr2, iff_true]
-                right; dsimp [eA, eB]; split_ifs <;> simp
-              · have heA_ne : k ≠ eA := by dsimp [eA]; split_ifs <;> assumption
-                have heB_ne : k ≠ eB := by dsimp [eB]; split_ifs <;> assumption
-                rw [List.mem_append, List.mem_cons, List.mem_cons, or_iff_right heA_ne,
-                  or_iff_right heB_ne, ← List.mem_append, ← hLw_eq, mem_sortedEdges]
-                exact (hnoninc k hk1 hk2).1.symm
-        rw [hL1] at hprev
-        have hpair := (pairwiseMatched_extract_pair hevenP hprev).1
-        have hlow1 : lowerEnd v d (w - 1) = w - 1 := by
-          unfold lowerEnd; rw [hw1, if_pos hpred_lt]
-        have hlow2 : lowerEnd v d w = w + 1 := by
-          unfold lowerEnd; rw [if_neg (not_lt.mpr (le_of_lt hsucc_lt))]
-        have harc : SameArc (V t) (w - 1) (w + 1) := by
-          dsimp [eA, eB] at hpair
-          split_ifs at hpair
-          · rwa [hlow1, hlow2] at hpair
-          · rw [hlow2, hlow1] at hpair; exact sameArc_symm hpair
-        have hfull := sameArc_pred_succ_forces_full hn3 hw_not_prev harc
-        have hsub : Finset.univ.erase w ⊆ V t := fun x hx => hfull x (Finset.mem_erase.mp hx).1
-        have hcard_ge := Finset.card_le_card hsub
-        rw [Finset.card_erase_of_mem (Finset.mem_univ w), Finset.card_univ, Fintype.card_fin,
-          hV_card t (by omega)] at hcard_ge
-        omega
-      · -- CASE 2: Monotone increasing (`y(w-1) < yw < y(w+1)`): `w - 1` replaced by `w`!
-        have hstr1 : straddles v d y1 (w - 1) := by
-          rw [straddles, hw1]; exact Or.inl ⟨hy_lo_lt_pred_or (w - 1) hpred_lt, by dsimp [y1]; linarith⟩
-        have hstr2 : straddles v d y2 w := by
-          rw [straddles]; exact Or.inl ⟨by dsimp [y2]; linarith, hy_hi_gt_or (w + 1) hsucc_gt⟩
-        have hnot1 : ¬ straddles v d y1 w := by
-          rw [straddles]; rintro (⟨h1, _⟩ | ⟨h1, _⟩) <;> (dsimp [y1] at *; linarith)
-        have hnot2 : ¬ straddles v d y2 (w - 1) := by
-          rw [straddles, hw1]; rintro (⟨_, h2⟩ | ⟨_, h2⟩) <;> (dsimp [y2] at *; linarith)
-        have hL1 : sortedEdges v d y1 = P ++ (w - 1) :: Q := by
-          apply hlist_eq y1 (P ++ (w - 1) :: Q)
-          · have hpwPQ : (P ++ Q).Pairwise (fun j k => edgeX v d y1 k < edgeX v d y1 j) := by
-              rw [← hLw_eq]; exact hord_same y1 ⟨le_rfl, by dsimp [y1, y2]; linarith⟩
-            rw [List.pairwise_append] at hpwPQ ⊢
-            refine ⟨hpwPQ.1, List.pairwise_cons.mpr ⟨fun b hbQ => ?_, hpwPQ.2.1⟩, fun a ha b hb => ?_⟩
-            · have hbk : straddles v d yw b := mem_sortedEdges.mp (List.mem_of_mem_filter hbQ)
-              have hnotgt : ¬ dot2 (rotR d) (v w) < edgeX v d yw b := by simpa using (List.mem_filter.mp hbQ).2
-              have hsep_b := (hsep b hbk y1 (by rw [show y1 - yw = -ε by dsimp [y1]; ring, abs_neg, abs_of_pos hεpos]; exact min_le_left _ _)).2.2
-              have hnotlt := mt (hsep_b (w - 1) (by simp) hstr1).mpr hnotgt
-              exact lt_of_le_of_ne (not_lt.mp hnotlt)
-                (edgeX_ne_of_simple hd hS (fun h => hinc_not_yw (w - 1) (by simp) (h ▸ hbk))
-                  (hsep b hbk y1 (by rw [show y1 - yw = -ε by dsimp [y1]; ring, abs_neg, abs_of_pos hεpos]; exact min_le_left _ _)).1 hstr1)
-            · rcases List.mem_cons.mp hb with rfl | hbQ
-              · have hak : straddles v d yw a := mem_sortedEdges.mp (List.mem_of_mem_filter ha)
-                have hgt : dot2 (rotR d) (v w) < edgeX v d yw a := by simpa using (List.mem_filter.mp ha).2
-                exact ((hsep a hak y1 (by rw [show y1 - yw = -ε by dsimp [y1]; ring, abs_neg, abs_of_pos hεpos]; exact min_le_left _ _)).2.2 (w - 1) (by simp) hstr1).mp hgt
-              · exact hpwPQ.2.2 a ha b hbQ
-          · intro k
-            by_cases hk1 : k = w - 1
-            · subst hk1; simp [hstr1]
-            · by_cases hk2 : k = w
-              · subst hk2; simp [hnot1, hw_ne_pred.symm, show w ∉ P from fun hm => hinc_not_yw w (by simp) (mem_sortedEdges.mp (List.mem_of_mem_filter hm)),
-                  show w ∉ Q from fun hm => hinc_not_yw w (by simp) (mem_sortedEdges.mp (List.mem_of_mem_filter hm))]
-              · rw [List.mem_append, List.mem_cons, or_iff_right hk1, ← List.mem_append, ← hLw_eq, mem_sortedEdges]
-                exact (hnoninc k hk1 hk2).1.symm
-        have hL2 : sortedEdges v d y2 = P ++ w :: Q := by
-          apply hlist_eq y2 (P ++ w :: Q)
-          · have hpwPQ : (P ++ Q).Pairwise (fun j k => edgeX v d y2 k < edgeX v d y2 j) := by
-              rw [← hLw_eq]; exact hord_same y2 ⟨by dsimp [y1, y2]; linarith, le_rfl⟩
-            rw [List.pairwise_append] at hpwPQ ⊢
-            refine ⟨hpwPQ.1, List.pairwise_cons.mpr ⟨fun b hbQ => ?_, hpwPQ.2.1⟩, fun a ha b hb => ?_⟩
-            · have hbk : straddles v d yw b := mem_sortedEdges.mp (List.mem_of_mem_filter hbQ)
-              have hnotgt : ¬ dot2 (rotR d) (v w) < edgeX v d yw b := by simpa using (List.mem_filter.mp hbQ).2
-              have hsep_b := (hsep b hbk y2 (by rw [show y2 - yw = ε by dsimp [y2]; ring, abs_of_pos hεpos]; exact min_le_left _ _)).2.2
-              have hnotlt := mt (hsep_b w (by simp) hstr2).mpr hnotgt
-              exact lt_of_le_of_ne (not_lt.mp hnotlt)
-                (edgeX_ne_of_simple hd hS (fun h => hinc_not_yw w (by simp) (h ▸ hbk))
-                  (hsep b hbk y2 (by rw [show y2 - yw = ε by dsimp [y2]; ring, abs_of_pos hεpos]; exact min_le_left _ _)).1 hstr2)
-            · rcases List.mem_cons.mp hb with rfl | hbQ
-              · have hak : straddles v d yw a := mem_sortedEdges.mp (List.mem_of_mem_filter ha)
-                have hgt : dot2 (rotR d) (v w) < edgeX v d yw a := by simpa using (List.mem_filter.mp ha).2
-                exact ((hsep a hak y2 (by rw [show y2 - yw = ε by dsimp [y2]; ring, abs_of_pos hεpos]; exact min_le_left _ _)).2.2 w (by simp) hstr2).mp hgt
-              · exact hpwPQ.2.2 a ha b hbQ
-          · intro k
-            by_cases hk2 : k = w
-            · subst hk2; simp [hstr2]
-            · by_cases hk1 : k = w - 1
-              · subst hk1; simp [hnot2, hw_ne_pred, show w - 1 ∉ P from fun hm => hinc_not_yw (w - 1) (by simp) (mem_sortedEdges.mp (List.mem_of_mem_filter hm)),
-                  show w - 1 ∉ Q from fun hm => hinc_not_yw (w - 1) (by simp) (mem_sortedEdges.mp (List.mem_of_mem_filter hm))]
-              · rw [List.mem_append, List.mem_cons, or_iff_right hk2, ← List.mem_append, ← hLw_eq, mem_sortedEdges]
-                exact (hnoninc k hk1 hk2).2.symm
-        rw [hL1] at hprev
-        rw [hL2]
-        refine ⟨?_, fun hmaxw => by linarith [hmaxw.2, hsucc_gt]⟩
-        have hprev' := pairwiseMatched_mono (fun _ _ h => sameArc_mono hsubV h) hprev
-        have hlow1 : lowerEnd v d (w - 1) = w - 1 := by unfold lowerEnd; rw [hw1, if_pos hpred_lt]
-        have hlow2 : lowerEnd v d w = w := by unfold lowerEnd; rw [if_pos hsucc_gt]
-        refine pairwiseMatched_replace_one (fun x hx => ?_) (fun x hx => ?_) hprev'
-        · rw [hlow1] at hx; rw [hlow2]
-          simpa [hw1] using sameArc_step_right hx (by simpa [hw1] using hw_mem)
-        · rw [hlow1] at hx; rw [hlow2]
-          exact sameArc_symm (by simpa [hw1] using sameArc_step_right (sameArc_symm hx) (by simpa [hw1] using hw_mem))
-      · -- CASE 3: Monotone decreasing (`y(w+1) < yw < y(w-1)`): `w` replaced by `w - 1`!
-        have hstr1 : straddles v d y1 w := by
-          rw [straddles]; exact Or.inr ⟨hy_lo_lt_pred_or (w + 1) hsucc_lt, by dsimp [y1]; linarith⟩
-        have hstr2 : straddles v d y2 (w - 1) := by
-          rw [straddles, hw1]; exact Or.inr ⟨by dsimp [y2]; linarith, hy_hi_gt_or (w - 1) hpred_gt⟩
-        have hnot1 : ¬ straddles v d y1 (w - 1) := by
-          rw [straddles, hw1]; rintro (⟨h1, _⟩ | ⟨h1, _⟩) <;> (dsimp [y1] at *; linarith)
-        have hnot2 : ¬ straddles v d y2 w := by
-          rw [straddles]; rintro (⟨_, h2⟩ | ⟨_, h2⟩) <;> (dsimp [y2] at *; linarith)
-        have hL1 : sortedEdges v d y1 = P ++ w :: Q := by
-          apply hlist_eq y1 (P ++ w :: Q)
-          · have hpwPQ : (P ++ Q).Pairwise (fun j k => edgeX v d y1 k < edgeX v d y1 j) := by
-              rw [← hLw_eq]; exact hord_same y1 ⟨le_rfl, by dsimp [y1, y2]; linarith⟩
-            rw [List.pairwise_append] at hpwPQ ⊢
-            refine ⟨hpwPQ.1, List.pairwise_cons.mpr ⟨fun b hbQ => ?_, hpwPQ.2.1⟩, fun a ha b hb => ?_⟩
-            · have hbk : straddles v d yw b := mem_sortedEdges.mp (List.mem_of_mem_filter hbQ)
-              have hnotgt : ¬ dot2 (rotR d) (v w) < edgeX v d yw b := by simpa using (List.mem_filter.mp hbQ).2
-              have hsep_b := (hsep b hbk y1 (by rw [show y1 - yw = -ε by dsimp [y1]; ring, abs_neg, abs_of_pos hεpos]; exact min_le_left _ _)).2.2
-              have hnotlt := mt (hsep_b w (by simp) hstr1).mpr hnotgt
-              exact lt_of_le_of_ne (not_lt.mp hnotlt)
-                (edgeX_ne_of_simple hd hS (fun h => hinc_not_yw w (by simp) (h ▸ hbk))
-                  (hsep b hbk y1 (by rw [show y1 - yw = -ε by dsimp [y1]; ring, abs_neg, abs_of_pos hεpos]; exact min_le_left _ _)).1 hstr1)
-            · rcases List.mem_cons.mp hb with rfl | hbQ
-              · have hak : straddles v d yw a := mem_sortedEdges.mp (List.mem_of_mem_filter ha)
-                have hgt : dot2 (rotR d) (v w) < edgeX v d yw a := by simpa using (List.mem_filter.mp ha).2
-                exact ((hsep a hak y1 (by rw [show y1 - yw = -ε by dsimp [y1]; ring, abs_neg, abs_of_pos hεpos]; exact min_le_left _ _)).2.2 w (by simp) hstr1).mp hgt
-              · exact hpwPQ.2.2 a ha b hbQ
-          · intro k
-            by_cases hk2 : k = w
-            · subst hk2; simp [hstr1]
-            · by_cases hk1 : k = w - 1
-              · subst hk1; simp [hnot1, hw_ne_pred, show w - 1 ∉ P from fun hm => hinc_not_yw (w - 1) (by simp) (mem_sortedEdges.mp (List.mem_of_mem_filter hm)),
-                  show w - 1 ∉ Q from fun hm => hinc_not_yw (w - 1) (by simp) (mem_sortedEdges.mp (List.mem_of_mem_filter hm))]
-              · rw [List.mem_append, List.mem_cons, or_iff_right hk2, ← List.mem_append, ← hLw_eq, mem_sortedEdges]
-                exact (hnoninc k hk1 hk2).1.symm
-        have hL2 : sortedEdges v d y2 = P ++ (w - 1) :: Q := by
-          apply hlist_eq y2 (P ++ (w - 1) :: Q)
-          · have hpwPQ : (P ++ Q).Pairwise (fun j k => edgeX v d y2 k < edgeX v d y2 j) := by
-              rw [← hLw_eq]; exact hord_same y2 ⟨by dsimp [y1, y2]; linarith, le_rfl⟩
-            rw [List.pairwise_append] at hpwPQ ⊢
-            refine ⟨hpwPQ.1, List.pairwise_cons.mpr ⟨fun b hbQ => ?_, hpwPQ.2.1⟩, fun a ha b hb => ?_⟩
-            · have hbk : straddles v d yw b := mem_sortedEdges.mp (List.mem_of_mem_filter hbQ)
-              have hnotgt : ¬ dot2 (rotR d) (v w) < edgeX v d yw b := by simpa using (List.mem_filter.mp hbQ).2
-              have hsep_b := (hsep b hbk y2 (by rw [show y2 - yw = ε by dsimp [y2]; ring, abs_of_pos hεpos]; exact min_le_left _ _)).2.2
-              have hnotlt := mt (hsep_b (w - 1) (by simp) hstr2).mpr hnotgt
-              exact lt_of_le_of_ne (not_lt.mp hnotlt)
-                (edgeX_ne_of_simple hd hS (fun h => hinc_not_yw (w - 1) (by simp) (h ▸ hbk))
-                  (hsep b hbk y2 (by rw [show y2 - yw = ε by dsimp [y2]; ring, abs_of_pos hεpos]; exact min_le_left _ _)).1 hstr2)
-            · rcases List.mem_cons.mp hb with rfl | hbQ
-              · have hak : straddles v d yw a := mem_sortedEdges.mp (List.mem_of_mem_filter ha)
-                have hgt : dot2 (rotR d) (v w) < edgeX v d yw a := by simpa using (List.mem_filter.mp ha).2
-                exact ((hsep a hak y2 (by rw [show y2 - yw = ε by dsimp [y2]; ring, abs_of_pos hεpos]; exact min_le_left _ _)).2.2 (w - 1) (by simp) hstr2).mp hgt
-              · exact hpwPQ.2.2 a ha b hbQ
-          · intro k
-            by_cases hk1 : k = w - 1
-            · subst hk1; simp [hstr2]
-            · by_cases hk2 : k = w
-              · subst hk2; simp [hnot2, hw_ne_pred.symm, show w ∉ P from fun hm => hinc_not_yw w (by simp) (mem_sortedEdges.mp (List.mem_of_mem_filter hm)),
-                  show w ∉ Q from fun hm => hinc_not_yw w (by simp) (mem_sortedEdges.mp (List.mem_of_mem_filter hm))]
-              · rw [List.mem_append, List.mem_cons, or_iff_right hk1, ← List.mem_append, ← hLw_eq, mem_sortedEdges]
-                exact (hnoninc k hk1 hk2).2.symm
-        rw [hL1] at hprev
-        rw [hL2]
-        refine ⟨?_, fun hmaxw => by linarith [hmaxw.1, hpred_gt]⟩
-        have hprev' := pairwiseMatched_mono (fun _ _ h => sameArc_mono hsubV h) hprev
-        have hlow1 : lowerEnd v d w = w + 1 := by unfold lowerEnd; rw [if_neg (not_lt.mpr (le_of_lt hsucc_lt))]
-        have hlow2 : lowerEnd v d (w - 1) = w := by unfold lowerEnd; rw [hw1, if_neg (not_lt.mpr (le_of_lt hpred_gt))]
-        have hw1' : (w + 1) - 1 = w := add_sub_cancel_right w 1
-        refine pairwiseMatched_replace_one (fun x hx => ?_) (fun x hx => ?_) hprev'
-        · rw [hlow1] at hx; rw [hlow2]
-          simpa [hw1'] using sameArc_step_left hx (by simpa [hw1'] using hw_mem)
-        · rw [hlow1] at hx; rw [hlow2]
-          exact sameArc_symm (by simpa [hw1'] using sameArc_step_left (sameArc_symm hx) (by simpa [hw1'] using hw_mem))
-      · -- CASE 4: Local minimum at `w`! Inserts `[eA, eB]` at even prefix `P`!
-        have hevenP : Even P.length := by
-          have hE := even_right_crossings_at_extremum hS hC hd hdist w (Or.inl ⟨hpred_gt, hsucc_gt⟩)
-          have hPcard : P.length = (Finset.univ.filter (fun k : Fin n =>
-              straddles v d yw k ∧ dot2 (rotR d) (v w) < edgeX v d yw k)).card := by
-            have hnd : P.Nodup := (sortedEdges_nodup v d yw).filter _
-            rw [← List.toFinset_card_of_nodup hnd]
-            congr 1; ext k; simp [P, Lw, mem_sortedEdges]
-          rw [hPcard]; exact hE
-        have hstr1 : straddles v d y2 (w - 1) := by
-          rw [straddles, hw1]; exact Or.inr ⟨by dsimp [y2]; linarith, hy_hi_gt_or (w - 1) hpred_gt⟩
-        have hstr2 : straddles v d y2 w := by
-          rw [straddles]; exact Or.inl ⟨by dsimp [y2]; linarith, hy_hi_gt_or (w + 1) hsucc_gt⟩
-        have hnot1 : ¬ straddles v d y1 (w - 1) := by
-          rw [straddles, hw1]; rintro (⟨h1, _⟩ | ⟨h1, _⟩) <;> (dsimp [y1] at *; linarith)
-        have hnot2 : ¬ straddles v d y1 w := by
-          rw [straddles]; rintro (⟨h1, _⟩ | ⟨h1, _⟩) <;> (dsimp [y1] at *; linarith)
-        have hne12 : edgeX v d y2 (w - 1) ≠ edgeX v d y2 w :=
-          edgeX_ne_of_simple hd hS hw_ne_pred hstr1 hstr2
-        let eA := if edgeX v d y2 w < edgeX v d y2 (w - 1) then w - 1 else w
-        let eB := if edgeX v d y2 w < edgeX v d y2 (w - 1) then w else w - 1
-        have heAB_lt : edgeX v d y2 eB < edgeX v d y2 eA := by
-          dsimp [eA, eB]; split_ifs with h
-          · exact h
-          · exact lt_of_le_of_ne (not_lt.mp h) hne12
-        have hL1 : sortedEdges v d y1 = P ++ Q := by
-          apply hlist_eq y1 (P ++ Q)
-          · rw [← hLw_eq]; exact hord_same y1 ⟨le_rfl, by dsimp [y1, y2]; linarith⟩
-          · intro k
-            by_cases hk1 : k = w - 1
-            · subst hk1; rw [← hLw_eq, mem_sortedEdges]; simp [hnot1, hinc_not_yw (w - 1) (by simp)]
-            · by_cases hk2 : k = w
-              · subst hk2; rw [← hLw_eq, mem_sortedEdges]; simp [hnot2, hinc_not_yw w (by simp)]
-              · rw [← hLw_eq, mem_sortedEdges]; exact (hnoninc k hk1 hk2).1.symm
-        have hL2 : sortedEdges v d y2 = P ++ [eA, eB] ++ Q := by
-          rw [List.append_assoc]
-          apply hlist_eq y2 (P ++ eA :: eB :: Q)
-          · have hpwPQ : (P ++ Q).Pairwise (fun j k => edgeX v d y2 k < edgeX v d y2 j) := by
-              rw [← hLw_eq]; exact hord_same y2 ⟨by dsimp [y1, y2]; linarith, le_rfl⟩
-            rw [List.pairwise_append] at hpwPQ ⊢
-            refine ⟨hpwPQ.1, ?_, fun a ha b hb => ?_⟩
-            · rw [List.pairwise_cons, List.pairwise_cons]
-              refine ⟨fun b hb => ?_, fun b hb => ?_, hpwPQ.2.1⟩
-              · rcases List.mem_cons.mp hb with rfl | hbQ
-                · exact heAB_lt
-                · have hbk : straddles v d yw b := mem_sortedEdges.mp (List.mem_of_mem_filter hbQ)
-                  have hnotgt : ¬ dot2 (rotR d) (v w) < edgeX v d yw b := by simpa using (List.mem_filter.mp hbQ).2
-                  have hsep_b := (hsep b hbk y2 (by rw [show y2 - yw = ε by dsimp [y2]; ring, abs_of_pos hεpos]; exact min_le_left _ _)).2.2
-                  have heA_mem : eA ∈ ({w - 1, w} : Finset (Fin n)) := by dsimp [eA]; split_ifs <;> simp
-                  have heA_str : straddles v d y2 eA := by dsimp [eA]; split_ifs <;> assumption
-                  have hnotlt := mt (hsep_b eA heA_mem heA_str).mpr hnotgt
-                  exact lt_of_le_of_ne (not_lt.mp hnotlt)
-                    (edgeX_ne_of_simple hd hS (fun h => hinc_not_yw eA heA_mem (h ▸ hbk))
-                      (hsep b hbk y2 (by rw [show y2 - yw = ε by dsimp [y2]; ring, abs_of_pos hεpos]; exact min_le_left _ _)).1 heA_str)
-              · have hbk : straddles v d yw b := mem_sortedEdges.mp (List.mem_of_mem_filter hb)
-                have hnotgt : ¬ dot2 (rotR d) (v w) < edgeX v d yw b := by simpa using (List.mem_filter.mp hb).2
-                have hsep_b := (hsep b hbk y2 (by rw [show y2 - yw = ε by dsimp [y2]; ring, abs_of_pos hεpos]; exact min_le_left _ _)).2.2
-                have heB_mem : eB ∈ ({w - 1, w} : Finset (Fin n)) := by dsimp [eB]; split_ifs <;> simp
-                have heB_str : straddles v d y2 eB := by dsimp [eB]; split_ifs <;> assumption
-                have hnotlt := mt (hsep_b eB heB_mem heB_str).mpr hnotgt
-                exact lt_of_le_of_ne (not_lt.mp hnotlt)
-                  (edgeX_ne_of_simple hd hS (fun h => hinc_not_yw eB heB_mem (h ▸ hbk))
-                    (hsep b hbk y2 (by rw [show y2 - yw = ε by dsimp [y2]; ring, abs_of_pos hεpos]; exact min_le_left _ _)).1 heB_str)
-            · rcases List.mem_cons.mp hb with rfl | hb2
-              · have hak : straddles v d yw a := mem_sortedEdges.mp (List.mem_of_mem_filter ha)
-                have hgt : dot2 (rotR d) (v w) < edgeX v d yw a := by simpa using (List.mem_filter.mp ha).2
-                have heA_mem : eA ∈ ({w - 1, w} : Finset (Fin n)) := by dsimp [eA]; split_ifs <;> simp
-                have heA_str : straddles v d y2 eA := by dsimp [eA]; split_ifs <;> assumption
-                exact ((hsep a hak y2 (by rw [show y2 - yw = ε by dsimp [y2]; ring, abs_of_pos hεpos]; exact min_le_left _ _)).2.2 eA heA_mem heA_str).mp hgt
-              · rcases List.mem_cons.mp hb2 with rfl | hbQ
-                · have hak : straddles v d yw a := mem_sortedEdges.mp (List.mem_of_mem_filter ha)
-                  have hgt : dot2 (rotR d) (v w) < edgeX v d yw a := by simpa using (List.mem_filter.mp ha).2
-                  have heB_mem : eB ∈ ({w - 1, w} : Finset (Fin n)) := by dsimp [eB]; split_ifs <;> simp
-                  have heB_str : straddles v d y2 eB := by dsimp [eB]; split_ifs <;> assumption
-                  exact ((hsep a hak y2 (by rw [show y2 - yw = ε by dsimp [y2]; ring, abs_of_pos hεpos]; exact min_le_left _ _)).2.2 eB heB_mem heB_str).mp hgt
-                · exact hpwPQ.2.2 a ha b hbQ
-          · intro k
-            by_cases hk1 : k = w - 1
-            · subst hk1; simp only [List.mem_append, List.mem_cons, hstr1, iff_true]
-              right; dsimp [eA, eB]; split_ifs <;> simp
-            · by_cases hk2 : k = w
-              · subst hk2; simp only [List.mem_append, List.mem_cons, hstr2, iff_true]
-                right; dsimp [eA, eB]; split_ifs <;> simp
-              · have heA_ne : k ≠ eA := by dsimp [eA]; split_ifs <;> assumption
-                have heB_ne : k ≠ eB := by dsimp [eB]; split_ifs <;> assumption
-                rw [List.mem_append, List.mem_cons, List.mem_cons, or_iff_right heA_ne,
-                  or_iff_right heB_ne, ← List.mem_append, ← hLw_eq, mem_sortedEdges]
-                exact (hnoninc k hk1 hk2).2.symm
-        rw [hL1] at hprev
-        rw [hL2]
-        refine ⟨?_, fun hmaxw => by linarith [hmaxw.1, hpred_gt]⟩
-        have hprev' := pairwiseMatched_mono (fun _ _ h => sameArc_mono hsubV h) hprev
-        have hlow1 : lowerEnd v d (w - 1) = w := by unfold lowerEnd; rw [hw1, if_neg (not_lt.mpr (le_of_lt hpred_gt))]
-        have hlow2 : lowerEnd v d w = w := by unfold lowerEnd; rw [if_pos hsucc_gt]
-        have hlowAB : lowerEnd v d eA = w ∧ lowerEnd v d eB = w := by
-          dsimp [eA, eB]; split_ifs <;> exact ⟨by assumption, by assumption⟩
-        refine pairwiseMatched_insert_pair hevenP hprev' ?_
-        rw [hlowAB.1, hlowAB.2]
-        exact sameArc_refl hw_mem
-  -- Now conclude! Suppose `a` is a local maximum, and let `ia` be its index in `verts`!
-  obtain ⟨ia, hia_lt, hia_eq⟩ := List.mem_iff_getElem.mp (hverts_mem a)
-  rw [hverts_len] at hia_lt
-  by_cases htop : ia = n - 1
-  · -- `a` is the very last vertex in `verts`, so it is the global maximum!
-    intro x
-    obtain ⟨ix, hix_lt, hix_eq⟩ := List.mem_iff_getElem.mp (hverts_mem x)
-    rw [hverts_len] at hix_lt
-    rw [← hix_eq, ← hia_eq]
-    by_cases he : ix = ia
-    · simp [he]
-    · exact le_of_lt (hverts_lt hix_lt hia_lt (by omega))
-  · -- Otherwise `ia + 1 < n`, contradicting the sweep invariant `(hinv ia _).2`!
-    exfalso
-    have hnotmax := (hinv ia (by omega)).2
-    have hget : verts[ia]'(by omega) = a := hia_eq
-    rw [hget] at hnotmax
-    exact hnotmax hmax
+  have hb := lin2_bij h; obtain ⟨inv, hL, hR⟩ := Function.bijective_iff_has_inverse.mp hb
+  intro u ⟨hu0, hno, U, hUs, hUo⟩
+  obtain ⟨u₀, rfl⟩ := hb.2 u
+  have hu0' : u₀ ≠ (0, 0) := fun e => hu0 (by rw [e]; unfold lin2; ext <;> dsimp <;> ring)
+  have hno' : ∀ j, j ≠ i → v j ∉ openRay (v i) u₀ := fun j hj hm => hno j hj (by dsimp; rw [← lin2_R]; exact Set.mem_image_of_mem _ hm)
+  have hUs' : (U : Set (ℝ × ℝ)) = lin2 a b c d '' (openRay (v i) u₀ ∩ polyBoundary v) := by
+    rw [hUs, Set.image_inter hb.1, lin2_R, lin2_P]; rfl
+  let U₀ := U.image inv
+  have hU₀s : (U₀ : Set (ℝ × ℝ)) = openRay (v i) u₀ ∩ polyBoundary v := by
+    ext x; simp only [U₀, Finset.coe_image, Set.mem_image, Finset.mem_coe]
+    refine ⟨fun ⟨y, hy, hx⟩ => ?_, fun hx => ⟨lin2 a b c d x, Finset.mem_coe.mp (hUs'.symm ▸ Set.mem_image_of_mem _ hx), hL x⟩⟩
+    have hy' : y ∈ lin2 a b c d '' (openRay (v i) u₀ ∩ polyBoundary v) := hUs' ▸ hy
+    rcases hy' with ⟨z, hz, rfl⟩; rwa [← hx, hL z]
+  obtain ⟨α, β, hα, hβ, heq⟩ := hc u₀ ⟨hu0', hno', U₀, hU₀s, by rwa [Finset.card_image_of_injective U hR.injective]⟩
+  exact ⟨α, β, hα, hβ, by rw [heq]; dsimp [lin2]; ext <;> dsimp <;> ring⟩
 
--- =====================================================================
--- Block 4: Generic direction perturbation & Final Proof of IsConvexPolygon
--- =====================================================================
+def revP (v : Fin n → ℝ × ℝ) : Fin n → ℝ × ℝ := fun i => v (-i)
 
-private lemma exists_generic_near {n : ℕ} [NeZero n] {v : Fin n → ℝ × ℝ}
-    (hinj : Function.Injective v) (d0 : ℝ × ℝ) (_hd0 : d0 ≠ (0, 0)) (ε : ℝ) (hε : 0 < ε) :
-    ∃ d : ℝ × ℝ, d ≠ (0, 0) ∧ |d.1 - d0.1| < ε ∧ |d.2 - d0.2| < ε ∧
-      ∀ i j : Fin n, i ≠ j → dot2 d (v i) ≠ dot2 d (v j) := by
+lemma revP_P (v : Fin n → ℝ × ℝ) : polyBoundary (revP v) = polyBoundary v := by
+  unfold polyBoundary revP; ext x; simp only [Set.mem_iUnion]
+  exact ⟨fun ⟨k, hk⟩ => ⟨-(k + 1), by rw [show -(k + 1) + 1 = -k by abel, s_symm]; exact hk⟩,
+    fun ⟨k, hk⟩ => ⟨-(k + 1), by rw [show -(-(k + 1)) = k + 1 by abel, show -(-(k + 1) + 1) = k by abel, s_symm]; exact hk⟩⟩
+
+lemma revP_sim (hs : IsSimplePolygon v) : IsSimplePolygon (revP v) := by
+  rcases hs with ⟨hn, hinj, hcr, hd, ha⟩
+  refine ⟨hn, fun i j h => neg_injective (hinj h), fun i => ?_, fun i j h1 h2 h3 => ?_, fun i => ?_⟩
+  · dsimp [revP]; rw [show -(i + 1) = -i - 1 by abel, show -(i - 1) = -i + 1 by abel]
+    intro h0; apply hcr (-i); unfold cross2D at h0 ⊢; linarith
+  · dsimp [revP]
+    have e : ∀ k : Fin n, closedSeg (v (-k)) (v (-(k + 1))) = closedSeg (v (-(k + 1))) (v (-(k + 1) + 1)) := fun k => by
+      rw [show -(k + 1) + 1 = -k by abel, s_symm]
+    rw [e i, e j]; exact hd _ _ (fun h => h1 (by have := congrArg (fun x => -x - 1) h; simpa using this))
+      (fun h => h3 (by have := congrArg (fun x => -x) h; exact (by simpa [sub_eq_add_neg, add_assoc] using this : j + 1 = i).symm))
+      (fun h => h2 (by have := congrArg (fun x => -x) h; exact (by simpa [sub_eq_add_neg, add_assoc] using this : i + 1 = j).symm))
+  · dsimp [revP]
+    have h2e : (2 : Fin n) = 1 + 1 := by ext; simp [Fin.val_add]
+    have h1 : -(i + 2) + 1 = -(i + 1) := by rw [h2e]; abel
+    have h2 : -(i + 2) + 2 = -i := by abel
+    rw [show closedSeg (v (-i)) (v (-(i + 1))) = closedSeg (v (-(i + 2) + 1)) (v (-(i + 2) + 2)) by rw [h1, h2, s_symm],
+      show closedSeg (v (-(i + 1))) (v (-(i + 2))) = closedSeg (v (-(i + 2))) (v (-(i + 2) + 1)) by rw [h1, s_symm],
+      Set.inter_comm, ha (-(i + 2)), h1]
+
+lemma revP_conv {i : Fin n} (hc : IsConvexVertex v (-i)) : IsConvexVertex (revP v) i := by
+  intro u ⟨hu0, hno, U, hUs, hUo⟩
+  obtain ⟨a, b, ha, hb, hu⟩ := hc u ⟨hu0, fun j hj => by simpa [revP] using hno (-j) (fun h => hj (by rw [← h]; abel)),
+    U, by rw [hUs, revP_P]; rfl, hUo⟩
+  exact ⟨b, a, hb, ha, by rw [hu]; dsimp [revP]; rw [show -(i - 1) = -i + 1 by abel, show -(i + 1) = -i - 1 by abel]; ext <;> dsimp <;> ring⟩
+
+abbrev mirP (v : Fin n → ℝ × ℝ) : Fin n → ℝ × ℝ := lin2 (-1) 0 0 1 ∘ revP v
+lemma mirP_det : (-1 : ℝ) * 1 - 0 * 0 ≠ 0 := by norm_num
+lemma mirP_sim (hs : IsSimplePolygon v) : IsSimplePolygon (mirP v) := lin2_sim mirP_det (revP_sim hs)
+lemma mirP_conv (hc : ∀ i, IsConvexVertex v i) (i : Fin n) : IsConvexVertex (mirP v) i :=
+  lin2_conv mirP_det (revP_conv (hc (-i)))
+
+lemma mirP_pPar {p : ℝ × ℝ} (hp : p ∉ P v) : pPar (mirP v) (-p.1, p.2) = pPar v p := by
+  obtain ⟨u, gu⟩ := exists_good v p
+  set L := lin2 (-1) 0 0 1
+  have hLp : L p = (-p.1, p.2) := by unfold L lin2; ext <;> dsimp <;> ring
+  have hLpn : L p ∉ polyBoundary (mirP v) := by
+    rw [← lin2_P, revP_P]; rintro ⟨q, hq, hEq⟩
+    exact hp ((lin2_bij mirP_det).1 hEq ▸ hq)
+  have gL : GoodDir (mirP v) (L p) (L u) := ⟨fun h => gu.1 ((lin2_bij mirP_det).1 (show L u = L (0, 0) by rw [h]; unfold L lin2; ext <;> dsimp <;> ring)),
+    fun j hj hm => by
+      change mirP v j ∈ openRay (L p) (L u) at hm
+      rw [← lin2_R] at hm; rcases hm with ⟨q, hq, hEq⟩
+      have hqv : v (-j) = q := (lin2_bij mirP_det).1 hEq.symm
+      exact gu.2 (-j) (fun h => hj (by dsimp [mirP, revP]; rw [h])) (hqv ▸ hq)⟩
+  rw [← hLp, pPar_eq hLpn gL, pPar_eq hp gu]; unfold rPar
+  have hterm : ∀ k : Fin n, ind2 (C (sub2 (mirP v k) (L p)) (sub2 (mirP v (k + 1)) (L p)) (L u)) =
+      ind2 (C (sub2 (v (-(k + 1))) p) (sub2 (v (-(k + 1) + 1)) p) u) := fun k => by
+    rw [ind2_iff, show -(k + 1) + 1 = -k by abel, c_symm]
+    exact ⟨fun ⟨a, b, ha, hb, h⟩ => ⟨a, b, ha, hb, by
+      have h1 := congrArg Prod.fst h; have h2 := congrArg Prod.snd h
+      dsimp [mirP, revP, L, lin2] at h1 h2; ext <;> dsimp <;> linarith⟩,
+      fun ⟨a, b, ha, hb, h⟩ => ⟨a, b, ha, hb, by
+      have h1 := congrArg Prod.fst h; have h2 := congrArg Prod.snd h
+      dsimp [mirP, revP, L, lin2] at h1 h2 ⊢; ext <;> dsimp <;> linarith⟩⟩
+  simp_rw [hterm]
+  exact Equiv.sum_comp ((Equiv.addRight (1 : Fin n)).trans (Equiv.neg (Fin n)))
+    (fun k => ind2 (C (sub2 (v k) p) (sub2 (v (k + 1)) p) u))
+
+/-! ### Part 5: Trapezoid Sweep and Global Minimum Theorem -/
+
+noncomputable def ex (p q : ℝ × ℝ) (y : ℝ) : ℝ := p.1 + (y - p.2) / (q.2 - p.2) * (q.1 - p.1)
+noncomputable abbrev exL (v : Fin n → ℝ × ℝ) (a : Fin n) := ex (v (a + 1)) (v a)
+noncomputable abbrev exR (v : Fin n → ℝ × ℝ) (b : Fin n) := ex (v (b - 1)) (v b)
+abbrev trap (v : Fin n → ℝ × ℝ) (a b : Fin n) (h₁ h₂ : ℝ) (x : ℝ × ℝ) : Prop :=
+  h₁ < x.2 ∧ x.2 < h₂ ∧ exL v a x.2 < x.1 ∧ x.1 < exR v b x.2
+
+lemma ex_l (p q : ℝ × ℝ) : ex p q p.2 = p.1 := by unfold ex; simp
+lemma ex_r {p q : ℝ × ℝ} (h : p.2 ≠ q.2) : ex p q q.2 = q.1 := by
+  unfold ex; rw [div_self (sub_ne_zero.mpr h.symm), one_mul]; ring
+lemma ex_aff (p q : ℝ × ℝ) (s y₁ y₂ : ℝ) : ex p q ((1 - s) * y₁ + s * y₂) = (1 - s) * ex p q y₁ + s * ex p q y₂ := by
+  unfold ex; ring
+lemma ex_mem {p q : ℝ × ℝ} {y : ℝ} (hpq : p.2 < q.2) (h1 : p.2 ≤ y) (h2 : y ≤ q.2) : (ex p q y, y) ∈ S p q := by
+  have hd : 0 < q.2 - p.2 := by linarith
+  exact ⟨(y - p.2) / (q.2 - p.2), div_nonneg (by linarith) (le_of_lt hd), (div_le_one hd).mpr (by linarith),
+    by unfold ex; ext <;> dsimp <;> field_simp [ne_of_gt hd] <;> ring⟩
+lemma mem_ex {p q x : ℝ × ℝ} (hpq : p.2 < q.2) (hx : x ∈ S p q) : p.2 ≤ x.2 ∧ x.2 ≤ q.2 ∧ x.1 = ex p q x.2 := by
+  rcases hx with ⟨t, h0, h1, rfl⟩
+  exact ⟨by dsimp; nlinarith, by dsimp; nlinarith, by unfold ex; dsimp; field_simp [show q.2 - p.2 ≠ 0 by linarith]; ring⟩
+
+lemma trap_conv {a b : Fin n} {h₁ h₂ : ℝ} {p q x : ℝ × ℝ}
+    (hp : trap v a b h₁ h₂ p) (hq : trap v a b h₁ h₂ q) (hx : x ∈ S p q) : trap v a b h₁ h₂ x := by
+  rcases hx with ⟨t, h0, h1, rfl⟩; unfold trap exL exR; dsimp; rw [ex_aff, ex_aff]
+  rcases eq_or_lt_of_le h0 with rfl | h0'
+  · exact ⟨by linarith [hp.1], by linarith [hp.2.1], by linarith [hp.2.2.1], by linarith [hp.2.2.2]⟩
+  · exact ⟨by nlinarith [hp.1, hq.1], by nlinarith [hp.2.1, hq.2.1],
+      by nlinarith [hp.2.2.1, hq.2.2.1], by nlinarith [hp.2.2.2, hq.2.2.2]⟩
+
+lemma pos_lin3 {a₁ b₁ a₂ b₂ a₃ b₃ : ℝ} (h1 : 0 < a₁) (h2 : 0 < a₂) (h3 : 0 < a₃) :
+    ∃ t : ℝ, 0 < t ∧ t < 1 ∧ 0 < a₁ + t * b₁ ∧ 0 < a₂ + t * b₂ ∧ 0 < a₃ + t * b₃ := by
+  set M := |b₁| + |b₂| + |b₃| + 1; have hM : 0 < M := by positivity
+  set t := min (1 / 2) (min a₁ (min a₂ a₃) / (2 * M))
+  have ht0 : 0 < t := lt_min (by norm_num) (div_pos (lt_min h1 (lt_min h2 h3)) (by linarith))
+  have htM : t * (2 * M) ≤ min a₁ (min a₂ a₃) := (le_div_iff₀ (by linarith)).mp (min_le_right _ _)
+  have chk : ∀ a b, min a₁ (min a₂ a₃) ≤ a → |b| < M → 0 < a + t * b := fun a b ha hb => by
+    have : -(t * M) ≤ t * b := by nlinarith [neg_le_abs b]
+    nlinarith
+  exact ⟨t, ht0, lt_of_le_of_lt (min_le_left _ _) (by norm_num),
+    chk a₁ b₁ (min_le_left _ _) (by dsimp [M]; linarith [abs_nonneg b₂, abs_nonneg b₃]),
+    chk a₂ b₂ (le_trans (min_le_right _ _) (min_le_left _ _)) (by dsimp [M]; linarith [abs_nonneg b₁, abs_nonneg b₃]),
+    chk a₃ b₃ (le_trans (min_le_right _ _) (min_le_right _ _)) (by dsimp [M]; linarith [abs_nonneg b₁, abs_nonneg b₂])⟩
+
+lemma trap_of_top_seg {a b : Fin n} {h : ℝ} {p w : ℝ × ℝ}
+    (hp1 : h < p.2) (hp3 : exL v a p.2 < p.1) (hp4 : p.1 < exR v b p.2) (hw : w.2 < p.2) :
+    ∃ t : ℝ, 0 < t ∧ t < 1 ∧ trap v a b h p.2 ((1 - t) * p.1 + t * w.1, (1 - t) * p.2 + t * w.2) := by
+  obtain ⟨t, ht0, ht1, g1, g2, g3⟩ := pos_lin3
+    (a₁ := p.2 - h) (b₁ := w.2 - p.2)
+    (a₂ := p.1 - exL v a p.2) (b₂ := (w.1 - p.1) - (exL v a w.2 - exL v a p.2))
+    (a₃ := exR v b p.2 - p.1) (b₃ := (exR v b w.2 - exR v b p.2) - (w.1 - p.1))
+    (by linarith) (by linarith) (by linarith)
+  refine ⟨t, ht0, ht1, ?_, ?_, ?_, ?_⟩ <;> dsimp [exL, exR] at g2 g3 ⊢
+  · linarith
+  · nlinarith
+  · rw [ex_aff]; linarith
+  · rw [ex_aff]; linarith
+
+lemma four_exit {a₁ b₁ a₂ b₂ a₃ b₃ a₄ b₄ : ℝ} (h1 : 0 < a₁) (h2 : 0 < a₂) (h3 : 0 < a₃) (h4 : 0 < a₄)
+    (ho : ¬ (0 < b₁ ∧ 0 < b₂ ∧ 0 < b₃ ∧ 0 < b₄)) :
+    ∃ s, 0 < s ∧ s ≤ 1 ∧ 0 ≤ (1 - s) * a₁ + s * b₁ ∧ 0 ≤ (1 - s) * a₂ + s * b₂ ∧
+      0 ≤ (1 - s) * a₃ + s * b₃ ∧ 0 ≤ (1 - s) * a₄ + s * b₄ ∧
+      ((1 - s) * a₁ + s * b₁ = 0 ∨ (1 - s) * a₂ + s * b₂ = 0 ∨
+       (1 - s) * a₃ + s * b₃ = 0 ∨ (1 - s) * a₄ + s * b₄ = 0) := by
+  let r : ℝ → ℝ → ℝ := fun a b => if b ≤ 0 then a / (a - b) else 2
+  have rp : ∀ a b, 0 < a → 0 < r a b := fun a b ha => by dsimp [r]; split_ifs with h; exact div_pos ha (by linarith); norm_num
+  have rg : ∀ a b s, 0 < a → 0 ≤ s → s ≤ 1 → s ≤ r a b → 0 ≤ (1 - s) * a + s * b := fun a b s ha h0 h1 hl => by
+    dsimp [r] at hl; split_ifs at hl with hb
+    · linarith [(le_div_iff₀ (show 0 < a - b by linarith)).mp hl]
+    · push Not at hb; nlinarith
+  have rz : ∀ a b, 0 < a → r a b ≤ 1 → (1 - r a b) * a + r a b * b = 0 := fun a b ha hl => by
+    dsimp [r] at hl ⊢; split_ifs at hl ⊢ with hb; field_simp [show a - b ≠ 0 by linarith]; ring; linarith
+  set s := min (min (r a₁ b₁) (r a₂ b₂)) (min (r a₃ b₃) (r a₄ b₄))
+  have hs0 : 0 < s := lt_min (lt_min (rp _ _ h1) (rp _ _ h2)) (lt_min (rp _ _ h3) (rp _ _ h4))
+  have hle1 : s ≤ 1 := by
+    have hc : b₁ ≤ 0 ∨ b₂ ≤ 0 ∨ b₃ ≤ 0 ∨ b₄ ≤ 0 := by by_contra h; push Not at h; exact ho ⟨h.1, h.2.1, h.2.2.1, h.2.2.2⟩
+    have hf : ∀ a b, 0 < a → b ≤ 0 → r a b ≤ 1 := fun a b ha hb => by dsimp [r]; rw [if_pos hb]; exact (div_le_one (by linarith)).mpr (by linarith)
+    rcases hc with h | h | h | h
+    · exact le_trans (min_le_left _ _) (le_trans (min_le_left _ _) (hf _ _ h1 h))
+    · exact le_trans (min_le_left _ _) (le_trans (min_le_right _ _) (hf _ _ h2 h))
+    · exact le_trans (min_le_right _ _) (le_trans (min_le_left _ _) (hf _ _ h3 h))
+    · exact le_trans (min_le_right _ _) (le_trans (min_le_right _ _) (hf _ _ h4 h))
+  refine ⟨s, hs0, hle1,
+    rg _ _ _ h1 (le_of_lt hs0) hle1 (le_trans (min_le_left _ _) (min_le_left _ _)),
+    rg _ _ _ h2 (le_of_lt hs0) hle1 (le_trans (min_le_left _ _) (min_le_right _ _)),
+    rg _ _ _ h3 (le_of_lt hs0) hle1 (le_trans (min_le_right _ _) (min_le_left _ _)),
+    rg _ _ _ h4 (le_of_lt hs0) hle1 (le_trans (min_le_right _ _) (min_le_right _ _)), ?_⟩
+  rcases min_choice (min (r a₁ b₁) (r a₂ b₂)) (min (r a₃ b₃) (r a₄ b₄)) with hL | hR
+  · rcases min_choice (r a₁ b₁) (r a₂ b₂) with h' | h'
+    · left; have e : s = r a₁ b₁ := hL.trans h'; rw [e]; exact rz _ _ h1 (e ▸ hle1)
+    · right; left; have e : s = r a₂ b₂ := hL.trans h'; rw [e]; exact rz _ _ h2 (e ▸ hle1)
+  · rcases min_choice (r a₃ b₃) (r a₄ b₄) with h' | h'
+    · right; right; left; have e : s = r a₃ b₃ := hR.trans h'; rw [e]; exact rz _ _ h3 (e ▸ hle1)
+    · right; right; right; have e : s = r a₄ b₄ := hR.trans h'; rw [e]; exact rz _ _ h4 (e ▸ hle1)
+
+def BotSafe (v : Fin n → ℝ × ℝ) (a b : Fin n) (h : ℝ) : Prop :=
+  (∀ x, exL v a h < x → x < exR v b h → (x, h) ∉ P v) ∧
+  (∀ k, k ≠ a → k ≠ b - 1 → (∃ q ∈ S (v k) (v (k + 1)), h < q.2) →
+    (exL v a h, h) ∉ S (v k) (v (k + 1)) ∧ (exR v b h, h) ∉ S (v k) (v (k + 1)))
+
+lemma seg_trap_endpoint (hs : IsSimplePolygon v) {a b : Fin n} {h yt : ℝ}
+    (haL : (v (a + 1)).2 ≤ h) (haU : yt ≤ (v a).2) (hbL : (v (b - 1)).2 ≤ h) (hbU : yt ≤ (v b).2)
+    (hhy : h < yt) (bs : BotSafe v a b h) {k : Fin n} (hka : k ≠ a) (hkb : k ≠ b - 1)
+    {p : ℝ × ℝ} (hps : p ∈ S (v k) (v (k + 1))) (hpt : trap v a b h yt p) :
+    trap v a b h yt (v k) ∨ trap v a b h yt (v (k + 1)) := by
+  by_contra hn; push Not at hn
+  have hst : ∀ w ∈ S (v k) (v (k + 1)), ¬ trap v a b h yt w → yt ≤ w.2 := fun w hws hwo => by
+    obtain ⟨s, hs0, hs1, g1, g2, g3, g4, hz⟩ := four_exit (a₁ := p.2 - h) (b₁ := w.2 - h)
+      (a₂ := yt - p.2) (b₂ := yt - w.2) (a₃ := p.1 - exL v a p.2) (b₃ := w.1 - exL v a w.2)
+      (a₄ := exR v b p.2 - p.1) (b₄ := exR v b w.2 - w.1) (by linarith [hpt.1]) (by linarith [hpt.2.1])
+      (by linarith [hpt.2.2.1]) (by linarith [hpt.2.2.2]) (fun ⟨c1, c2, c3, c4⟩ => hwo ⟨by linarith, by linarith, by linarith, by linarith⟩)
+    set q : ℝ × ℝ := ((1 - s) * p.1 + s * w.1, (1 - s) * p.2 + s * w.2)
+    have hqs : q ∈ S (v k) (v (k + 1)) := by
+      rcases hps with ⟨tp, hp0, hp1, hpe⟩; rcases hws with ⟨tw, hw0, hw1, hwe⟩
+      exact ⟨(1 - s) * tp + s * tw, by nlinarith, by nlinarith, by dsimp [q]; rw [hpe, hwe]; ext <;> dsimp <;> ring⟩
+    have hq3 : exL v a q.2 ≤ q.1 := by dsimp [q, exL]; rw [ex_aff]; linarith
+    have hq4 : q.1 ≤ exR v b q.2 := by dsimp [q, exR]; rw [ex_aff]; linarith
+    rcases hz with z1 | z2 | z3 | z4
+    · have hqy : q.2 = h := by dsimp [q]; linarith
+      rcases eq_or_lt_of_le (hqy ▸ hq3) with hL | hL
+      · have hqeq : q = (exL v a h, h) := Prod.ext hL.symm hqy
+        exact ((bs.2 k hka hkb ⟨p, hps, hpt.1⟩).1 (hqeq ▸ hqs)).elim
+      · rcases eq_or_lt_of_le (hqy ▸ hq4) with hR | hR
+        · have hqeq : q = (exR v b h, h) := Prod.ext hR hqy
+          exact ((bs.2 k hka hkb ⟨p, hps, hpt.1⟩).2 (hqeq ▸ hqs)).elim
+        · have hqeq : q = (q.1, h) := Prod.ext rfl hqy
+          exact (bs.1 q.1 hL hR (hqeq ▸ Set.mem_iUnion.mpr ⟨k, hqs⟩)).elim
+    · nlinarith [hpt.2.1]
+    · by_cases hqy : q.2 = yt
+      · dsimp [q] at hqy; nlinarith [hpt.2.1]
+      · exfalso
+        have hqx : q.1 = exL v a q.2 := by dsimp [q, exL]; rw [ex_aff]; linarith
+        have hqe : q ∈ closedSeg (v a) (v (a + 1)) := by
+          rw [s_symm, show q = (exL v a q.2, q.2) from Prod.ext hqx rfl]
+          exact ex_mem (by linarith) (by dsimp [q]; linarith) (by dsimp [q]; linarith)
+        obtain ⟨j, hj⟩ := seg_inter_vert hs hka hqs hqe
+        have hja : j ≠ a := fun e => hqy (le_antisymm (by dsimp [q]; linarith) (by linarith [congrArg Prod.snd (e ▸ hj)]))
+        have hja1 : j ≠ a + 1 := fun e => by
+          have hqh : q.2 = h := le_antisymm (by linarith [congrArg Prod.snd (e ▸ hj)]) (by dsimp [q]; linarith)
+          exact (bs.2 k hka hkb ⟨p, hps, hpt.1⟩).1 ((show q = (exL v a h, h) from Prod.ext (hqh ▸ hqx) hqh) ▸ hqs)
+        exact v_not_mem_seg hs j a hja.symm (fun e => hja1 (by rw [e]; abel)) (hj ▸ hqe)
+    · by_cases hqy : q.2 = yt
+      · dsimp [q] at hqy; nlinarith [hpt.2.1]
+      · exfalso
+        have hqx : q.1 = exR v b q.2 := by dsimp [q, exR]; rw [ex_aff]; linarith
+        have hqe : q ∈ closedSeg (v (b - 1)) (v ((b - 1) + 1)) := by
+          rw [show (b - 1) + 1 = b by abel, show q = (exR v b q.2, q.2) from Prod.ext hqx rfl]
+          exact ex_mem (by linarith) (by dsimp [q]; linarith) (by dsimp [q]; linarith)
+        obtain ⟨j, hj⟩ := seg_inter_vert hs hkb hqs hqe
+        have hjb : j ≠ b := fun e => hqy (le_antisymm (by dsimp [q]; linarith) (by linarith [congrArg Prod.snd (e ▸ hj)]))
+        have hjb1 : j ≠ b - 1 := fun e => by
+          have hqh : q.2 = h := le_antisymm (by linarith [congrArg Prod.snd (e ▸ hj)]) (by dsimp [q]; linarith)
+          exact (bs.2 k hka hkb ⟨p, hps, hpt.1⟩).2 ((show q = (exR v b h, h) from Prod.ext (hqh ▸ hqx) hqh) ▸ hqs)
+        exact v_not_mem_seg hs j (b - 1) hjb1.symm (fun e => hjb (by have := congrArg (· + 1) e; exact (by simpa using this : b = j).symm)) (hj ▸ hqe)
+  have h1 := hst (v k) (l_mem _ _) hn.1; have h2 := hst (v (k + 1)) (r_mem _ _) hn.2
+  rcases hps with ⟨t, ht0, ht1, hpe⟩; have := congrArg Prod.snd hpe; dsimp at this; nlinarith [hpt.2.1]
+
+lemma no_vert_disj (hs : IsSimplePolygon v) {a b : Fin n} {h yt : ℝ}
+    (haL : (v (a + 1)).2 ≤ h) (haU : yt ≤ (v a).2) (hbL : (v (b - 1)).2 ≤ h) (hbU : yt ≤ (v b).2)
+    (hhy : h < yt) (bs : BotSafe v a b h) (hnov : ∀ j, ¬ trap v a b h yt (v j)) :
+    ∀ x, trap v a b h yt x → x ∉ P v := fun x hx hxb => by
+  rcases Set.mem_iUnion.mp hxb with ⟨k, hxk⟩
+  by_cases hka : k = a
+  · subst hka; rw [s_symm] at hxk; linarith [hx.2.2.1, (mem_ex (by linarith) hxk).2.2]
+  · by_cases hkb : k = b - 1
+    · subst hkb; rw [show (b - 1) + 1 = b by abel] at hxk; linarith [hx.2.2.2, (mem_ex (by linarith) hxk).2.2]
+    · rcases seg_trap_endpoint hs haL haU hbL hbU hhy bs hka hkb hxk hx with h1 | h2
+      · exact hnov k h1
+      · exact hnov (k + 1) h2
+
+lemma trap_disj_par (hs : IsSimplePolygon v) (hc : ∀ i, IsConvexVertex v i)
+    (hyi : Function.Injective (fun i => (v i).2)) {a b : Fin n} {h h' : ℝ}
+    (haL : (v (a + 1)).2 ≤ h) (haU : h' ≤ (v a).2) (hbL : (v (b - 1)).2 ≤ h) (hbU : h' ≤ (v b).2)
+    (hhh' : h < h') (bs : BotSafe v a b h)
+    (hpar : ∃ δ₀ > 0, ∀ δ, 0 < δ → δ < δ₀ → ∃ x, trap v a b h h' (x, h + δ) ∧ (x, h + δ) ∉ P v ∧ pPar v (x, h + δ) = 1) :
+    ∀ x, trap v a b h h' x → x ∉ P v ∧ pPar v x = 1 := by
   classical
-  -- Consider `d(t) = (d0.1 + t, d0.2 + t^2)` for `t ∈ (0, δ)`!
-  -- Each bad condition `dot2 (d(t)) (v i - v j) = 0` is a nonzero quadratic in `t` (at most 2 roots!),
-  -- and `d(t) = 0` has at most 1 root! Since `(0, δ)` is infinite, pick `t` avoiding all finitely many roots!
-  let δ : ℝ := min ε (min 1 (Real.sqrt ε)) / 2
-  have hδ : 0 < δ := by positivity
-  let badPair : Fin n × Fin n → Set ℝ := fun p =>
-    if p.1 = p.2 then ∅ else {t : ℝ | dot2 (d0.1 + t, d0.2 + t ^ 2) (sub2 (v p.1) (v p.2)) = 0}
-  have hfin : ∀ p : Fin n × Fin n, (badPair p).Finite := by
-    intro ⟨i, j⟩
-    dsimp [badPair]
-    split_ifs with hij
-    · exact Set.finite_empty
-    · have hne : sub2 (v i) (v j) ≠ (0, 0) := by
-        intro h
-        apply hij
-        apply hinj
-        have h1 : (v i).1 - (v j).1 = 0 := congrArg Prod.fst h
-        have h2 : (v i).2 - (v j).2 = 0 := congrArg Prod.snd h
-        exact Prod.ext (by linarith) (by linarith)
-      let a := (v i).2 - (v j).2
-      let b := (v i).1 - (v j).1
-      let c := d0.1 * b + d0.2 * a
-      let P : Polynomial ℝ := Polynomial.C a * Polynomial.X ^ 2 + Polynomial.C b * Polynomial.X + Polynomial.C c
-      have hPne : P ≠ 0 := by
-        intro hP0
-        have h2 : P.coeff 2 = 0 := by rw [hP0]; simp
-        have h1 : P.coeff 1 = 0 := by rw [hP0]; simp
-        simp only [P, Polynomial.coeff_add, Polynomial.coeff_C_mul, Polynomial.coeff_X_pow,
-          Polynomial.coeff_X, Polynomial.coeff_C] at h2 h1
-        norm_num at h2 h1
-        apply hne
-        exact Prod.ext h1 h2
-      refine (P.roots.toFinset.finite_toSet).subset fun t ht => ?_
-      simp only [Finset.mem_coe, Multiset.mem_toFinset, Polynomial.mem_roots hPne,
-        Polynomial.IsRoot.def, P, Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_C,
-        Polynomial.eval_pow, Polynomial.eval_X]
-      simp only [Set.mem_ofPred_eq, dot2, sub2] at ht
-      dsimp [a, b, c]
-      linarith
-  let badAll : Set ℝ := {-d0.1} ∪ ⋃ p : Fin n × Fin n, badPair p
-  have hfinAll : badAll.Finite :=
-    (Set.finite_singleton (-d0.1)).union (Set.finite_iUnion hfin)
-  have hinf : (Set.Ioo (0 : ℝ) δ).Infinite := Set.Ioo_infinite hδ
-  obtain ⟨t, htIoo, htNotBad⟩ := (hinf.sdiff hfinAll).nonempty
-  refine ⟨(d0.1 + t, d0.2 + t ^ 2), ?_, ?_, ?_, ?_⟩
-  · intro h0
-    have h1 : d0.1 + t = 0 := congrArg Prod.fst h0
-    apply htNotBad
-    exact Or.inl (by simp; linarith)
-  · have : |t| < ε := by
-      rw [abs_of_pos htIoo.1]
-      have : δ ≤ ε / 2 := div_le_div_of_nonneg_right (min_le_left _ _) (by norm_num)
-      linarith [htIoo.2]
-    simpa using this
-  · have ht_lt1 : t < 1 := by
-      have : δ ≤ 1 / 2 := div_le_div_of_nonneg_right (le_trans (min_le_right _ _) (min_le_left _ _)) (by norm_num)
-      linarith [htIoo.2]
-    have ht_lte : t < ε := by
-      have : δ ≤ ε / 2 := div_le_div_of_nonneg_right (min_le_left _ _) (by norm_num)
-      linarith [htIoo.2]
-    have hsq : |t ^ 2| < ε := by
-      rw [abs_of_pos (sq_pos_of_pos htIoo.1)]
-      nlinarith [htIoo.1]
-    simpa using hsq
-  · intro i j hij heq
-    apply htNotBad
-    right
-    refine Set.mem_iUnion.mpr ⟨(i, j), ?_⟩
-    simp only [badPair, hij, ↓reduceIte, Set.mem_ofPred_eq, dot2_sub_left]
-    linarith
+  have hnov : ∀ j, ¬ trap v a b h h' (v j) := by
+    by_contra hex; push Not at hex
+    let Q := Finset.univ.filter (fun j => trap v a b h h' (v j))
+    obtain ⟨j₀, hj₀Q, hj₀m⟩ := Q.exists_min_image (fun j => (v j).2) (let ⟨j, hj⟩ := hex; ⟨j, Finset.mem_filter.mpr ⟨Finset.mem_univ j, hj⟩⟩)
+    have hj₀ : trap v a b h h' (v j₀) := (Finset.mem_filter.mp hj₀Q).2
+    set yt := (v j₀).2
+    have hd_sub := no_vert_disj hs haL (le_trans (le_of_lt hj₀.2.1) haU) hbL (le_trans (le_of_lt hj₀.2.1) hbU) hj₀.1 bs
+      (fun j hj => by linarith [hj₀m j (Finset.mem_filter.mpr ⟨Finset.mem_univ j, ⟨hj.1, lt_trans hj.2.1 hj₀.2.1, hj.2.2.1, hj.2.2.2⟩⟩), hj.2.1])
+    have hup : ∀ r, r ≠ j₀ → S (v j₀) (v r) ⊆ P v → yt < (v r).2 := fun r hr hsub => by
+      rcases lt_or_gt_of_ne (fun e => hr (hyi e)) with hlt | hgt
+      · exfalso
+        obtain ⟨t, ht0, ht1, hqt⟩ := trap_of_top_seg hj₀.1 hj₀.2.2.1 hj₀.2.2.2 hlt
+        exact hd_sub _ hqt (hsub ⟨t, le_of_lt ht0, le_of_lt ht1, rfl⟩)
+      · exact hgt
+    have hup1 := hup (j₀ + 1) (fin_add1_ne hs.1 j₀) (fun x hx => Set.mem_iUnion.mpr ⟨j₀, hx⟩)
+    have hup2 := hup (j₀ - 1) (fin_sub1_ne hs.1 j₀) (fun x hx => Set.mem_iUnion.mpr ⟨j₀ - 1, by rw [show (j₀ - 1) + 1 = j₀ by abel, s_symm]; exact hx⟩)
+    obtain ⟨t, ht0, _, hneu, havu⟩ := exists_param (Finset.univ.image v) (v j₀) (0, -1) (1, 0) (by unfold X cross2D; norm_num) one_pos
+    set u := add2 (0, -1) (smul2 t (1, 0))
+    have hnot : ¬ InAngleInterior v j₀ u := fun ⟨α, β, hα, hβ, he⟩ => by have := congrArg Prod.snd he; dsimp [u] at this; nlinarith
+    obtain ⟨ε₀, hε0, hnear⟩ := pPar_near hs (hc j₀) ⟨hneu, fun j _ => havu (v j) (Finset.mem_image_of_mem v (Finset.mem_univ j))⟩
+    obtain ⟨s, hs0, hs1, hqt⟩ := trap_of_top_seg hj₀.1 hj₀.2.2.1 hj₀.2.2.2
+      (w := add2 (v j₀) (smul2 (ε₀ / 2) u)) (by dsimp [u]; linarith)
+    set ε := s * (ε₀ / 2)
+    have hε0' : 0 < ε := by positivity
+    have hεl : ε < ε₀ := by dsimp [ε]; nlinarith
+    have hpt : ((1 - s) * (v j₀).1 + s * (add2 (v j₀) (smul2 (ε₀ / 2) u)).1,
+                (1 - s) * yt + s * (add2 (v j₀) (smul2 (ε₀ / 2) u)).2) = add2 (v j₀) (smul2 ε u) := by
+      ext <;> dsimp [ε] <;> ring
+    rw [hpt] at hqt
+    obtain ⟨δ₀, hδ0, hδs⟩ := hpar
+    set δ := min (δ₀ / 2) ((yt - h) / 2)
+    obtain ⟨x₀, hx₀t, _, hx₀p⟩ := hδs δ (lt_min (by linarith) (by linarith [hj₀.1])) (lt_of_le_of_lt (min_le_left _ _) (by linarith))
+    have hx₀s : trap v a b h yt (x₀, h + δ) := ⟨hx₀t.1, by
+      have hle : δ ≤ (yt - h) / 2 := min_le_right _ _; dsimp; linarith [hj₀.1], hx₀t.2.2.1, hx₀t.2.2.2⟩
+    have hpeq := pPar_seg hs (Set.disjoint_left.mpr fun z hz => hd_sub z (trap_conv hx₀s hqt hz))
+    exact hnot ((hnear ε hε0' hεl).2.mp (hpeq.symm.trans hx₀p))
+  have hdisj := no_vert_disj hs haL haU hbL hbU hhh' bs hnov
+  intro x hx; refine ⟨hdisj x hx, ?_⟩
+  obtain ⟨δ₀, hδ0, hδs⟩ := hpar
+  set δ := min (δ₀ / 2) ((h' - h) / 2)
+  obtain ⟨x₀, hx₀t, _, hx₀p⟩ := hδs δ (lt_min (by linarith) (by linarith)) (lt_of_le_of_lt (min_le_left _ _) (by linarith))
+  exact (pPar_seg hs (Set.disjoint_left.mpr fun z hz => hdisj z (trap_conv hx₀t hx hz))).symm.trans hx₀p
 
-private lemma unique_local_min {n : ℕ} [NeZero n] {v : Fin n → ℝ × ℝ}
-    (hS : IsSimplePolygon v) (hC : ∀ i : Fin n, IsConvexVertex v i)
-    {d : ℝ × ℝ} (hd : d ≠ (0, 0))
-    (hdist : ∀ i j : Fin n, i ≠ j → dot2 d (v i) ≠ dot2 d (v j))
-    (a : Fin n)
-    (hmin : dot2 d (v a) < dot2 d (v (a - 1)) ∧ dot2 d (v a) < dot2 d (v (a + 1))) :
-    ∀ x : Fin n, dot2 d (v a) ≤ dot2 d (v x) := by
-  let d' : ℝ × ℝ := (-d.1, -d.2)
-  have hd' : d' ≠ (0, 0) := by
-    intro h; apply hd; exact Prod.ext (by linarith [congrArg Prod.fst h]) (by linarith [congrArg Prod.snd h])
-  have hdot_neg : ∀ p : ℝ × ℝ, dot2 d' p = -dot2 d p := fun p => by simp [d', dot2]; ring
-  have hdist' : ∀ i j : Fin n, i ≠ j → dot2 d' (v i) ≠ dot2 d' (v j) := fun i j hij h =>
-    hdist i j hij (by rw [hdot_neg, hdot_neg] at h; linarith)
-  have hmax' : dot2 d' (v (a - 1)) < dot2 d' (v a) ∧ dot2 d' (v (a + 1)) < dot2 d' (v a) := by
-    rw [hdot_neg, hdot_neg, hdot_neg]; exact ⟨by linarith [hmin.1], by linarith [hmin.2]⟩
-  intro x
-  have := unique_local_max hS hC hd' hdist' a hmax' x
-  rw [hdot_neg, hdot_neg] at this
-  linarith
+lemma fin_ofNat_add (a b : ℕ) : Fin.ofNat n (a + b) = Fin.ofNat n a + Fin.ofNat n b := by ext; simp [Fin.val_add]
+lemma fin_ofNat_val (x : Fin n) : Fin.ofNat n x.val = x := by ext; simp
 
-theorem main_proof : type_of% @OMA.S_mse_550021.main := by
-  intro n _ v hS hC i
-  -- Normal vector to edge `e_i = v (i+1) - v i`: `dot2 n0 (p - v i) = cross2D (v (i+1) - v i) (p - v i)`!
-  let w : ℝ × ℝ := sub2 (v (i + 1)) (v i)
-  let n0 : ℝ × ℝ := (-w.2, w.1)
-  have hdot_n0 : ∀ p : ℝ × ℝ, dot2 n0 (sub2 p (v i)) = cross2D w (sub2 p (v i)) := by
-    intro p; simp [n0, w, dot2, cross2D, sub2]; ring
-  have hdot_n0_i1 : dot2 n0 (v (i + 1)) = dot2 n0 (v i) := by
-    have := hdot_n0 (v (i + 1))
-    rw [dot2_sub_left] at this
-    have hself : cross2D w (sub2 (v (i + 1)) (v i)) = 0 := cross2D_self w
-    linarith
-  have hn0_ne : n0 ≠ (0, 0) := by
-    intro h
-    have hnc := hS.2.2.1 i
-    have hw0 : w = (0, 0) := Prod.ext (by linarith [congrArg Prod.snd h]) (by linarith [congrArg Prod.fst h])
-    have hw1 : (v (i + 1)).1 - (v i).1 = 0 := congrArg Prod.fst hw0
-    have hw2 : (v (i + 1)).2 - (v i).2 = 0 := congrArg Prod.snd hw0
-    simp [cross2D, hw1, hw2] at hnc
-  -- Helper: show that if `dot2 n0 (v (i-1)) > dot2 n0 (v i)`, then EVERY vertex has `dot2 n0 (v j) ≥ dot2 n0 (v i)`!
-  have hside : ∀ (s : ℝ), s = 1 ∨ s = -1 →
-      0 < s * (dot2 n0 (v (i - 1)) - dot2 n0 (v i)) →
-      ∀ j : Fin n, 0 ≤ s * (dot2 n0 (v j) - dot2 n0 (v i)) := by
-    intro s hs hprev_pos
-    let ns : ℝ × ℝ := (s * n0.1, s * n0.2)
-    have hns_dot : ∀ p : ℝ × ℝ, dot2 ns p = s * dot2 n0 p := fun p => by simp [ns, dot2]; ring
-    have hns_ne : ns ≠ (0, 0) := by
-      intro h; apply hn0_ne
-      rcases hs with rfl | rfl
-      · simpa [ns] using h
-      · exact Prod.ext (by linarith [congrArg Prod.fst h]) (by linarith [congrArg Prod.snd h])
-    have hprev : dot2 ns (v i) < dot2 ns (v (i - 1)) := by
-      rw [hns_dot, hns_dot]; linarith
-    have hi1_eq : dot2 ns (v (i + 1)) = dot2 ns (v i) := by
-      rw [hns_dot, hns_dot, hdot_n0_i1]
-    -- Step 1: prove `dot2 ns (v i) < dot2 ns (v (i + 2))` (cannot have an S-bend)!
-    have hnext_ne : dot2 ns (v (i + 2)) ≠ dot2 ns (v (i + 1)) := by
-      intro heq
-      have hnc := hS.2.2.1 (i + 1)
-      have hi1_pred : i + 1 - 1 = i := add_sub_cancel_right i 1
-      have hi1_succ : i + 1 + 1 = i + 2 := fin_add_one_add_one i
-      rw [hi1_pred, hi1_succ] at hnc
-      have hdiff : dot2 n0 (sub2 (v (i + 2)) (v (i + 1))) = 0 := by
-        rw [dot2_sub_left]
-        rw [hns_dot, hns_dot] at heq
-        rcases hs with rfl | rfl <;> linarith
-      have hcr : cross2D (sub2 (v (i + 2)) (v (i + 1))) (sub2 (v i) (v (i + 1))) = 0 := by
-        simp only [dot2, n0, w, sub2, cross2D] at hdiff ⊢
-        linarith
-      exact hnc hcr
-    have hnext : dot2 ns (v (i + 1)) < dot2 ns (v (i + 2)) := by
-      by_contra hle
-      push Not at hle
-      have hlt : dot2 ns (v (i + 2)) < dot2 ns (v (i + 1)) := lt_of_le_of_ne hle hnext_ne
-      -- Tilt `ns` by `t * w` for tiny `t > 0`, then perturb generically!
-      have hw_norm : 0 < dot2 w w := by
-        have hnc := hS.2.2.1 i
-        by_contra h0; push Not at h0
-        have hw1 : w.1 = 0 := by simp [dot2] at h0; nlinarith
-        have hw2 : w.2 = 0 := by simp [dot2] at h0; nlinarith
-        simp [cross2D, w, sub2] at hw1 hw2 hnc
-        rw [hw1, hw2] at hnc; simp at hnc
-      let g1 := dot2 ns (v (i - 1)) - dot2 ns (v i)
-      let g2 := dot2 ns (v (i + 1)) - dot2 ns (v (i + 2))
-      have hg1 : 0 < g1 := by linarith
-      have hg2 : 0 < g2 := by linarith
-      let t : ℝ := min (min (g1 / (4 * (|dot2 w (sub2 (v (i - 1)) (v i))| + 1)))
-        (g2 / (4 * (|dot2 w (sub2 (v (i + 2)) (v (i + 1)))| + 1))))
-        (g1 / (4 * (dot2 w w + 1)))
-      have ht : 0 < t := lt_min (lt_min (div_pos hg1 (by positivity)) (div_pos hg2 (by positivity)))
-        (div_pos hg1 (by positivity))
-      let d0 : ℝ × ℝ := (ns.1 + t * w.1, ns.2 + t * w.2)
-      have hd0_dot : ∀ p q, dot2 d0 (sub2 p q) = dot2 ns (sub2 p q) + t * dot2 w (sub2 p q) := by
-        intro p q; simp [d0, dot2, sub2]; ring
-      have hd0_i_i1 : 0 < dot2 d0 (sub2 (v (i + 1)) (v i)) := by
-        rw [hd0_dot, dot2_sub_left, hi1_eq, sub_self, zero_add]
-        exact mul_pos ht hw_norm
-      have hd0_prev_ge : 3 * g1 / 4 ≤ dot2 d0 (sub2 (v (i - 1)) (v i)) := by
-        rw [hd0_dot, dot2_sub_left]
-        have ht1 : t ≤ g1 / (4 * (|dot2 w (sub2 (v (i - 1)) (v i))| + 1)) :=
-          le_trans (min_le_left _ _) (min_le_left _ _)
-        have hmul : |t * dot2 w (sub2 (v (i - 1)) (v i))| ≤ g1 / 4 := by
-          rw [abs_mul, abs_of_pos ht]
-          calc t * |dot2 w (sub2 (v (i - 1)) (v i))|
-              ≤ (g1 / (4 * (|dot2 w (sub2 (v (i - 1)) (v i))| + 1))) *
-                (|dot2 w (sub2 (v (i - 1)) (v i))| + 1) :=
-                mul_le_mul ht1 (by linarith) (abs_nonneg _) (by positivity)
-            _ = g1 / 4 := by field_simp
-        linarith [(abs_le.mp hmul).1]
-      have hd0_i_i1_le : dot2 d0 (sub2 (v (i + 1)) (v i)) ≤ g1 / 4 := by
-        rw [hd0_dot, dot2_sub_left, hi1_eq, sub_self, zero_add]
-        have ht3 : t ≤ g1 / (4 * (dot2 w w + 1)) := min_le_right _ _
-        calc t * dot2 w w
-            ≤ (g1 / (4 * (dot2 w w + 1))) * (dot2 w w + 1) :=
-              mul_le_mul ht3 (by linarith) hw_norm.le (by positivity)
-          _ = g1 / 4 := by field_simp
-      have hd0_prev_i1 : 0 < dot2 d0 (sub2 (v (i - 1)) (v (i + 1))) := by
-        have : dot2 d0 (sub2 (v (i - 1)) (v (i + 1))) =
-            dot2 d0 (sub2 (v (i - 1)) (v i)) - dot2 d0 (sub2 (v (i + 1)) (v i)) := by
-          rw [dot2_sub_left, dot2_sub_left, dot2_sub_left]; ring
-        linarith
-      have hd0_next : 0 < dot2 d0 (sub2 (v (i + 1)) (v (i + 2))) := by
-        rw [hd0_dot, dot2_sub_left]
-        have ht2 : t ≤ g2 / (4 * (|dot2 w (sub2 (v (i + 2)) (v (i + 1)))| + 1)) :=
-          le_trans (min_le_left _ _) (min_le_right _ _)
-        have hsym : dot2 w (sub2 (v (i + 1)) (v (i + 2))) = -dot2 w (sub2 (v (i + 2)) (v (i + 1))) := by
-          simp [dot2, sub2]; ring
-        rw [hsym, mul_neg]
-        have hmul : |t * dot2 w (sub2 (v (i + 2)) (v (i + 1)))| ≤ g2 / 4 := by
-          rw [abs_mul, abs_of_pos ht]
-          calc t * |dot2 w (sub2 (v (i + 2)) (v (i + 1)))|
-              ≤ (g2 / (4 * (|dot2 w (sub2 (v (i + 2)) (v (i + 1)))| + 1))) *
-                (|dot2 w (sub2 (v (i + 2)) (v (i + 1)))| + 1) :=
-                mul_le_mul ht2 (by linarith) (abs_nonneg _) (by positivity)
-            _ = g2 / 4 := by field_simp
-        linarith [(abs_le.mp hmul).2]
-      have hd0_ne : d0 ≠ (0, 0) := by
-        intro h; rw [h] at hd0_i_i1; simp [dot2] at hd0_i_i1
-      let m0 : ℝ := min (min (dot2 d0 (sub2 (v (i + 1)) (v i))) (dot2 d0 (sub2 (v (i + 1)) (v (i + 2)))))
-        (dot2 d0 (sub2 (v (i - 1)) (v (i + 1))))
-      have hm0 : 0 < m0 := lt_min (lt_min hd0_i_i1 hd0_next) hd0_prev_i1
-      let M0 : ℝ := |((v (i + 1)).1 - (v i).1)| + |((v (i + 1)).2 - (v i).2)| +
-        |((v (i + 1)).1 - (v (i + 2)).1)| + |((v (i + 1)).2 - (v (i + 2)).2)| +
-        |((v (i - 1)).1 - (v (i + 1)).1)| + |((v (i - 1)).2 - (v (i + 1)).2)| + 1
-      have hM0 : 0 < M0 := by positivity
-      obtain ⟨d, hd_ne, hd1, hd2, hdist⟩ := exists_generic_near hS.2.1 d0 hd0_ne (m0 / (2 * M0)) (by positivity)
-      have hstep0 : ∀ p q : ℝ × ℝ, |p.1 - q.1| + |p.2 - q.2| ≤ M0 →
-          m0 ≤ dot2 d0 (sub2 p q) → dot2 d q < dot2 d p := by
-        intro p q hnorm hge
-        have heq : dot2 d (sub2 p q) - dot2 d0 (sub2 p q) =
-            (d.1 - d0.1) * (p.1 - q.1) + (d.2 - d0.2) * (p.2 - q.2) := by
-          simp [dot2, sub2]; ring
-        have h1 : |dot2 d (sub2 p q) - dot2 d0 (sub2 p q)| ≤
-            (m0 / (2 * M0)) * (|p.1 - q.1| + |p.2 - q.2|) := by
-          rw [heq]
-          calc |(d.1 - d0.1) * (p.1 - q.1) + (d.2 - d0.2) * (p.2 - q.2)|
-              ≤ |(d.1 - d0.1) * (p.1 - q.1)| + |(d.2 - d0.2) * (p.2 - q.2)| := abs_add_le _ _
-            _ = |d.1 - d0.1| * |p.1 - q.1| + |d.2 - d0.2| * |p.2 - q.2| := by rw [abs_mul, abs_mul]
-            _ ≤ (m0 / (2 * M0)) * |p.1 - q.1| + (m0 / (2 * M0)) * |p.2 - q.2| :=
-                add_le_add (mul_le_mul_of_nonneg_right hd1.le (abs_nonneg _))
-                  (mul_le_mul_of_nonneg_right hd2.le (abs_nonneg _))
-            _ = (m0 / (2 * M0)) * (|p.1 - q.1| + |p.2 - q.2|) := by ring
-        have h2 : (m0 / (2 * M0)) * (|p.1 - q.1| + |p.2 - q.2|) ≤ m0 / 2 := by
-          calc (m0 / (2 * M0)) * (|p.1 - q.1| + |p.2 - q.2|)
-              ≤ (m0 / (2 * M0)) * M0 := mul_le_mul_of_nonneg_left hnorm (by positivity)
-            _ = m0 / 2 := by field_simp [hM0.ne']
-        rw [dot2_sub_left] at h1
-        linarith [(abs_le.mp (le_trans h1 h2)).1]
-      have hd_i_lt : dot2 d (v i) < dot2 d (v (i + 1)) :=
-        hstep0 (v (i + 1)) (v i) (by dsimp [M0]; linarith [abs_nonneg ((v (i + 1)).1 - (v (i + 2)).1), abs_nonneg ((v (i + 1)).2 - (v (i + 2)).2), abs_nonneg ((v (i - 1)).1 - (v (i + 1)).1), abs_nonneg ((v (i - 1)).2 - (v (i + 1)).2)])
-          (le_trans (min_le_left _ _) (min_le_left _ _))
-      have hd_i2_lt : dot2 d (v (i + 2)) < dot2 d (v (i + 1)) :=
-        hstep0 (v (i + 1)) (v (i + 2)) (by dsimp [M0]; linarith [abs_nonneg ((v (i + 1)).1 - (v i).1), abs_nonneg ((v (i + 1)).2 - (v i).2), abs_nonneg ((v (i - 1)).1 - (v (i + 1)).1), abs_nonneg ((v (i - 1)).2 - (v (i + 1)).2)])
-          (le_trans (min_le_left _ _) (min_le_right _ _))
-      have hd_i1_lt_prev : dot2 d (v (i + 1)) < dot2 d (v (i - 1)) :=
-        hstep0 (v (i - 1)) (v (i + 1)) (by dsimp [M0]; linarith [abs_nonneg ((v (i + 1)).1 - (v i).1), abs_nonneg ((v (i + 1)).2 - (v i).2), abs_nonneg ((v (i + 1)).1 - (v (i + 2)).1), abs_nonneg ((v (i + 1)).2 - (v (i + 2)).2)])
-          (min_le_right _ _)
-      have hmax_i1 := unique_local_max hS hC hd_ne hdist (i + 1)
-        ⟨by simpa [add_sub_cancel_right i 1] using hd_i_lt,
-         by simpa [fin_add_one_add_one i] using hd_i2_lt⟩ (i - 1)
-      linarith
-    -- Step 2: Now BOTH `v (i - 1)` and `v (i + 2)` are strictly above `v i` and `v (i + 1)`!
-    intro j
-    by_contra hneg
-    push Not at hneg
-    have hj_lt : dot2 ns (v j) < dot2 ns (v i) := by
-      rw [hns_dot, hns_dot]; linarith
-    -- Perturb `ns` slightly to a generic `d` preserving `dot2 d (v j) < dot2 d (v i), dot2 d (v (i+1))`
-    -- and `dot2 d (v i) < dot2 d (v (i-1))` and `dot2 d (v (i+1)) < dot2 d (v (i+2))`!
-    let m := min (min (dot2 ns (v (i - 1)) - dot2 ns (v i)) (dot2 ns (v (i + 2)) - dot2 ns (v (i + 1))))
-      (dot2 ns (v i) - dot2 ns (v j))
-    have hm : 0 < m := lt_min (lt_min (by linarith) (by linarith)) (by linarith)
-    let Mv : ℝ := |((v (i - 1)).1 - (v i).1)| + |((v (i - 1)).2 - (v i).2)| +
-      |((v (i + 2)).1 - (v (i + 1)).1)| + |((v (i + 2)).2 - (v (i + 1)).2)| +
-      |((v i).1 - (v j).1)| + |((v i).2 - (v j).2)| +
-      |((v (i + 1)).1 - (v j).1)| + |((v (i + 1)).2 - (v j).2)| + 1
-    have hMv : 0 < Mv := by positivity
-    obtain ⟨d, hd_ne, hd1, hd2, hdist⟩ := exists_generic_near hS.2.1 ns hns_ne (m / (2 * Mv)) (by positivity)
-    have hpert : ∀ p q : ℝ × ℝ,
-        |dot2 d (sub2 p q) - dot2 ns (sub2 p q)| ≤
-          (m / (2 * Mv)) * (|p.1 - q.1| + |p.2 - q.2|) := by
-      intro p q
-      have heq : dot2 d (sub2 p q) - dot2 ns (sub2 p q) =
-          (d.1 - ns.1) * (p.1 - q.1) + (d.2 - ns.2) * (p.2 - q.2) := by
-        simp [dot2, sub2]; ring
-      rw [heq]
-      calc |(d.1 - ns.1) * (p.1 - q.1) + (d.2 - ns.2) * (p.2 - q.2)|
-          ≤ |(d.1 - ns.1) * (p.1 - q.1)| + |(d.2 - ns.2) * (p.2 - q.2)| := abs_add_le _ _
-        _ = |d.1 - ns.1| * |p.1 - q.1| + |d.2 - ns.2| * |p.2 - q.2| := by rw [abs_mul, abs_mul]
-        _ ≤ (m / (2 * Mv)) * |p.1 - q.1| + (m / (2 * Mv)) * |p.2 - q.2| :=
-            add_le_add (mul_le_mul_of_nonneg_right hd1.le (abs_nonneg _))
-              (mul_le_mul_of_nonneg_right hd2.le (abs_nonneg _))
-        _ = (m / (2 * Mv)) * (|p.1 - q.1| + |p.2 - q.2|) := by ring
-    have hstep_lt : ∀ p q : ℝ × ℝ, |p.1 - q.1| + |p.2 - q.2| ≤ Mv →
-        m ≤ dot2 ns (sub2 p q) → dot2 d q < dot2 d p := by
-      intro p q hnorm hns_ge
-      have h1 := hpert p q
-      have h2 : (m / (2 * Mv)) * (|p.1 - q.1| + |p.2 - q.2|) ≤ m / 2 := by
-        calc (m / (2 * Mv)) * (|p.1 - q.1| + |p.2 - q.2|)
-            ≤ (m / (2 * Mv)) * Mv := mul_le_mul_of_nonneg_left hnorm (by positivity)
-          _ = m / 2 := by field_simp [hMv.ne']
-      rw [dot2_sub_left] at h1
-      linarith [(abs_le.mp (le_trans h1 h2)).1]
-    have hd_prev : dot2 d (v i) < dot2 d (v (i - 1)) :=
-      hstep_lt (v (i - 1)) (v i) (by dsimp [Mv]; linarith [abs_nonneg ((v (i + 2)).1 - (v (i + 1)).1), abs_nonneg ((v (i + 2)).2 - (v (i + 1)).2), abs_nonneg ((v i).1 - (v j).1), abs_nonneg ((v i).2 - (v j).2), abs_nonneg ((v (i + 1)).1 - (v j).1), abs_nonneg ((v (i + 1)).2 - (v j).2)])
-        (by rw [dot2_sub_left]; exact le_trans (min_le_left _ _) (min_le_left _ _))
-    have hd_next : dot2 d (v (i + 1)) < dot2 d (v (i + 2)) :=
-      hstep_lt (v (i + 2)) (v (i + 1)) (by dsimp [Mv]; linarith [abs_nonneg ((v (i - 1)).1 - (v i).1), abs_nonneg ((v (i - 1)).2 - (v i).2), abs_nonneg ((v i).1 - (v j).1), abs_nonneg ((v i).2 - (v j).2), abs_nonneg ((v (i + 1)).1 - (v j).1), abs_nonneg ((v (i + 1)).2 - (v j).2)])
-        (by rw [dot2_sub_left]; exact le_trans (min_le_left _ _) (min_le_right _ _))
-    have hd_j1 : dot2 d (v j) < dot2 d (v i) :=
-      hstep_lt (v i) (v j) (by dsimp [Mv]; linarith [abs_nonneg ((v (i - 1)).1 - (v i).1), abs_nonneg ((v (i - 1)).2 - (v i).2), abs_nonneg ((v (i + 2)).1 - (v (i + 1)).1), abs_nonneg ((v (i + 2)).2 - (v (i + 1)).2), abs_nonneg ((v (i + 1)).1 - (v j).1), abs_nonneg ((v (i + 1)).2 - (v j).2)])
-        (by rw [dot2_sub_left]; exact min_le_right _ _)
-    have hd_j2 : dot2 d (v j) < dot2 d (v (i + 1)) :=
-      hstep_lt (v (i + 1)) (v j) (by dsimp [Mv]; linarith [abs_nonneg ((v (i - 1)).1 - (v i).1), abs_nonneg ((v (i - 1)).2 - (v i).2), abs_nonneg ((v (i + 2)).1 - (v (i + 1)).1), abs_nonneg ((v (i + 2)).2 - (v (i + 1)).2), abs_nonneg ((v i).1 - (v j).1), abs_nonneg ((v i).2 - (v j).2)])
-        (by rw [dot2_sub_left, hi1_eq]; exact min_le_right _ _)
-    have hi_ne_i1 : i ≠ i + 1 := fin_ne_add_one (by have := hS.1; omega) i
-    rcases lt_or_gt_of_ne (hdist i (i + 1) hi_ne_i1) with hlt | hgt
-    · have hmin_i := unique_local_min hS hC hd_ne hdist i ⟨hd_prev, hlt⟩ j
-      linarith
-    · have hmin_i1 := unique_local_min hS hC hd_ne hdist (i + 1)
-        ⟨by simpa [add_sub_cancel_right i 1] using hgt,
-         by simpa [fin_add_one_add_one i] using hd_next⟩ j
-      linarith
-  have hnc_i := hS.2.2.1 i
-  have hdiff_ne : dot2 n0 (v (i - 1)) - dot2 n0 (v i) ≠ 0 := by
-    rw [← dot2_sub_left, hdot_n0]
-    exact hnc_i
-  rcases lt_or_gt_of_ne hdiff_ne with hneg | hpos
-  · right
-    intro j
-    have h := hside (-1) (Or.inr rfl) (by linarith) j
-    rw [← dot2_sub_left, hdot_n0] at h
-    change cross2D w (sub2 (v j) (v i)) ≤ 0
-    linarith
-  · left
-    intro j
-    have h := hside 1 (Or.inl rfl) (by linarith) j
-    rw [← dot2_sub_left, hdot_n0] at h
-    change 0 ≤ cross2D w (sub2 (v j) (v i))
-    linarith
+structure TState (v : Fin n → ℝ × ℝ) (m : Fin n) (kL kR : ℕ) (h : ℝ) : Prop where
+  hkL : 1 ≤ kL
+  hkR : 1 ≤ kR
+  hsum : kL + kR ≤ n
+  haL : (v (m - Fin.ofNat n kL + 1)).2 ≤ h
+  haU : h < (v (m - Fin.ofNat n kL)).2
+  hbL : (v (m + Fin.ofNat n kR - 1)).2 ≤ h
+  hbU : h < (v (m + Fin.ofNat n kR)).2
+  hminL : ∀ j < kL, (v m).2 ≤ (v (m - Fin.ofNat n j)).2
+  hminR : ∀ j < kR, (v m).2 ≤ (v (m + Fin.ofNat n j)).2
+  hxle : exL v (m - Fin.ofNat n kL) h ≤ exR v (m + Fin.ofNat n kR) h
+  hxlt : ∀ y, h < y → y < min (v (m - Fin.ofNat n kL)).2 (v (m + Fin.ofNat n kR)).2 →
+         exL v (m - Fin.ofNat n kL) y < exR v (m + Fin.ofNat n kR) y
+  bs : BotSafe v (m - Fin.ofNat n kL) (m + Fin.ofNat n kR) h
+  hpar : ∃ δ₀ > 0, ∀ δ, 0 < δ → δ < δ₀ →
+    ∃ x, trap v (m - Fin.ofNat n kL) (m + Fin.ofNat n kR) h
+        (min (v (m - Fin.ofNat n kL)).2 (v (m + Fin.ofNat n kR)).2) (x, h + δ) ∧
+      (x, h + δ) ∉ P v ∧ pPar v (x, h + δ) = 1
 
-end OMAMse550021
+lemma tState_mirror {m : Fin n} {kL kR : ℕ} {h : ℝ}
+    (st : TState v m kL kR h) : TState (mirP v) (-m) kR kL h := by
+  set a := m - Fin.ofNat n kL; set b := m + Fin.ofNat n kR
+  have hma : -m - Fin.ofNat n kR = -b := by dsimp [b]; abel
+  have hmb : -m + Fin.ofNat n kL = -a := by dsimp [a]; abel
+  have hma1 : -m - Fin.ofNat n kR + 1 = -(b - 1) := by dsimp [b]; abel
+  have hmb1 : -m + Fin.ofNat n kL - 1 = -(a + 1) := by dsimp [a]; abel
+  have hexL : ∀ y, exL (mirP v) (-m - Fin.ofNat n kR) y = -exR v b y := fun y => by
+    unfold exL exR; rw [hma1, hma]; unfold ex mirP revP lin2; dsimp; rw [neg_neg, neg_neg]; ring
+  have hexR : ∀ y, exR (mirP v) (-m + Fin.ofNat n kL) y = -exL v a y := fun y => by
+    unfold exL exR; rw [hmb1, hmb]; unfold ex mirP revP lin2; dsimp; rw [neg_neg, neg_neg]; ring
+  have hy_mir : ∀ k : Fin n, (mirP v (-k)).2 = (v k).2 := fun k => by dsimp [mirP, revP, lin2]; rw [neg_neg]; ring
+  have hP_mir : ∀ x : ℝ × ℝ, x ∈ P (mirP v) ↔ (-x.1, x.2) ∈ P v := fun x => by
+    change x ∈ polyBoundary (mirP v) ↔ _
+    rw [← lin2_P, revP_P]
+    exact ⟨fun ⟨q, hq, heq⟩ => by
+      have h1 := congrArg Prod.fst heq; have h2 := congrArg Prod.snd heq; dsimp [lin2] at h1 h2
+      have hqe : (-x.1, x.2) = q := Prod.ext (by linarith) (by linarith)
+      rwa [hqe],
+      fun hx => ⟨(-x.1, x.2), hx, by unfold lin2; ext <;> dsimp <;> ring⟩⟩
+  refine ⟨st.hkR, st.hkL, by linarith [st.hsum],
+    by rw [hma1, hy_mir]; exact st.hbL, by rw [hma, hy_mir]; exact st.hbU,
+    by rw [hmb1, hy_mir]; exact st.haL, by rw [hmb, hy_mir]; exact st.haU,
+    fun j hj => by rw [show -m - Fin.ofNat n j = -(m + Fin.ofNat n j) by abel, hy_mir, hy_mir]; exact st.hminR j hj,
+    fun j hj => by rw [show -m + Fin.ofNat n j = -(m - Fin.ofNat n j) by abel, hy_mir, hy_mir]; exact st.hminL j hj,
+    by rw [hexL, hexR]; linarith [st.hxle],
+    fun y h1 h2 => by
+      rw [hma, hmb, hy_mir, hy_mir, min_comm] at h2
+      rw [hexL, hexR]; linarith [st.hxlt y h1 h2],
+    ⟨fun x hx1 hx2 hm => by
+      rw [hexL] at hx1; rw [hexR] at hx2; exact st.bs.1 (-x) (by linarith) (by linarith) ((hP_mir _).mp hm),
+     fun k hk1 hk2 ⟨q, hqs, hqy⟩ => by
+      have hseg : ∀ z : ℝ × ℝ, z ∈ closedSeg (mirP v k) (mirP v (k + 1)) ↔
+          (-z.1, z.2) ∈ closedSeg (v (-(k + 1))) (v (-(k + 1) + 1)) := fun z => by
+        rw [show -(k + 1) + 1 = -k by abel, s_symm]; unfold mirP revP lin2 closedSeg
+        exact ⟨fun ⟨t, h0, h1, hz⟩ => ⟨t, h0, h1, Prod.ext (by dsimp at hz ⊢; linarith [congrArg Prod.fst hz]) (by dsimp at hz ⊢; linarith [congrArg Prod.snd hz])⟩,
+          fun ⟨t, h0, h1, hz⟩ => ⟨t, h0, h1, Prod.ext (by dsimp at hz ⊢; linarith [congrArg Prod.fst hz]) (by dsimp at hz ⊢; linarith [congrArg Prod.snd hz])⟩⟩
+      have hne1 : -(k + 1) ≠ a := fun e => hk2 (by
+        rw [hmb]; calc k = -( -(k + 1)) - 1 := by abel
+          _ = -a - 1 := by rw [e])
+      have hne2 : -(k + 1) ≠ b - 1 := fun e => hk1 (by
+        rw [hma]; calc k = -( -(k + 1)) - 1 := by abel
+          _ = -(b - 1) - 1 := by rw [e]
+          _ = -b := by abel)
+      have hbot := st.bs.2 (-(k + 1)) hne1 hne2 ⟨(-q.1, q.2), (hseg q).mp hqs, hqy⟩
+      rw [hexL, hexR]
+      refine ⟨fun hm => hbot.2 ?_, fun hm => hbot.1 ?_⟩
+      · have := (hseg (-exR v b h, h)).mp hm; rwa [neg_neg] at this
+      · have := (hseg (-exL v a h, h)).mp hm; rwa [neg_neg] at this⟩,
+    ?_⟩
+  obtain ⟨δ₀, hδ0, hδs⟩ := st.hpar
+  refine ⟨δ₀, hδ0, fun δ hδ hδl => ?_⟩
+  obtain ⟨x, hxt, hxn, hxp⟩ := hδs δ hδ hδl
+  refine ⟨-x, ⟨hxt.1, ?_, ?_, ?_⟩, fun hm => by have := (hP_mir (-x, h + δ)).mp hm; simp at this; exact hxn this, ?_⟩
+  · rw [hma, hmb, hy_mir, hy_mir, min_comm]; exact hxt.2.1
+  · rw [hexL]; dsimp; linarith [hxt.2.2.2]
+  · rw [hexR]; dsimp; linarith [hxt.2.2.1]
+  · rw [mirP_pPar hxn]; exact hxp
 
-theorem OMA.solution : type_of% @OMA.S_mse_550021.main :=
-  OMAMse550021.main_proof
+lemma ex_affine_root {pL qL pR qR : ℝ × ℝ} {y₁ y₂ : ℝ} (hy : y₁ < y₂)
+    (h1 : ex pL qL y₁ < ex pR qR y₁) (h2 : ex pR qR y₂ ≤ ex pL qL y₂) :
+    ∃ z, y₁ < z ∧ z ≤ y₂ ∧ ex pL qL z = ex pR qR z := by
+  set f : ℝ → ℝ := fun y => ex pR qR y - ex pL qL y
+  have hf1 : 0 < f y₁ := by dsimp [f]; linarith
+  have hf2 : f y₂ ≤ 0 := by dsimp [f]; linarith
+  set s := f y₁ / (f y₁ - f y₂)
+  have hs0 : 0 < s := div_pos hf1 (by linarith)
+  have hs1 : s ≤ 1 := (div_le_one (by linarith)).mpr (by linarith)
+  refine ⟨(1 - s) * y₁ + s * y₂, by nlinarith, by nlinarith, ?_⟩
+  have hfz : f ((1 - s) * y₁ + s * y₂) = 0 := by
+    rw [show f ((1 - s) * y₁ + s * y₂) = (1 - s) * f y₁ + s * f y₂ by dsimp [f]; rw [ex_aff, ex_aff]; ring]
+    dsimp [s]; field_simp [show f y₁ - f y₂ ≠ 0 by linarith]; ring
+  dsimp [f] at hfz; linarith
+
+lemma ex_lt_top (hs : IsSimplePolygon v) (hyi : Function.Injective (fun i => (v i).2))
+    {a b : Fin n} {h : ℝ} (hab : a ≠ b) (haL : (v (a + 1)).2 ≤ h) (haU : h < (v a).2)
+    (hbL : (v (b - 1)).2 ≤ h) (hbU : h < (v b).2)
+    (hxlt : ∀ y, h < y → y < min (v a).2 (v b).2 → exL v a y < exR v b y) :
+    exL v a (min (v a).2 (v b).2) < exR v b (min (v a).2 (v b).2) := by
+  set h' := min (v a).2 (v b).2; have hhh' : h < h' := lt_min haU hbU
+  have hle : exL v a h' ≤ exR v b h' := by
+    by_contra hgt; push Not at hgt
+    obtain ⟨z, hz1, hz2, hzeq⟩ := ex_affine_root (show (h + h') / 2 < h' by linarith)
+      (hxlt _ (by linarith) (by linarith)) (le_of_lt hgt)
+    by_cases hzh : z = h'
+    · subst hzh; linarith
+    · linarith [hxlt z (by linarith) (lt_of_le_of_ne hz2 hzh)]
+  rcases eq_or_lt_of_le hle with heq | hlt
+  · exfalso
+    have hpL : (exL v a h', h') ∈ closedSeg (v a) (v (a + 1)) := by rw [s_symm]; exact ex_mem (by linarith) (by linarith) (min_le_left _ _)
+    have hpR : (exL v a h', h') ∈ closedSeg (v (b - 1)) (v ((b - 1) + 1)) := by
+      rw [show (b - 1) + 1 = b by abel, heq]; exact ex_mem (by linarith) (by linarith) (min_le_right _ _)
+    have hne : a ≠ b - 1 := fun e => by rw [e] at haU; linarith
+    obtain ⟨j, hj⟩ := seg_inter_vert hs hne hpL hpR
+    have hjy : (v j).2 = h' := (congrArg Prod.snd hj).symm
+    rcases min_choice (v a).2 (v b).2 with hm | hm
+    · exact v_not_mem_seg hs a (b - 1) hne.symm (fun e => hab (by have := congrArg (· + 1) e; exact (by simpa using this : b = a).symm))
+        (hyi (hjy.trans hm) ▸ hj ▸ hpR)
+    · exact v_not_mem_seg hs b a hab hne (hyi (hjy.trans hm) ▸ hj ▸ hpL)
+  · exact hlt
+
+lemma ex_lt_step (hs : IsSimplePolygon v) {a b : Fin n} {h' : ℝ}
+    (haL : (v (a + 1)).2 ≤ h') (haU : h' < (v a).2) (hbL : (v (b - 1)).2 ≤ h') (hbU : h' < (v b).2)
+    (hx : exL v a h' < exR v b h') : ∀ y, h' < y → y < min (v a).2 (v b).2 → exL v a y < exR v b y := by
+  intro y hy1 hy2; by_contra hle; push Not at hle
+  obtain ⟨z, hz1, hz2, hzeq⟩ := ex_affine_root hy1 hx hle
+  have hz2' : z < min (v a).2 (v b).2 := lt_of_le_of_lt hz2 hy2
+  have hpL : (exL v a z, z) ∈ closedSeg (v a) (v (a + 1)) := by
+    rw [s_symm]; exact ex_mem (by linarith) (by linarith) (le_trans (le_of_lt hz2') (min_le_left _ _))
+  have hpR : (exL v a z, z) ∈ closedSeg (v (b - 1)) (v ((b - 1) + 1)) := by
+    rw [show (b - 1) + 1 = b by abel, show exL v a z = exR v b z from hzeq]
+    exact ex_mem (by linarith) (by linarith) (le_trans (le_of_lt hz2') (min_le_right _ _))
+  have hne : a ≠ b - 1 := fun e => by rw [e] at haU; linarith
+  obtain ⟨j, hj⟩ := seg_inter_vert hs hne hpL hpR
+  have hjy : (v j).2 = z := (congrArg Prod.snd hj).symm
+  exact v_not_mem_seg hs j a (fun e => by rw [← e] at hjy; linarith [min_le_left (v a).2 (v b).2])
+    (fun e => by have hja : j = a + 1 := by rw [e]; abel
+                 rw [hja] at hjy; linarith) (hj ▸ hpL)
+
+lemma top_disj_par (hs : IsSimplePolygon v) (hyi : Function.Injective (fun i => (v i).2))
+    {a b a' : Fin n} {h : ℝ} (haL : (v (a + 1)).2 ≤ h) (haU : h < (v a).2)
+    (_hbL : (v (b - 1)).2 ≤ h) (hLT : (v a).2 < (v b).2)
+    (htrap : ∀ x, trap v a b h (v a).2 x → x ∉ P v ∧ pPar v x = 1)
+    (htop : exL v a (v a).2 < exR v b (v a).2)
+    (ha'1 : a' + 1 = a) (ha'U : (v a).2 < (v a').2) :
+    (∀ x, (v a).1 < x → x < exR v b (v a).2 → (x, (v a).2) ∉ P v) ∧
+    (∃ δ₀ > 0, ∀ δ, 0 < δ → δ < δ₀ →
+      ∃ x, trap v a' b (v a).2 (min (v a').2 (v b).2) (x, (v a).2 + δ) ∧
+        (x, (v a).2 + δ) ∉ P v ∧ pPar v (x, (v a).2 + δ) = 1) := by
+  have hex_va : exL v a (v a).2 = (v a).1 := ex_r (by linarith)
+  have htd : ∀ x, (v a).1 < x → x < exR v b (v a).2 → (x, (v a).2) ∉ P v := fun x hx1 hx2 hxb => by
+    rcases Set.mem_iUnion.mp hxb with ⟨k, t, ht0, ht1, hteq⟩
+    have ht0' : 0 < t := lt_of_le_of_ne ht0 (fun e => by
+      have h1 := congrArg Prod.fst hteq; have h2 := congrArg Prod.snd hteq; rw [← e] at h1 h2; dsimp at h1 h2
+      have := hyi (show (v k).2 = (v a).2 by linarith); rw [this] at h1; linarith)
+    have ht1' : t < 1 := lt_of_le_of_ne ht1 (fun e => by
+      have h1 := congrArg Prod.fst hteq; have h2 := congrArg Prod.snd hteq; rw [e] at h1 h2; dsimp at h1 h2
+      have := hyi (show (v (k + 1)).2 = (v a).2 by linarith); rw [this] at h1; linarith)
+    have hneq : (v k).2 ≠ (v (k + 1)).2 := fun e => fin_add1_ne hs.1 k (hyi e).symm
+    obtain ⟨w, hws, hwy⟩ : ∃ w ∈ S (v k) (v (k + 1)), w.2 < (v a).2 := by
+      have h2 := congrArg Prod.snd hteq; dsimp at h2
+      rcases lt_or_gt_of_ne hneq with hl | hg
+      · exact ⟨v k, l_mem _ _, by nlinarith⟩
+      · exact ⟨v (k + 1), r_mem _ _, by nlinarith⟩
+    obtain ⟨s, hs0, hs1, hqt⟩ := trap_of_top_seg (p := (x, (v a).2)) haU (hex_va.symm ▸ hx1) hx2 hwy
+    rcases hws with ⟨tw, htw0, htw1, hweq⟩
+    refine (htrap _ hqt).1 (Set.mem_iUnion.mpr ⟨k, (1 - s) * t + s * tw, by nlinarith, by nlinarith, ?_⟩)
+    ext <;> dsimp
+    · linear_combination (1 - s) * congrArg Prod.fst hteq + s * congrArg Prod.fst hweq
+    · linear_combination (1 - s) * congrArg Prod.snd hteq + s * congrArg Prod.snd hweq
+  refine ⟨htd, ?_⟩
+  set xM := ((v a).1 + exR v b (v a).2) / 2
+  have hxMn : (xM, (v a).2) ∉ P v := htd xM (by dsimp [xM]; linarith [hex_va]) (by dsimp [xM]; linarith [hex_va])
+  obtain ⟨r, hr, hball⟩ := Metric.isOpen_iff.mp (isClosed_P v).isOpen_compl (xM, (v a).2) hxMn
+  set sL := ((v a).1 - (v (a + 1)).1) / ((v a).2 - (v (a + 1)).2)
+  set sR := ((v b).1 - (v (b - 1)).1) / ((v b).2 - (v (b - 1)).2)
+  set sL' := ((v a').1 - (v (a' + 1)).1) / ((v a').2 - (v (a' + 1)).2)
+  set M := |sL| + |sR| + |sL'| + 1; have hM : 0 < M := by positivity
+  set gap := (exR v b (v a).2 - (v a).1) / 2; have hgap : 0 < gap := by dsimp [gap]; linarith [hex_va]
+  set δ₀ := min (r / 2) (min ((v a).2 - h) (min (min (v a').2 (v b).2 - (v a).2) (gap / M)))
+  have hδ0 : 0 < δ₀ := lt_min (by linarith) (lt_min (by linarith) (lt_min (by linarith [lt_min ha'U hLT]) (div_pos hgap hM)))
+  refine ⟨δ₀, hδ0, fun δ hδ hδl => ?_⟩
+  have hδr : δ < r / 2 := lt_of_lt_of_le hδl (min_le_left _ _)
+  have hδh : δ < (v a).2 - h := lt_of_lt_of_le hδl (le_trans (min_le_right _ _) (min_le_left _ _))
+  have hδt : δ < min (v a').2 (v b).2 - (v a).2 := lt_of_lt_of_le hδl (le_trans (min_le_right _ _) (le_trans (min_le_right _ _) (min_le_left _ _)))
+  have hδg : δ * M < gap := (lt_div_iff₀ hM).mp (lt_of_lt_of_le hδl (le_trans (min_le_right _ _) (le_trans (min_le_right _ _) (min_le_right _ _))))
+  have es : ∀ p q d, ex p q ((v a).2 + d) = ex p q (v a).2 + d * ((q.1 - p.1) / (q.2 - p.2)) := fun p q d => by unfold ex; ring
+  have hM1 : |sL| < M := by dsimp [M]; linarith [abs_nonneg sR, abs_nonneg sL']
+  have hM2 : |sR| < M := by dsimp [M]; linarith [abs_nonneg sL, abs_nonneg sL']
+  have hM3 : |sL'| < M := by dsimp [M]; linarith [abs_nonneg sL, abs_nonneg sR]
+  have hbel : trap v a b h (v a).2 (xM, (v a).2 - δ) := by
+    unfold trap exL exR; dsimp; rw [show (v a).2 - δ = (v a).2 + (-δ) by ring, es, es, show ex (v (a + 1)) (v a) (v a).2 = (v a).1 from hex_va]
+    exact ⟨by linarith, by linarith, by dsimp [xM, gap, exR] at *; nlinarith [neg_le_abs sL], by dsimp [xM, gap, exR] at *; nlinarith [le_abs_self sR]⟩
+  have habv : trap v a' b (v a).2 (min (v a').2 (v b).2) (xM, (v a).2 + δ) := by
+    unfold trap exL exR; dsimp; rw [es, es, show ex (v (a' + 1)) (v a') (v a).2 = (v a).1 by rw [ha'1, ex_l]]
+    exact ⟨by linarith, by linarith, by dsimp [xM, gap, exR] at *; nlinarith [le_abs_self sL'], by dsimp [xM, gap, exR] at *; nlinarith [neg_le_abs sR]⟩
+  have hsd : Disjoint (S (xM, (v a).2 - δ) (xM, (v a).2 + δ)) (P v) := Set.disjoint_left.mpr fun z ⟨t, h0, h1, hz⟩ => by
+    rw [hz]; apply hball; rw [Metric.mem_ball, Prod.dist_eq, max_lt_iff, Real.dist_eq, Real.dist_eq]
+    refine ⟨by rw [show (1 - t) * xM + t * xM - xM = 0 by ring, abs_zero]; exact hr, ?_⟩
+    rw [show (1 - t) * ((v a).2 - δ) + t * ((v a).2 + δ) - (v a).2 = (2 * t - 1) * δ by ring, abs_mul, abs_of_pos hδ]
+    have hab : |2 * t - 1| ≤ 1 := abs_le.mpr ⟨by linarith, by linarith⟩
+    nlinarith
+  exact ⟨xM, habv, Set.disjoint_left.mp hsd (r_mem _ _), (pPar_seg hs hsd).symm.trans (htrap _ hbel).2⟩
+
+lemma left_goes_up (hs : IsSimplePolygon v) (hc : ∀ i, IsConvexVertex v i)
+    (hyi : Function.Injective (fun i => (v i).2)) {a b : Fin n} {h : ℝ}
+    (haL : (v (a + 1)).2 ≤ h) (haU : h < (v a).2)
+    (htop : exL v a (v a).2 < exR v b (v a).2)
+    (htrap : ∀ x, trap v a b h (v a).2 x → x ∉ P v ∧ pPar v x = 1) : (v a).2 < (v (a - 1)).2 := by
+  have hex_va : exL v a (v a).2 = (v a).1 := ex_r (by linarith)
+  rcases lt_or_gt_of_ne (fun e => fin_sub1_ne hs.1 a (hyi e)) with hlt | hgt
+  · exfalso
+    set wP := sub2 (v (a + 1)) (v a); set wM := sub2 (v (a - 1)) (v a)
+    have hwP2 : wP.2 < 0 := by dsimp [wP]; linarith
+    have henter : ∀ u : ℝ × ℝ, u.2 < 0 → 0 < X wP u →
+        ∃ ε₁ > 0, ∀ ε, 0 < ε → ε < ε₁ → trap v a b h (v a).2 (add2 (v a) (smul2 ε u)) := fun u hu2 hcu => by
+      set sR := ((v b).1 - (v (b - 1)).1) / ((v b).2 - (v (b - 1)).2)
+      obtain ⟨ε₁, hε1, _, hb1, hb2, _⟩ := pos_lin3 (a₁ := (v a).2 - h) (b₁ := u.2)
+        (a₂ := exR v b (v a).2 - (v a).1) (b₂ := u.2 * sR - u.1) (a₃ := 1) (b₃ := 0)
+        (by linarith) (by linarith [hex_va]) one_pos
+      refine ⟨ε₁, hε1, fun ε hε hεl => ?_⟩
+      have hden : 0 < (v a).2 - (v (a + 1)).2 := by linarith
+      have hgap : (v a).1 < exR v b (v a).2 := by linarith [hex_va]
+      refine ⟨by dsimp; nlinarith, by dsimp; nlinarith, ?_, ?_⟩
+      · unfold exL; dsimp; rw [show ex (v (a + 1)) (v a) ((v a).2 + ε * u.2) = (v a).1 + ε * u.2 * ((v a).1 - (v (a + 1)).1) / ((v a).2 - (v (a + 1)).2) by
+          unfold ex; field_simp [ne_of_gt hden]; ring]
+        unfold X cross2D wP at hcu; linarith [(div_lt_iff₀ hden).mpr (by nlinarith : ε * u.2 * ((v a).1 - (v (a + 1)).1) < ε * u.1 * ((v a).2 - (v (a + 1)).2))]
+      · unfold exR; dsimp; rw [show ex (v (b - 1)) (v b) ((v a).2 + ε * u.2) = exR v b (v a).2 + ε * (u.2 * sR) by unfold exR ex sR; ring]
+        have hmul : 0 < ε₁ * ((exR v b (v a).2 - (v a).1) + ε * (u.2 * sR - u.1)) := by nlinarith
+        nlinarith
+    rcases lt_or_gt_of_ne (hs.2.2.1 a) with hn | hp
+    · obtain ⟨t, ht0, htδ, hneu, havu⟩ := exists_param (Finset.univ.image v) (v a) (1, 0) (0, -1)
+        (by unfold X cross2D; norm_num) (div_pos (show 0 < -wP.2 by linarith) (by positivity : 0 < |wP.1| + 1))
+      set u := add2 (1, 0) (smul2 t (0, -1))
+      have hcu : 0 < X wP u := by
+        have := (lt_div_iff₀ (by positivity : 0 < |wP.1| + 1)).mp htδ
+        simp only [X, cross2D, u]; nlinarith [le_abs_self wP.1, neg_le_abs wP.1]
+      obtain ⟨ε₁, hε1, hen⟩ := henter u (by dsimp [u]; linarith) hcu
+      obtain ⟨ε₀, hε0, hnr⟩ := pPar_near hs (hc a) ⟨hneu, fun j _ => havu (v j) (Finset.mem_image_of_mem v (Finset.mem_univ j))⟩
+      set ε := min ε₀ ε₁ / 2
+      have hε : 0 < ε := by positivity
+      have hin := hen ε hε (lt_of_lt_of_le (by dsimp [ε]; linarith [lt_min hε0 hε1]) (min_le_right ε₀ ε₁))
+      rcases (hnr ε hε (lt_of_lt_of_le (by dsimp [ε]; linarith [lt_min hε0 hε1]) (min_le_left ε₀ ε₁))).2.mp (htrap _ hin).2 with ⟨α, β, hα, _, hue⟩
+      have : X wP u = α * X wP wM := by rw [hue]; unfold X cross2D wP wM; ring
+      nlinarith
+    · obtain ⟨ε₁, hε1, hen⟩ := henter wM (by dsimp [wM]; linarith) hp
+      set ε := min ε₁ 1 / 2; have hε : 0 < ε := by positivity
+      refine (htrap _ (hen ε hε (lt_of_lt_of_le (by dsimp [ε]; linarith [lt_min hε1 one_pos]) (min_le_left ε₁ 1)))).1
+        (Set.mem_iUnion.mpr ⟨a - 1, ?_⟩)
+      rw [show (a - 1) + 1 = a by abel, s_symm]
+      exact ⟨ε, le_of_lt hε, le_trans (by dsimp [ε]; linarith [lt_min hε1 one_pos]) (min_le_right ε₁ 1),
+        by ext <;> dsimp [wM] <;> ring⟩
+  · exact hgt
+
+lemma tState_step_left (hs : IsSimplePolygon v) (hc : ∀ i, IsConvexVertex v i)
+    (hyi : Function.Injective (fun i => (v i).2)) {m : Fin n} {kL kR : ℕ} {h : ℝ}
+    (st : TState v m kL kR h) (hlt : kL + kR < n)
+    (hLT : (v (m - Fin.ofNat n kL)).2 < (v (m + Fin.ofNat n kR)).2) :
+    TState v m (kL + 1) kR (v (m - Fin.ofNat n kL)).2 := by
+  set a := m - Fin.ofNat n kL; set b := m + Fin.ofNat n kR
+  have hab : a ≠ b := fun e => by rw [e] at hLT; exact lt_irrefl _ hLT
+  have htrap : ∀ x, trap v a b h (v a).2 x → x ∉ P v ∧ pPar v x = 1 := by
+    have := trap_disj_par hs hc hyi st.haL (min_le_left _ _) st.hbL (min_le_right _ _) (lt_min st.haU st.hbU) st.bs st.hpar
+    rwa [min_eq_left (le_of_lt hLT)] at this
+  have htop : exL v a (v a).2 < exR v b (v a).2 := by
+    have := ex_lt_top hs hyi hab st.haL st.haU st.hbL st.hbU st.hxlt
+    rwa [min_eq_left (le_of_lt hLT)] at this
+  have hup := left_goes_up hs hc hyi st.haL st.haU htop htrap
+  set a' := m - Fin.ofNat n (kL + 1)
+  have ha'e : a' = a - 1 := by
+    change m - Fin.ofNat n (kL + 1) = m - Fin.ofNat n kL - 1
+    rw [fin_ofNat_add]; change m - (Fin.ofNat n kL + 1) = _; abel
+  have ha'1 : a' + 1 = a := by rw [ha'e]; abel
+  have htdp := top_disj_par hs hyi st.haL st.haU st.hbL hLT htrap htop ha'1 (ha'e ▸ hup)
+  have ha'U' : (v a).2 < (v a').2 := by rw [ha'e]; exact hup
+  have ha'L' : (v (a' + 1)).2 ≤ (v a).2 := by rw [ha'1]
+  have hex_va : exL v a (v a).2 = (v a).1 := ex_r (by linarith [st.haL, st.haU])
+  have hmatch : exL v a' (v a).2 = (v a).1 := by unfold exL; rw [ha'1, ex_l]
+  have htop' : exL v a' (v a).2 < exR v b (v a).2 := by rw [hmatch, ← hex_va]; exact htop
+  have bs' : BotSafe v a' b (v a).2 := ⟨fun x h1 h2 => htdp.1 x (hmatch ▸ h1) h2,
+    fun k hka' hkb ⟨q, hqs, hqy⟩ => ⟨by
+      rw [hmatch, Prod.eta]; intro hm
+      by_cases hka : k = a
+      · subst hka; rcases hqs with ⟨t, h0, h1, hqe⟩; have := congrArg Prod.snd hqe; dsimp at this; nlinarith [st.haL, st.haU]
+      · exact v_not_mem_seg hs a k hka (ha'e ▸ hka') hm,
+      fun hm => by
+        have hR : (exR v b (v a).2, (v a).2) ∈ S (v (b - 1)) (v ((b - 1) + 1)) := by
+          rw [show (b - 1) + 1 = b by abel]; exact ex_mem (by linarith [st.hbL, st.hbU]) (by linarith [st.hbL, st.haU]) (le_of_lt hLT)
+        obtain ⟨j, hj⟩ := seg_inter_vert hs hkb hm hR
+        have h1 : (v a).1 = exR v b (v a).2 := (congrArg Prod.fst (hyi (congrArg Prod.snd hj).symm ▸ hj)).symm
+        linarith [hex_va]⟩⟩
+  refine ⟨by omega, st.hkR, by omega, ha'L', ha'U', le_of_lt (lt_of_le_of_lt st.hbL st.haU), hLT, ?_, st.hminR,
+    le_of_lt htop', ex_lt_step hs ha'L' ha'U' (le_of_lt (lt_of_le_of_lt st.hbL st.haU)) hLT htop', bs', htdp.2⟩
+  intro j hj
+  rcases Nat.lt_succ_iff_lt_or_eq.mp hj with hjl | hje
+  · exact st.hminL j hjl
+  · rw [hje]
+    have hp := st.hminL (kL - 1) (by have := st.hkL; omega)
+    have he : m - Fin.ofNat n (kL - 1) = a + 1 := by
+      have hk : kL = (kL - 1) + 1 := by have := st.hkL; omega
+      change m - Fin.ofNat n (kL - 1) = m - Fin.ofNat n kL + 1
+      conv_rhs => rw [hk, fin_ofNat_add]
+      change _ = m - (Fin.ofNat n (kL - 1) + 1) + 1; abel
+    rw [he] at hp; linarith [st.haL, st.haU]
+
+lemma tState_advance (hs : IsSimplePolygon v) (hc : ∀ i, IsConvexVertex v i)
+    (hyi : Function.Injective (fun i => (v i).2)) {m : Fin n} {kL kR : ℕ} {h : ℝ}
+    (st : TState v m kL kR h) (hlt : kL + kR < n) :
+    ∃ kL' kR' h', kL' + kR' = kL + kR + 1 ∧ TState v m kL' kR' h' := by
+  have hab : m - Fin.ofNat n kL ≠ m + Fin.ofNat n kR := fun e => by
+    have hd : Fin.ofNat n (kL + kR) = 0 := by
+      rw [fin_ofNat_add]; calc Fin.ofNat n kL + Fin.ofNat n kR = (m + Fin.ofNat n kR) - (m - Fin.ofNat n kL) := by abel
+        _ = 0 := by rw [e]; abel
+    have hv := congrArg Fin.val hd; simp [Nat.mod_eq_of_lt hlt] at hv; have := st.hkL; omega
+  rcases lt_or_gt_of_ne (fun e => hab (hyi e)) with hLT | hGT
+  · exact ⟨kL + 1, kR, _, by omega, tState_step_left hs hc hyi st hlt hLT⟩
+  · have hm_st := tState_mirror st
+    have hm_y : (mirP v (-m - Fin.ofNat n kR)).2 < (mirP v (-m + Fin.ofNat n kL)).2 := by
+      have h1 : -m - Fin.ofNat n kR = -(m + Fin.ofNat n kR) := by abel
+      have h2 : -m + Fin.ofNat n kL = -(m - Fin.ofNat n kL) := by abel
+      rw [h1, h2]; unfold mirP revP lin2; dsimp; rw [neg_neg, neg_neg]; simp only [zero_mul, zero_add, one_mul]; exact hGT
+    have hstep := tState_step_left (mirP_sim hs) (mirP_conv hc) (fun i j e => neg_injective (hyi (by dsimp [mirP, revP, lin2] at e; linarith))) hm_st (by omega) hm_y
+    have hback := tState_mirror hstep
+    have hinv : mirP (mirP v) = v := by ext i <;> dsimp [mirP, revP, lin2] <;> rw [neg_neg] <;> ring
+    rw [hinv, neg_neg] at hback
+    exact ⟨kL, kR + 1, _, by omega, hback⟩
+
+lemma tState_init (hs : IsSimplePolygon v) (hc : ∀ i, IsConvexVertex v i) {m : Fin n}
+    (hmL : (v m).2 < (v (m - 1)).2) (hmR : (v m).2 < (v (m + 1)).2)
+    (hcr : 0 < X (sub2 (v (m + 1)) (v m)) (sub2 (v (m - 1)) (v m))) : TState v m 1 1 (v m).2 := by
+  have h1 : Fin.ofNat n 1 = 1 := rfl
+  have hm1L : m - Fin.ofNat n 1 + 1 = m := by rw [h1]; abel
+  have hm1R : m + Fin.ofNat n 1 - 1 = m := by rw [h1]; abel
+  have hdL : 0 < (v (m - 1)).2 - (v m).2 := by linarith
+  have hdR : 0 < (v (m + 1)).2 - (v m).2 := by linarith
+  set sL := ((v (m - 1)).1 - (v m).1) / ((v (m - 1)).2 - (v m).2)
+  set sR := ((v (m + 1)).1 - (v m).1) / ((v (m + 1)).2 - (v m).2)
+  have hsl : sL < sR := by rw [div_lt_div_iff₀ hdL hdR]; unfold X cross2D at hcr; linarith
+  set sM := (sL + sR) / 2
+  obtain ⟨t, ht0, htg, hneu, havu⟩ := exists_param (Finset.univ.image v) (v m) (sM, 1) (1, 0)
+    (by unfold X cross2D; norm_num) (show 0 < (sR - sL) / 2 by linarith)
+  set u := add2 (sM, 1) (smul2 t (1, 0))
+  have hin : InAngleInterior v m u := by
+    have hL' : (v (m - 1)).1 - (v m).1 = sL * ((v (m - 1)).2 - (v m).2) := (div_mul_cancel₀ _ (ne_of_gt hdL)).symm
+    have hR' : (v (m + 1)).1 - (v m).1 = sR * ((v (m + 1)).2 - (v m).2) := (div_mul_cancel₀ _ (ne_of_gt hdR)).symm
+    have hs1 : sL < sM + t := by dsimp [sM]; linarith
+    have hs2 : sM + t < sR := by dsimp [sM] at *; linarith
+    have hc1 : C (sub2 (v (m + 1)) (v m)) (sub2 (v (m - 1)) (v m)) u :=
+      (c_pos hcr).mpr ⟨by unfold X cross2D; dsimp [u]; nlinarith, by unfold X cross2D; dsimp [u]; nlinarith⟩
+    rcases c_symm.mp hc1 with ⟨a, b, ha, hb, he⟩
+    exact ⟨a, b, ha, hb, he⟩
+  obtain ⟨ε₀, hε0, hnr⟩ := pPar_near hs (hc m) ⟨hneu, fun j _ => havu (v j) (Finset.mem_image_of_mem v (Finset.mem_univ j))⟩
+  refine ⟨le_rfl, le_rfl, by linarith [hs.1], by rw [hm1L], by rw [h1]; exact hmL, by rw [hm1R], by rw [h1]; exact hmR,
+    ?_, ?_,
+    by unfold exL exR; rw [hm1L, hm1R, ex_l, ex_l],
+    fun y hy _ => by
+      unfold exL exR; rw [hm1L, hm1R, h1]; unfold ex
+      have e1 : (y - (v m).2) / ((v (m - 1)).2 - (v m).2) * ((v (m - 1)).1 - (v m).1) = (y - (v m).2) * sL := by dsimp [sL]; ring
+      have e2 : (y - (v m).2) / ((v (m + 1)).2 - (v m).2) * ((v (m + 1)).1 - (v m).1) = (y - (v m).2) * sR := by dsimp [sR]; ring
+      rw [e1, e2]; nlinarith,
+    ⟨fun x hx1 hx2 => by unfold exL at hx1; unfold exR at hx2; rw [hm1L, ex_l] at hx1; rw [hm1R, ex_l] at hx2; linarith,
+     fun k hk1 hk2 _ => by
+      unfold exL exR; rw [hm1L, hm1R, ex_l, ex_l, Prod.eta]; rw [h1] at hk1 hk2
+      have hnot := v_not_mem_seg hs m k (by intro e; exact hk2 (by rw [e]; abel)) hk1
+      exact ⟨hnot, hnot⟩⟩,
+    ⟨min ε₀ (min (v (m - 1)).2 (v (m + 1)).2 - (v m).2), lt_min hε0 (by linarith [lt_min hmL hmR]), fun δ hδ hδl => by
+      have hsp := hnr δ hδ (lt_of_lt_of_le hδl (min_le_left _ _))
+      have hpt : add2 (v m) (smul2 δ u) = ((v m).1 + δ * (sM + t), (v m).2 + δ) := by ext <;> dsimp [u] <;> ring
+      rw [hpt] at hsp
+      refine ⟨(v m).1 + δ * (sM + t), ?_, hsp.1, hsp.2.mpr hin⟩
+      unfold trap exL exR; rw [hm1L, hm1R, h1]; dsimp
+      rw [show ex (v m) (v (m - 1)) ((v m).2 + δ) = (v m).1 + δ * sL by unfold ex sL; ring,
+        show ex (v m) (v (m + 1)) ((v m).2 + δ) = (v m).1 + δ * sR by unfold ex sR; ring]
+      exact ⟨by linarith, by linarith [lt_of_lt_of_le hδl (min_le_right _ _)], by dsimp [sM]; nlinarith, by dsimp [sM] at *; nlinarith⟩⟩⟩
+  · intro j hj; obtain rfl : j = 0 := by omega
+    change (v m).2 ≤ (v (m - 0)).2; simp
+  · intro j hj; obtain rfl : j = 0 := by omega
+    change (v m).2 ≤ (v (m + 0)).2; simp
+
+lemma local_min_global_ord (hs : IsSimplePolygon v) (hc : ∀ i, IsConvexVertex v i)
+    (hyi : Function.Injective (fun i => (v i).2)) {m : Fin n}
+    (hmL : (v m).2 < (v (m - 1)).2) (hmR : (v m).2 < (v (m + 1)).2)
+    (hcr : 0 < X (sub2 (v (m + 1)) (v m)) (sub2 (v (m - 1)) (v m))) : ∀ j, (v m).2 ≤ (v j).2 := by
+  have hn3 := hs.1
+  have hr : ∀ d, 2 ≤ d → d ≤ n → ∃ kL kR h, kL + kR = d ∧ TState v m kL kR h := by
+    intro d hd hdn; induction d with
+    | zero => omega
+    | succ d ih =>
+      by_cases h2 : d = 1
+      · subst h2; exact ⟨1, 1, (v m).2, rfl, tState_init hs hc hmL hmR hcr⟩
+      · obtain ⟨kL, kR, h, hsum, st⟩ := ih (by omega) (by omega)
+        obtain ⟨kL', kR', h', hs', st'⟩ := tState_advance hs hc hyi st (by omega)
+        exact ⟨kL', kR', h', by omega, st'⟩
+  obtain ⟨kL, kR, h, hsum, st⟩ := hr n (by omega) le_rfl
+  intro j; set d : Fin n := j - m
+  have hj : j = m + d := by dsimp [d]; abel
+  by_cases hlt : d.val < kR
+  · rw [hj, ← fin_ofNat_val d]; exact st.hminR d.val hlt
+  · by_cases heq : d.val = kR
+    · rw [hj, ← fin_ofNat_val d, heq]
+      have hp := st.hminR (kR - 1) (by have := st.hkR; omega)
+      have he : m + Fin.ofNat n (kR - 1) = m + Fin.ofNat n kR - 1 := by
+        have hk : kR = (kR - 1) + 1 := by have := st.hkR; omega
+        conv_rhs => rw [hk, fin_ofNat_add]
+        change _ = m + (Fin.ofNat n (kR - 1) + 1) - 1; abel
+      rw [he] at hp; linarith [st.hbL, st.hbU]
+    · set r := n - d.val
+      have hsub : m - Fin.ofNat n r = j := by
+        rw [hj]; have hsn : Fin.ofNat n (r + d.val) = 0 := by rw [show r + d.val = n by have := d.isLt; omega]; ext; simp
+        rw [fin_ofNat_add, fin_ofNat_val] at hsn
+        have hng : -(Fin.ofNat n r) = d := eq_of_sub_eq_zero (by calc -(Fin.ofNat n r) - d = -(Fin.ofNat n r + d) := by abel
+          _ = 0 := by rw [hsn]; simp)
+        rw [sub_eq_add_neg, hng]
+      rw [← hsub]; exact st.hminL r (by have := d.isLt; omega)
+
+lemma local_min_global (hs : IsSimplePolygon v) (hc : ∀ i, IsConvexVertex v i)
+    (hyi : Function.Injective (fun i => (v i).2)) {m : Fin n}
+    (hmL : (v m).2 < (v (m - 1)).2) (hmR : (v m).2 < (v (m + 1)).2) : ∀ j, (v m).2 ≤ (v j).2 := by
+  rcases lt_or_gt_of_ne (hs.2.2.1 m) with hn | hp
+  · have h1 : -(-m - 1) = m + 1 := by abel
+    have h2 : -(-m + 1) = m - 1 := by abel
+    have hm := local_min_global_ord (revP_sim hs) (fun i => revP_conv (hc (-i))) (fun i j e => neg_injective (hyi e))
+      (m := -m) (by dsimp [revP]; rw [neg_neg, h1]; exact hmR) (by dsimp [revP]; rw [neg_neg, h2]; exact hmL)
+      (by dsimp [revP, X, cross2D] at hn ⊢; rw [neg_neg, h1, h2]; linarith)
+    intro j; simpa [revP] using hm (-j)
+  · exact local_min_global_ord hs hc hyi hmL hmR hp
+
+lemma edge_nonneg (hs : IsSimplePolygon v) (hc : ∀ i, IsConvexVertex v i) {i : Fin n}
+    (hp : 0 < X (sub2 (v (i + 1)) (v i)) (sub2 (v (i - 1)) (v i))) :
+    ∀ j, 0 ≤ X (sub2 (v (i + 1)) (v i)) (sub2 (v j) (v i)) := by
+  set d := sub2 (v (i + 1)) (v i)
+  have hdp : 0 < d.1 ^ 2 + d.2 ^ 2 := by
+    rcases (by by_contra h; push Not at h; exact fin_add1_ne hs.1 i (hs.2.1 (Prod.ext (by dsimp [d] at h; linarith) (by dsimp [d] at h; linarith))) : d.1 ≠ 0 ∨ d.2 ≠ 0) with h | h <;> positivity
+  intro j; by_contra hlt; push Not at hlt
+  let c : Fin n → ℝ := fun k => X d (sub2 (v k) (v i))
+  let s : Fin n → ℝ := fun k => dot2 d (sub2 (v k) (v i))
+  set M := |s (i - 1)| + |s j| + 1; have hM : 0 < M := by positivity
+  let bad := (Finset.univ ×ˢ Finset.univ).image (fun p : Fin n × Fin n => -(c p.1 - c p.2) / (s p.1 - s p.2))
+  obtain ⟨ε, hε, hεb⟩ := ((Set.Ioo_infinite (div_pos (lt_min hp (by linarith : 0 < -c j)) (by linarith : 0 < 2 * M))).sdiff bad.finite_toSet).nonempty
+  set A := lin2 (d.1 + ε * d.2) (d.2 - ε * d.1) (-d.2 + ε * d.1) (d.1 + ε * d.2)
+  have hdet : (d.1 + ε * d.2) * (d.1 + ε * d.2) - (d.2 - ε * d.1) * (-d.2 + ε * d.1) ≠ 0 := by
+    rw [show (d.1 + ε * d.2) * (d.1 + ε * d.2) - (d.2 - ε * d.1) * (-d.2 + ε * d.1) = (1 + ε ^ 2) * (d.1 ^ 2 + d.2 ^ 2) by ring]; positivity
+  have hAy : ∀ k, (A (v k)).2 - (A (v i)).2 = c k + ε * s k := fun k => by dsimp [A, lin2, c, s, X, cross2D]; ring
+  have hyi : Function.Injective (fun k => (A (v k)).2) := fun k₁ k₂ heq => by
+    by_contra hne
+    have hdiff : (c k₁ - c k₂) + ε * (s k₁ - s k₂) = 0 := by linarith [hAy k₁, hAy k₂]
+    by_cases hs0 : s k₁ - s k₂ = 0
+    · have hc0 : c k₁ - c k₂ = 0 := by rw [hs0, mul_zero, add_zero] at hdiff; exact hdiff
+      dsimp [c, s, X, cross2D] at hc0 hs0
+      exact hne (hs.2.1 (Prod.ext
+        (by linarith [(mul_eq_zero.mp (show ((v k₁).1 - (v k₂).1) * (d.1 ^ 2 + d.2 ^ 2) = 0 by linear_combination d.1 * hs0 - d.2 * hc0)).resolve_right (ne_of_gt hdp)])
+        (by linarith [(mul_eq_zero.mp (show ((v k₁).2 - (v k₂).2) * (d.1 ^ 2 + d.2 ^ 2) = 0 by linear_combination d.2 * hs0 + d.1 * hc0)).resolve_right (ne_of_gt hdp)])))
+    · exact hεb (Finset.mem_coe.mpr (Finset.mem_image.mpr ⟨(k₁, k₂), Finset.mem_product.mpr ⟨Finset.mem_univ _, Finset.mem_univ _⟩, by field_simp [hs0]; linarith⟩))
+  have hεM := (lt_div_iff₀ (by linarith : 0 < 2 * M)).mp hε.2
+  have hmL : (A (v i)).2 < (A (v (i - 1))).2 := by
+    have := hAy (i - 1); have : min (c (i - 1)) (-c j) ≤ c (i - 1) := min_le_left _ _
+    have : -s (i - 1) < M := by dsimp [M]; linarith [neg_le_abs (s (i - 1)), abs_nonneg (s j)]
+    nlinarith [hε.1]
+  have hmR : (A (v i)).2 < (A (v (i + 1))).2 := by
+    have := hAy (i + 1); have : c (i + 1) = 0 := by dsimp [c, X, cross2D, d]; ring
+    have : s (i + 1) = d.1 ^ 2 + d.2 ^ 2 := by dsimp [s, d]; ring
+    nlinarith [hε.1]
+  have hgl := local_min_global (lin2_sim hdet hs) (fun k => lin2_conv hdet (hc k)) hyi hmL hmR j
+  have : min (c (i - 1)) (-c j) ≤ -c j := min_le_right _ _
+  have : s j < M := by dsimp [M]; linarith [le_abs_self (s j), abs_nonneg (s (i - 1))]
+  dsimp at hgl; linarith [hAy j, show c j + ε * s j < 0 by nlinarith [hε.1]]
+
+theorem main_proof (hs : IsSimplePolygon v) (hc : ∀ i, IsConvexVertex v i) : IsConvexPolygon v := fun i => by
+  rcases lt_or_gt_of_ne (hs.2.2.1 i) with hn | hp
+  · right; intro j
+    have hle := edge_nonneg (lin2_sim mirP_det hs) (fun k => lin2_conv mirP_det (hc k))
+      (by dsimp [lin2, X, cross2D] at hn ⊢; linarith) j
+    dsimp [lin2, X, cross2D] at hle ⊢; linarith
+  · left; exact edge_nonneg hs hc hp
+
+end Poly
+end OMA.P550021
+
+
+theorem OMA.solution : type_of% @OMA.S_mse_550021.main := fun _ _ _ hs hc => OMA.P550021.main_proof hs hc

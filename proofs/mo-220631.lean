@@ -89,10 +89,6 @@ lemma legendre_expansion (n : ℕ) :
     have h : n / 2 < i := by simpa only [mem_range, not_lt, Nat.add_one_le_iff] using hin
     simp [L_eq_zero_of_half_lt h]
 
-end MO220631Proof
-
-namespace MO220631Proof
-open OMA.S_mo_220631
 
 lemma choose_two_step (a n : ℕ) :
     ((n:ℚ)+1)*((n:ℚ)+2)*((a+2).choose (n+2):ℚ) =
@@ -122,13 +118,6 @@ lemma borel_scaled (n i : ℕ) (hi : 2*i≤n) :
   field_simp
   nlinarith [hstep]
 
-end MO220631Proof
-
-open scoped BigOperators
-open Polynomial Finset
-open OMA.S_mo_220631
-
-namespace MO220631Proof
 
 noncomputable def weightedSum (n : ℕ) : ℚ[X] :=
   ∑ i ∈ range (n / 2 + 1), C ((2 * (n - 2 * i) + 1 : ℕ) : ℚ) * legendre (n - 2 * i)
@@ -183,13 +172,6 @@ lemma solution_of_normalized_sum
     field_simp
   rw [he, C_1, one_mul]
 
-end MO220631Proof
-
-open scoped BigOperators
-open Polynomial Finset
-open OMA.S_mo_220631
-
-namespace MO220631Proof
 
 noncomputable def F (n : ℕ) : ℚ[X] :=
   ∑ i ∈ range (n / 2 + 1),
@@ -261,10 +243,6 @@ lemma F_add_two_of_shift
   rw [hzero]
   ac_rfl
 
-end MO220631Proof
-
-namespace MO220631Proof
-open OMA.S_mo_220631
 
 lemma choose_shift_product (n j : ℕ) (hj : j≤n) :
     ((j:ℚ)+1)*((n+2).choose (j+1):ℚ)*((2*(n-j)+2).choose (n+2):ℚ) =
@@ -297,21 +275,6 @@ lemma L_shift (n j : ℕ) (hj : 2*j≤n) :
   field_simp
   linear_combination -2*hcoef
 
-lemma L_borel (n i : ℕ) (hi : 2*i≤n) :
-    ((2*(n-i)+1:ℕ):ℚ)*L n i =
-      (((n:ℚ)+1)*((n:ℚ)+2)/2)*((-1:ℚ)^i*borel (n-i) i/(2:ℚ)^n) := by
-  rw [L_eq_choose]
-  have h := borel_scaled n i hi
-  linear_combination -((-1:ℚ)^i/(2:ℚ)^n)*h
-
-end MO220631Proof
-
-open scoped BigOperators
-open Polynomial Finset
-open OMA.S_mo_220631
-
-namespace MO220631Proof
-
 lemma F_normalized (n : ℕ) : F n = C (normalizer n) * targetPoly n := by
   unfold F targetPoly
   rw [mul_sum]
@@ -337,9 +300,7 @@ lemma F_normalized (n : ℕ) : F n = C (normalizer n) * targetPoly n := by
 
 end MO220631Proof
 
-theorem OMA.solution : type_of% @OMA.S_mo_220631.main := by
-  apply MO220631Proof.solution_of_normalized_sum
-  intro n
-  exact (MO220631Proof.parity_telescope MO220631Proof.F MO220631Proof.F_zero
+theorem OMA.solution : type_of% @OMA.S_mo_220631.main :=
+  MO220631Proof.solution_of_normalized_sum fun n => (MO220631Proof.parity_telescope _ MO220631Proof.F_zero
     MO220631Proof.F_one (MO220631Proof.F_add_two_of_shift MO220631Proof.L_shift) n).trans
       (MO220631Proof.F_normalized n)

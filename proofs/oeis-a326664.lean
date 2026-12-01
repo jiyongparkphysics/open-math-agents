@@ -70,11 +70,9 @@ lemma E_succ (j : ℕ) : E j < E (j + 1) := by
   have e1 := eps_le (q + 1)
   have e2 := eps_le (q + 2)
   rcases (show r < 8 ∨ r = 8 by omega) with hr | rfl
-  · have hE' : E (8 * q + r + 1) = blk (q + 1) (r + 1) := by
-      rw [show 8 * q + r + 1 = 8 * q + (r + 1) by omega]; exact E_spec _ _ (by omega) (by omega)
+  · have hE' : E (8 * q + r + 1) = blk (q + 1) (r + 1) := E_spec q (r + 1) (by omega) (by omega)
     rw [hE, hE']; unfold blk; split_ifs <;> omega
-  · have hE' : E (8 * q + 8 + 1) = blk (q + 2) 1 := by
-      rw [show 8 * q + 8 + 1 = 8 * (q + 1) + 1 by omega]; exact E_spec _ _ (by omega) (by omega)
+  · have hE' : E (8 * q + 8 + 1) = blk (q + 2) 1 := E_spec (q + 1) 1 (by omega) (by omega)
     rw [hE, hE']; unfold blk; split_ifs <;> omega
 
 lemma E_mono {i j : ℕ} (h : i ≤ j) : E i ≤ E j := by
@@ -93,14 +91,12 @@ lemma gap (j k : ℕ) (h1 : E j < k) (h2 : k < E (j + 1)) : ∃ m, 1 ≤ m ∧ k
   obtain ⟨q, r, rfl, hr1, hr2, hE⟩ := E_cases j hj
   have e1 := eps_le (q + 1)
   rcases (show r < 8 ∨ r = 8 by omega) with hr | rfl
-  · have hE' : E (8 * q + r + 1) = blk (q + 1) (r + 1) := by
-      rw [show 8 * q + r + 1 = 8 * q + (r + 1) by omega]; exact E_spec _ _ (by omega) (by omega)
+  · have hE' : E (8 * q + r + 1) = blk (q + 1) (r + 1) := E_spec q (r + 1) (by omega) (by omega)
     rw [hE] at h1; rw [hE'] at h2
     refine ⟨q + 1, by omega, ?_⟩
     unfold blk at h1 h2; unfold cv
     split_ifs at h1 h2 <;> omega
-  · have hE' : E (8 * q + 8 + 1) = blk (q + 2) 1 := by
-      rw [show 8 * q + 8 + 1 = 8 * (q + 1) + 1 by omega]; exact E_spec _ _ (by omega) (by omega)
+  · have hE' : E (8 * q + 8 + 1) = blk (q + 2) 1 := E_spec (q + 1) 1 (by omega) (by omega)
     rw [hE] at h1; rw [hE'] at h2
     unfold blk at h1 h2; simp at h1 h2; omega
 
@@ -205,16 +201,10 @@ lemma pair_spec (U : Finset ℕ) (j n : ℕ) (hU : Placed U j n)
 
 /-- `E (6n + 6) + 2 < 9 (n + 1)`. -/
 lemma E_six (n : ℕ) : E (6 * n + 6) + 2 < 9 * (n + 1) := by
-  obtain ⟨q, s, rfl, hs⟩ : ∃ q s, n = 4 * q + s ∧ s < 4 := ⟨n / 4, n % 4, by omega, by omega⟩
-  interval_cases s
-  · rw [show 6 * (4 * q + 0) + 6 = 8 * (3 * q) + 6 by omega, E_spec _ 6 (by omega) (by omega)]
-    unfold blk; simp; omega
-  · rw [show 6 * (4 * q + 1) + 6 = 8 * (3 * q + 1) + 4 by omega, E_spec _ 4 (by omega) (by omega)]
-    unfold blk; simp; omega
-  · rw [show 6 * (4 * q + 2) + 6 = 8 * (3 * q + 2) + 2 by omega, E_spec _ 2 (by omega) (by omega)]
-    unfold blk; simp; omega
-  · rw [show 6 * (4 * q + 3) + 6 = 8 * (3 * q + 2) + 8 by omega, E_spec _ 8 (by omega) (by omega)]
-    unfold blk; simp; omega
+  have := E_bounds (6 * n + 6) (by omega)
+  rcases n with _ | n
+  · decide
+  · omega
 
 def Inv (n : ℕ) : Prop :=
   Placed (state n).2.2.2 (6 * n) n ∧

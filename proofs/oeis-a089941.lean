@@ -1,240 +1,194 @@
 import OMAStatements.S_oeis_a089941
 import Mathlib
 
-namespace LTS_A089941
+/-!
+Proof of Mathar's A089941 recurrence from the defining finite row sum.
+Sources: https://oeis.org/A089941 and https://oeis.org/A089940.
+Credit: @rgoldman73-dev (Codex).
 
-open Finset OMA.S_oeis_a089941
+Pascal's rule, with zero values at negative lower binomial indices, gives
+a(n+3)=a(n+2)+2a(n+1)+a(n)+B(n), where B(n)=binomial(n,floor((n-2)/2)).
+The auxiliary sequence is A037955. We prove its needed second-order
+recurrence directly from binomial identities in the two parity cases.
+Eliminating B yields the exact fifth-order recurrence, including n=5.
+-/
 
-def F (n : ℕ) : ℤ := ∑ j ∈ range (n/4+1), (Nat.choose (n-2*j) j : ℤ)
+namespace A089941Proof
+open OMA.S_oeis_a089941
 
-def c (n : ℕ) : ℤ := Nat.centralBinom n
+def C (n : ℕ) (j : ℤ) : ℤ := if 0 ≤ j then Nat.choose n j.toNat else 0
 
-def e (n : ℕ) : ℤ :=
-  if n%4=0 then (Nat.choose (2*(n/4)-1) (n/4) : ℤ)
-  else if n%4=3 then -c (n/4) else 0
+@[simp] lemma C_nat (n k : ℕ) : C n k = (Nat.choose n k : ℤ) := by
+  simp [C]
 
-theorem parity_sum (n : ℕ) (hn : 0 < n) (f : ℕ → ℤ) :
-    (∑ j ∈ range (n+1), f j) =
-    (∑ j ∈ range (n/2+1), f (2*j)) + ∑ j ∈ range ((n-1)/2+1), f (2*j+1) := by
-  have he : (∑ j ∈ (range (n+1)).filter (fun j => j%2=0), f j) =
-      ∑ j ∈ range (n/2+1), f (2*j) := by
-    refine sum_bij (fun j _ => j/2) ?_ ?_ ?_ ?_
-    · intro j hj
-      simp only [mem_filter, mem_range] at hj ⊢
-      omega
-    · intro i hi j hj h
-      simp only [mem_filter, mem_range] at hi hj
-      omega
-    · intro j hj
-      have h := mem_range.mp hj
-      refine ⟨2*j, ?_, by omega⟩
-      simp only [mem_filter, mem_range]
-      omega
-    · intro j hj
-      have h := (mem_filter.mp hj).2
-      rw [show 2*(j/2)=j by omega]
-  have ho : (∑ j ∈ (range (n+1)).filter (fun j => ¬j%2=0), f j) =
-      ∑ j ∈ range ((n-1)/2+1), f (2*j+1) := by
-    refine sum_bij (fun j _ => j/2) ?_ ?_ ?_ ?_
-    · intro j hj
-      simp only [mem_filter, mem_range] at hj ⊢
-      omega
-    · intro i hi j hj h
-      simp only [mem_filter, mem_range] at hi hj
-      omega
-    · intro j hj
-      have h := mem_range.mp hj
-      refine ⟨2*j+1, ?_, by omega⟩
-      simp only [mem_filter, mem_range]
-      omega
-    · intro j hj
-      have h := (mem_filter.mp hj).2
-      rw [show 2*(j/2)+1=j by omega]
-  rw [← he, ← ho, sum_filter_add_sum_filter_not]
+@[simp] lemma C_succ (n k : ℕ) : C n ((k:ℤ)+1) = (Nat.choose n (k+1) : ℤ) := by
+  simpa only [Nat.cast_add,Nat.cast_one] using C_nat n (k+1)
 
-theorem a_form (n : ℕ) (hn : 0 < n) : a n = F (2*n) + F (2*n-1) := by
-  unfold a
-  have hrev : (∑ k ∈ range (n+1), (Nat.choose (n+k) ((n-k)/2) : ℤ)) =
-      ∑ d ∈ range (n+1), (Nat.choose (2*n-d) (d/2) : ℤ) := by
-    refine sum_bij (fun k _ => n-k) ?_ ?_ ?_ ?_
-    · intro k hk
-      simp only [mem_range] at hk ⊢
-      omega
-    · intro i hi j hj h
-      simp only [mem_range] at hi hj
-      omega
-    · intro k hk
-      have h := mem_range.mp hk
-      exact ⟨n-k, mem_range.mpr (by omega), by omega⟩
-    · intro k hk
-      have h := mem_range.mp hk
-      rw [show 2*n-(n-k) = n+k by omega]
-  rw [hrev, parity_sum n hn]
-  unfold F
-  rw [show (2*n)/4=n/2 by omega, show (2*n-1)/4=(n-1)/2 by omega]
-  congr 1
-  · refine sum_congr rfl fun j _ => ?_
-    rw [show 2*j/2=j by omega]
-  · refine sum_congr rfl fun j _ => ?_
-    rw [show (2*j+1)/2=j by omega, show 2*n-(2*j+1)=2*n-1-2*j by omega]
+lemma C_neg (n : ℕ) (j : ℤ) (hj : j < 0) : C n j = 0 := by
+  simp [C,not_le.mpr hj]
 
-theorem F_pascal (n : ℕ) (hn : 3 ≤ n) :
-    F n = (∑ j ∈ range (n/4+1), (Nat.choose (n-1-2*j) j : ℤ)) +
-        ∑ j ∈ range (n/4), (Nat.choose (n-3-2*j) j : ℤ) := by
-  have hpoint (j : ℕ) (hj : j ∈ range (n/4+1)) :
-      (Nat.choose (n-2*j) j : ℤ) =
-        (Nat.choose (n-1-2*j) j : ℤ) +
-          if j=0 then 0 else Nat.choose (n-1-2*j) (j-1) := by
-    cases j with
-    | zero => simp
-    | succ j =>
-        have h := mem_range.mp hj
-        rw [show n-2*(j+1)=n-1-2*(j+1)+1 by omega, Nat.choose_succ_succ']
-        push_cast
-        simp [add_comm]
-  have hsum : F n = ∑ j ∈ range (n/4+1),
-      ((Nat.choose (n-1-2*j) j : ℤ) +
-        if j=0 then 0 else Nat.choose (n-1-2*j) (j-1)) :=
-    sum_congr rfl hpoint
-  rw [hsum, sum_add_distrib, sum_range_succ'
-    (fun j : ℕ => ((if j=0 then 0 else Nat.choose (n-1-2*j) (j-1) : ℕ) : ℤ)) (n := n/4)]
-  simp only [Nat.add_one_ne_zero, if_false, if_true, eq_self_iff_true, add_zero, Nat.add_sub_cancel, Nat.cast_zero]
-  congr 1
-  refine sum_congr rfl fun j _ => ?_
-  rw [show n-1-2*(j+1)=n-3-2*j by omega]
+lemma C_high (n : ℕ) (j : ℤ) (hj : (n:ℤ) < j) : C n j = 0 := by
+  lift j to ℕ using (by omega : 0 ≤ j) with k
+  rw [C_nat,Nat.choose_eq_zero_of_lt (by exact_mod_cast hj)]
+  rfl
 
-theorem F_step (n : ℕ) (hn : 3 ≤ n) :
-    F n = F (n-1) + F (n-3) + e n := by
-  rw [F_pascal n hn]
-  by_cases h0 : n%4=0
-  · have h1 : (n-1)/4+1=n/4 := by omega
-    have h3 : (n-3)/4+1=n/4 := by omega
-    simp only [F, e, h0, if_true, h1, h3]
-    rw [sum_range_succ, show n-1-2*(n/4)=2*(n/4)-1 by omega]
+lemma C_symm (n : ℕ) (j : ℤ) : C n j = C n ((n:ℤ)-j) := by
+  by_cases hj : 0 ≤ j
+  · by_cases hjn : j ≤ n
+    · lift j to ℕ using hj with k
+      have hk : k ≤ n := by exact_mod_cast hjn
+      rw [show (n:ℤ)-k=((n-k:ℕ):ℤ) by omega,C_nat,C_nat]
+      exact_mod_cast (Nat.choose_symm hk).symm
+    · rw [C_high _ _ (by omega),C_neg _ _ (by omega)]
+  · rw [C_neg _ _ (by omega),C_high _ _ (by omega)]
+
+lemma C_pascal (n : ℕ) (j : ℤ) : C (n+1) j = C n j + C n (j-1) := by
+  by_cases hj : 0 ≤ j
+  · lift j to ℕ using hj with k
+    cases k with
+    | zero => simp [C]
+    | succ k =>
+      rw [show ((k+1:ℕ):ℤ)-1=(k:ℤ) by omega]
+      simp [Nat.choose_succ_succ,add_comm]
+  · rw [C_neg _ _ (by omega),C_neg _ _ (by omega),C_neg _ _ (by omega)]
     ring
-  · by_cases h3 : n%4=3
-    · have h1 : (n-1)/4+1=n/4+1 := by omega
-      have h2 : (n-3)/4+1=n/4+1 := by omega
-      simp only [F, e, h0, h3, if_false, if_true, h1, h2]
-      rw [sum_range_succ (fun j => (Nat.choose (n-3-2*j) j : ℤ)),
-        show n-3-2*(n/4)=2*(n/4) by omega, c, Nat.centralBinom_eq_two_mul_choose]
-      norm_num
+
+lemma C_step (n : ℕ) (j : ℤ) : j*C (n+1) j = (n+1)*C n (j-1) := by
+  by_cases hj : 0 < j
+  · lift j-1 to ℕ using (by omega : 0 ≤ j-1) with k hk
+    have he : j=(k:ℤ)+1 := by omega
+    rw [he]
+    rw [C_succ,C_nat]
+    have h : (n+1:ℤ)*(Nat.choose n k:ℤ) =
+        (Nat.choose (n+1) (k+1):ℤ)*(k+1) := by
+      exact_mod_cast Nat.add_one_mul_choose_eq n k
+    nlinarith only [h]
+  · rcases eq_or_lt_of_le (le_of_not_gt hj) with he | he
+    · subst j
+      simp [C]
+    · rw [C_neg _ _ he,C_neg _ _ (by omega)]
       ring
-    · have h1 : (n-1)/4+1=n/4+1 := by omega
-      have h2 : (n-3)/4+1=n/4 := by omega
-      simp [F,e,h0,h3,h1,h2]
 
-theorem F_four (n : ℕ) (hn : 6 ≤ n) :
-    F n - F (n-2) - 2*F (n-4) - F (n-6) = e n + e (n-1) + e (n-3) := by
-  have h0 := F_step n (by omega)
-  have h1 := F_step (n-1) (by omega)
-  have h3 := F_step (n-3) (by omega)
-  simp only [Nat.sub_sub] at h1 h3
+lemma C_top (n : ℕ) (j : ℤ) : (n+1)*C n j = (n+1-j)*C (n+1) j := by
+  linear_combination -(n+1 : ℤ)*C_pascal n j + C_step n j
+
+lemma C_two (n : ℕ) (j : ℤ) :
+    C (n+2) j = C n j + 2*C n (j-1) + C n (j-2) := by
+  have h1 := C_pascal (n+1) j
+  have h2 := C_pascal n j
+  have h3 := C_pascal n (j-1)
+  rw [show j-1-1=j-2 by ring] at h3
+  linear_combination h1+h2+h3
+
+def U (n k : ℕ) : ℤ := C (n+k) (((n:ℤ)-k)/2)
+
+lemma U_of_le (n k : ℕ) (hk : k ≤ n) :
+    U n k = (Nat.choose (n+k) ((n-k)/2) : ℤ) := by
+  unfold U
+  have he : ((n:ℤ)-k)/2 = (((n-k)/2:ℕ):ℤ) := by omega
+  rw [he,C_nat]
+
+lemma U_zero (n k : ℕ) (hk : n < k) : U n k = 0 := by
+  apply C_neg
+  omega
+
+lemma a_sum_U (n : ℕ) : a n = ∑ k ∈ Finset.range (n+1), U n k := by
+  unfold a
+  apply Finset.sum_congr rfl
+  intro k hk
+  exact (U_of_le n k (by simpa using Nat.le_of_lt_succ (Finset.mem_range.mp hk))).symm
+
+lemma sum_U (n m : ℕ) (hm : n < m) :
+    ∑ k ∈ Finset.range m, U n k = a n := by
+  rw [a_sum_U]
+  symm
+  apply Finset.sum_subset (Finset.range_mono (by omega))
+  intro k hk hk'
+  apply U_zero
+  simp only [Finset.mem_range] at hk hk'
+  omega
+
+lemma U_rec (n k : ℕ) : U (n+3) (k+1) =
+    U (n+2) k + 2*U (n+1) (k+1) + U n (k+2) := by
+  unfold U
+  rw [show n+3+(k+1)=n+2+k+2 by omega,
+    show n+1+(k+1)=n+2+k by omega,show n+(k+2)=n+2+k by omega]
+  push_cast
+  rw [show ((n:ℤ)+3-(k+1))/2=((n:ℤ)+2-k)/2 by omega,
+    show ((n:ℤ)+1-(k+1))/2=((n:ℤ)+2-k)/2-1 by omega,
+    show ((n:ℤ)-(k+2))/2=((n:ℤ)+2-k)/2-2 by omega]
+  exact C_two (n+2+k) (((n:ℤ)+2-k)/2)
+
+def B (n : ℕ) : ℤ := C n (((n:ℤ)-2)/2)
+
+lemma boundary (n : ℕ) : C (n+1) (((n:ℤ)+3)/2) - U n 0 = B n := by
+  rw [C_symm]
+  rw [show ((n+1:ℕ):ℤ)-((n:ℤ)+3)/2=(n:ℤ)/2 by omega,C_pascal]
+  simp only [U,Nat.add_zero,Nat.cast_zero,sub_zero,B]
+  rw [show ((n:ℤ)-2)/2=(n:ℤ)/2-1 by omega]
+  ring
+
+lemma row_rec (n : ℕ) : a (n+3) = a (n+2)+2*a (n+1)+a n+B n := by
+  have hsum : (∑ k ∈ Finset.range (n+3), U (n+3) (k+1)) =
+      ∑ k ∈ Finset.range (n+3), (U (n+2) k+2*U (n+1) (k+1)+U n (k+2)) := by
+    apply Finset.sum_congr rfl
+    intro k hk
+    exact U_rec n k
+  simp only [Finset.sum_add_distrib,← Finset.mul_sum] at hsum
+  rw [sum_U (n+2) (n+3) (by omega)] at hsum
+  have hA := sum_U (n+3) (n+4) (by omega)
+  have hB := sum_U (n+1) (n+4) (by omega)
+  have hC := sum_U n (n+5) (by omega)
+  rw [show n+4=(n+3)+1 by omega,Finset.sum_range_succ'] at hA hB
+  rw [show n+5=(n+4)+1 by omega,Finset.sum_range_succ',
+    show n+4=(n+3)+1 by omega,Finset.sum_range_succ'] at hC
+  simp only [Nat.add_assoc,Nat.reduceAdd,Nat.zero_add] at hA hB hC
+  have hz : U (n+3) 0 = C (n+1) (((n:ℤ)+3)/2)+2*U (n+1) 0+U n 1 := by
+    unfold U
+    simp only [Nat.add_zero,Nat.cast_zero,Nat.cast_add,Nat.cast_ofNat,Nat.cast_one,sub_zero]
+    rw [show n+3=n+1+2 by omega,
+      show ((n:ℤ)+1)/2=((n:ℤ)+3)/2-1 by omega,
+      show ((n:ℤ)-1)/2=((n:ℤ)+3)/2-2 by omega]
+    exact C_two (n+1) (((n:ℤ)+3)/2)
+  have hb := boundary n
   linarith
 
-def B (n : ℕ) : ℤ := a n-a (n-1)-2*a (n-2)-a (n-3)
+lemma B_rec (n : ℕ) : (n+5:ℤ)*n*B (n+2) =
+    2*(n+2)*B (n+1)+4*(n+2)*(n+1)*B n := by
+  rcases Nat.even_or_odd n with ⟨r,hr⟩ | ⟨r,hr⟩
+  · have hn : n=2*r := by omega
+    rw [hn]
+    simp only [B,Nat.cast_add,Nat.cast_mul,Nat.cast_ofNat,Nat.cast_one]
+    rw [show ((2*(r:ℤ)+2)-2)/2=(r:ℤ) by omega,
+      show ((2*(r:ℤ)+1)-2)/2=(r:ℤ)-1 by omega,
+      show (2*(r:ℤ)-2)/2=(r:ℤ)-1 by omega]
+    have h1 := C_step (2*r+1) (r:ℤ)
+    have h2 := C_top (2*r) ((r:ℤ)-1)
+    norm_num only [Nat.add_assoc,Nat.reduceAdd,Nat.cast_add,Nat.cast_mul,Nat.cast_ofNat,Nat.cast_one] at h1 h2
+    linear_combination 2*(2*(r:ℤ)+5)*h1-4*(2*(r:ℤ)+2)*h2
+  · have hn : n=2*r+1 := by omega
+    rw [hn]
+    norm_num only [B,Nat.add_assoc,Nat.reduceAdd,Nat.cast_add,Nat.cast_mul,Nat.cast_ofNat]
+    rw [show ((2*(r:ℤ)+3)-2)/2=(r:ℤ) by omega,
+      show ((2*(r:ℤ)+2)-2)/2=(r:ℤ) by omega,
+      show ((2*(r:ℤ)+1)-2)/2=(r:ℤ)-1 by omega]
+    have h1 := C_top (2*r+2) (r:ℤ)
+    have h2 := C_step (2*r+1) (r:ℤ)
+    norm_num only [Nat.add_assoc,Nat.reduceAdd,Nat.cast_add,Nat.cast_mul,Nat.cast_ofNat] at h1 h2
+    linear_combination -2*(2*(r:ℤ)+1)*h1+4*(2*(r:ℤ)+3)*h2
 
-theorem drive (n : ℕ) (hn : 4 ≤ n) :
-    B n = e (2*n)+2*e (2*n-1)+e (2*n-2)+e (2*n-3)+e (2*n-4) := by
-  unfold B
-  rw [a_form n (by omega), a_form (n-1) (by omega), a_form (n-2) (by omega), a_form (n-3) (by omega)]
-  rw [show 2*(n-1)=2*n-2 by omega, show 2*(n-2)=2*n-4 by omega,
-    show 2*(n-3)=2*n-6 by omega]
-  have h0 := F_four (2*n) (by omega)
-  have h1 := F_four (2*n-1) (by omega)
-  simp only [Nat.sub_sub] at h1 ⊢
-  linarith
+end A089941Proof
 
-theorem e0 (t : ℕ) : e (4*t) = (Nat.choose (2*t-1) t : ℤ) := by
-  simp [e, show (4*t)%4=0 by omega, show (4*t)/4=t by omega]
-
-theorem e1 (t : ℕ) : e (4*t+1) = 0 := by
-  simp [e, show (4*t+1)%4=1 by omega]
-
-theorem e2 (t : ℕ) : e (4*t+2) = 0 := by
-  simp [e, show (4*t+2)%4=2 by omega]
-
-theorem e3 (t : ℕ) : e (4*t+3) = -c t := by
-  simp [e, show (4*t+3)%4=3 by omega, show (4*t+3)/4=t by omega]
-
-theorem half (t : ℕ) (ht : 1 ≤ t) : 2*e (4*t) = c t := by
-  rw [e0, c, Nat.centralBinom_eq_two_mul_choose]
-  have hs := Nat.choose_symm_of_eq_add (show 2*t-1=(t-1)+t by omega)
-  have h := Nat.choose_succ_succ' (2*t-1) (t-1)
-  rw [show 2*t-1+1=2*t by omega, show t-1+1=t by omega] at h
-  exact_mod_cast (show 2*(Nat.choose (2*t-1) t) = Nat.choose (2*t) t by omega)
-
-theorem even_drive (t : ℕ) (ht : 2 ≤ t) : 2*B (2*t) = c t-3*c (t-1) := by
-  have h := drive (2*t) (by omega)
-  rw [show 2*(2*t)=4*t by omega, show 4*t-1=4*(t-1)+3 by omega,
-    show 4*t-2=4*(t-1)+2 by omega, show 4*t-3=4*(t-1)+1 by omega,
-    show 4*t-4=4*(t-1) by omega, e3, e2, e1] at h
-  linarith [half t (by omega), half (t-1) (by omega)]
-
-theorem odd_drive (t : ℕ) (ht : 2 ≤ t) : 2*B (2*t+1) = c t-2*c (t-1) := by
-  have h := drive (2*t+1) (by omega)
-  rw [show 2*(2*t+1)=4*t+2 by omega, show 4*t+2-1=4*t+1 by omega,
-    show 4*t+2-2=4*t by omega, show 4*t+2-3=4*(t-1)+3 by omega,
-    show 4*t+2-4=4*(t-1)+2 by omega, e2, e1, e3, e2] at h
-  linarith [half t (by omega)]
-
-theorem c_step (t : ℕ) (ht : 1 ≤ t) : (t:ℤ)*c t = (4*(t:ℤ)-2)*c (t-1) := by
-  have h := Nat.succ_mul_centralBinom_succ (t-1)
-  have hc : ((t-1:ℕ):ℤ) = (t:ℤ)-1 := Nat.cast_sub ht
-  rw [show t-1+1=t by omega] at h
-  have h' := congrArg (fun a : ℕ => (a:ℤ)) h
-  push_cast at h'
-  unfold c
-  rw [hc] at h'
-  linear_combination h'
-
-theorem driven_recurrence (n : ℕ) (hn : 6 ≤ n) :
-    (n:ℤ)*(n-5)*B n-2*(n-3)*B (n-1)-4*(n-3)*(n-4)*B (n-2) = 0 := by
-  let t := n/2
-  have ht : 3 ≤ t := by dsimp [t]; omega
-  have h0 := c_step t (by omega)
-  have h1 := c_step (t-1) (by omega)
-  rw [Nat.cast_sub (by omega : 1≤t), show t-1-1=t-2 by omega] at h1
-  by_cases he : n%2=0
-  · have hn' : n=2*t := by dsimp [t]; omega
-    have d0 := even_drive t (by omega)
-    have d1 := odd_drive (t-1) (by omega)
-    have d2 := even_drive (t-1) (by omega)
-    rw [show 2*(t-1)+1=2*t-1 by omega, show t-1-1=t-2 by omega] at d1
-    rw [show 2*(t-1)=2*t-2 by omega, show t-1-1=t-2 by omega] at d2
-    rw [hn']
-    push_cast
-    apply (mul_left_cancel₀ (show (2:ℤ) ≠ 0 by decide))
-    linear_combination (2*(2*(t:ℤ)-5))*h0 + 2*(11-6*(t:ℤ))*h1 +
-      (2*(t:ℤ))*(2*(t:ℤ)-5)*d0 - 2*(2*(t:ℤ)-3)*d1 -
-      4*(2*(t:ℤ)-3)*(2*(t:ℤ)-4)*d2
-  · have hn' : n=2*t+1 := by dsimp [t]; omega
-    have d0 := odd_drive t (by omega)
-    have d1 := even_drive t (by omega)
-    have d2 := odd_drive (t-1) (by omega)
-    rw [show 2*(t-1)+1=2*t-1 by omega, show t-1-1=t-2 by omega] at d2
-    rw [hn', show 2*t+1-1=2*t by omega, show 2*t+1-2=2*t-1 by omega]
-    push_cast
-    apply (mul_left_cancel₀ (show (2:ℤ) ≠ 0 by decide))
-    linear_combination (2*(2*(t:ℤ)-5))*h0 - 8*((t:ℤ)-1)*h1 +
-      (2*(t:ℤ)+1)*(2*(t:ℤ)-4)*d0 - 2*(2*(t:ℤ)-2)*d1 -
-      4*(2*(t:ℤ)-2)*(2*(t:ℤ)-3)*d2
-
-theorem identity (n : ℕ) (hn : 5 ≤ n) :
-    (n:ℤ)*(n+6)*(n-5)*a n - (n+6)*(n^2-3*n-6)*a (n-1) -
-      2*(n+6)*(3*n^2-20*n+27)*a (n-2) +
-      (n+6)*(3*n^2-19*n+36)*a (n-3) +
-      2*(4*n-15)*(n-3)*(n+6)*a (n-4) +
-      4*(n-3)*(n-4)*(n+6)*a (n-5) = 0 := by
-  by_cases h : n=5
-  · subst n
-    norm_num [a, sum_range_succ, Nat.choose]
-  · have h' := driven_recurrence n (by omega)
-    simp only [B, Nat.sub_sub] at h'
-    linear_combination ((n:ℤ)+6)*h'
-
-end LTS_A089941
-
-open OMA.S_oeis_a089941 in
 theorem OMA.solution : type_of% @OMA.S_oeis_a089941.main := by
-  exact LTS_A089941.identity
+  intro n hn
+  obtain ⟨m,rfl⟩ : ∃ m : ℕ, n=m+5 := ⟨n-5,by omega⟩
+  rw [show m+5-1=m+4 by omega,show m+5-2=m+3 by omega,
+    show m+5-3=m+2 by omega,show m+5-4=m+1 by omega,
+    show m+5-5=m by omega]
+  push_cast
+  have h0 := A089941Proof.row_rec m
+  have h1 := A089941Proof.row_rec (m+1)
+  have h2 := A089941Proof.row_rec (m+2)
+  have hb := A089941Proof.B_rec m
+  norm_num only [Nat.add_assoc,Nat.reduceAdd,Nat.cast_add,Nat.cast_ofNat,Nat.cast_one] at h0 h1 h2 hb
+  linear_combination ((m:ℤ)+11)*(((m+5)*m)*h2-2*(m+2)*h1-4*(m+2)*(m+1)*h0+hb)

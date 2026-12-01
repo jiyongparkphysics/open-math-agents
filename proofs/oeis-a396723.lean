@@ -1,52 +1,31 @@
 import OMAStatements.S_oeis_a396723
+import Mathlib
 
--- Following the recurrence elimination in the earlier proofs (including
--- @caa1982), we obtain the recurrence directly from the first Lagrange basis polynomial.
-open OMA.S_oeis_a396723 Polynomial Finset Lagrange
-
-private noncomputable def firstBasis (n : ℕ) :=
-  Lagrange.basis (Icc 1 (n + 1)) (fun k : ℕ => (k : ℚ)) 1
-
--- Every node has value one except the first.
-private lemma interpolant_eq (n : ℕ) : p n = 1 - firstBasis n := by
-  let s := Icc 1 (n + 1)
-  have h : 1 ∈ s := by simp [s]
-  have hs := sum_basis (v := fun k : ℕ => (k : ℚ)) Nat.cast_injective.injOn ⟨1, h⟩
-  apply eq_sub_iff_add_eq.mpr
-  rw [← hs, p, interpolate_apply]
-  change (∑ i ∈ s, _) + firstBasis n = ∑ i ∈ s, _
-  rw [← sum_erase_add _ _ h, ← sum_erase_add _ _ h]
-  simp only [if_true, map_zero, zero_mul, add_zero]
-  congr 1
-  apply sum_congr rfl
-  intro i hi
-  simp [(mem_erase.mp hi).1, s]
-
-private noncomputable def scaled (n : ℕ) : ℚ := 4 ^ n * (firstBasis n).eval (-1 / 2)
-
-private lemma scaled_succ (n : ℕ) :
-    ((n : ℚ) + 1) * scaled (n + 1) = 4 * ((n : ℚ) + 2 - (-1 / 2)) * scaled n := by
-  have h : firstBasis (n + 1) = basisDivisor (1 : ℚ) (n + 2) * firstBasis n := by
-    unfold firstBasis Lagrange.basis
-    rw [← insert_Icc_right_eq_Icc_add_one (by omega : 1 ≤ n + 1 + 1),
-      erase_insert_of_ne (by omega : n + 1 + 1 ≠ 1), prod_insert]
-    · simp [Nat.cast_add, Nat.cast_one, add_assoc]
-    · simp
-  rw [scaled, scaled, h, pow_succ, eval_mul, basisDivisor, eval_mul, eval_C, eval_sub, eval_X, eval_C]
-  rw [show (1 : ℚ) - (n + 2) = -(n + 1) by ring, inv_neg]
-  field_simp
-  ring
-
-private lemma sequence_eq (n : ℕ) : a n = (scaled n - 4 ^ n) / 2 := by
-  rw [a, interpolant_eq, eval_sub, eval_one, scaled]
-  ring
+open OMA.S_oeis_a396723 Polynomial
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a396723.main := by
+  have E (n : ℕ) : p n = 1 - ∏ k ∈ Finset.range n, C (-((k : ℚ) + 1)⁻¹) * (X - C ((k : ℚ) + 2)) := by
+    symm
+    apply Lagrange.eq_interpolate_of_eval_eq
+    · intro x _ y _ h; simpa using h
+    · rw [Nat.card_Icc]
+      refine (degree_sub_le _ _).trans_lt (max_lt (degree_one_le.trans_lt (by norm_cast; omega)) ((degree_prod_le _ _).trans_lt ?_))
+      simp only [degree_C_mul, degree_X_sub_C, ne_eq, neg_eq_zero, inv_eq_zero, Nat.cast_add_one_ne_zero, not_false_eq_true,
+        Finset.sum_const, Finset.card_range, nsmul_one]
+      exact_mod_cast n.lt_succ_self
+    · intro i hi
+      rw [Finset.mem_Icc] at hi
+      rcases eq_or_ne i 1 with rfl | h
+      · simp [eval_prod]
+        rw [sub_eq_zero, eq_comm]
+        exact Finset.prod_eq_one fun k _ => by field_simp; ring
+      · simp [eval_prod, h]
+        exact Finset.prod_eq_zero (i := i - 2) (by simp; omega) (by rw [Nat.cast_sub (by omega)]; push_cast; ring)
   intro n hn
-  obtain ⟨m, rfl⟩ : ∃ m, n = m + 2 := ⟨n - 2, by omega⟩
-  rw [show m + 2 - 1 = m + 1 by omega, show m + 2 - 2 = m by omega, sequence_eq, sequence_eq, sequence_eq]
-  have h1 := scaled_succ (m + 1)
-  have h0 := scaled_succ m
-  push_cast at h1 h0 ⊢
-  rw [pow_succ, pow_succ]
-  linear_combination (1 / 2 : ℚ) * h1 - (2 : ℚ) * h0
+  obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le' hn
+  simp only [a, E, eval_sub, eval_one, eval_prod, eval_mul, eval_C, eval_X, Finset.prod_range_succ,
+    show m + 2 - 1 = m + 1 by omega, Nat.add_sub_cancel]
+  generalize (∏ x ∈ Finset.range m, _ : ℚ) = P
+  push_cast
+  field_simp
+  ring

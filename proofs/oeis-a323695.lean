@@ -15,7 +15,7 @@ modulo 2 to the number of divisors of m + 1, which is odd exactly when m + 1 is 
 
 namespace OMA.A323695
 
-open OMA.S_oeis_a323695 PowerSeries
+open OMA.S_oeis_a323695 PowerSeries Finset
 
 lemma summand_mul (n : ℕ) :
     summand n * (1 + X ^ (n + 1)) ^ (n + 1) = (X : PowerSeries ℤ) ^ n * (1 - X ^ (n + 1)) ^ n := by
@@ -86,35 +86,23 @@ lemma coeff_T (n j : ℕ) :
 
 lemma card_divisors_mod2 (N : ℕ) (hN : 0 < N) :
     (∑ _d ∈ N.divisors, (1 : ZMod 2)) = if IsSquare N then 1 else 0 := by
-  rw [← Finset.sum_filter_add_sum_filter_not N.divisors (fun d => d * d = N)]
+  rw [← sum_filter_add_sum_filter_not N.divisors (fun d => d * d = N)]
   have h2 : ∑ _d ∈ N.divisors.filter (fun d => ¬ d * d = N), (1 : ZMod 2) = 0 := by
-    apply Finset.sum_involution (fun d _ => N / d)
+    apply sum_involution (fun d _ => N / d)
     · intro d hd
       decide
     · intro d hd _ h
-      rw [Finset.mem_filter, Nat.mem_divisors] at hd
-      apply hd.2
-      have := Nat.mul_div_cancel' hd.1.1
-      rw [h] at this
-      exact this
+      rw [mem_filter, Nat.mem_divisors] at hd
+      exact hd.2 (by simpa [h] using Nat.mul_div_cancel' hd.1.1)
     · intro d hd
-      rw [Finset.mem_filter, Nat.mem_divisors] at hd ⊢
-      refine ⟨⟨Nat.div_dvd_of_dvd hd.1.1, hd.1.2⟩, ?_⟩
-      intro hsq
-      apply hd.2
+      rw [mem_filter, Nat.mem_divisors] at hd ⊢
+      refine ⟨⟨Nat.div_dvd_of_dvd hd.1.1, hd.1.2⟩, fun hsq => hd.2 ?_⟩
       have hmul := Nat.mul_div_cancel' hd.1.1
-      have hpos : 0 < N / d := by
-        rcases Nat.eq_zero_or_pos (N / d) with h0 | h0
-        · rw [h0] at hsq
-          omega
-        · exact h0
-      have hdd : d = N / d := by
-        apply Nat.eq_of_mul_eq_mul_right hpos
-        rw [hmul, hsq]
-      rw [← hdd] at hmul
-      exact hmul
+      have hdd : d = N / d := Nat.eq_of_mul_eq_mul_right
+        (Nat.div_pos (Nat.le_of_dvd hN hd.1.1) (Nat.pos_of_dvd_of_pos hd.1.1 hN)) (by rw [hmul, hsq])
+      rwa [← hdd] at hmul
     · intro d hd
-      rw [Finset.mem_filter, Nat.mem_divisors] at hd
+      rw [mem_filter, Nat.mem_divisors] at hd
       exact Nat.div_div_self hd.1.1 hd.1.2
   rw [h2, add_zero]
   by_cases hsq : IsSquare N
@@ -122,10 +110,9 @@ lemma card_divisors_mod2 (N : ℕ) (hN : 0 < N) :
     rw [if_pos ⟨r, rfl⟩]
     have hset : (r * r).divisors.filter (fun d => d * d = r * r) = {r} := by
       ext d
-      simp only [Finset.mem_filter, Nat.mem_divisors, Finset.mem_singleton]
+      simp only [mem_filter, Nat.mem_divisors, mem_singleton]
       constructor
-      · rintro ⟨-, h⟩
-        exact Nat.mul_self_inj.mp h
+      · exact fun h => Nat.mul_self_inj.mp h.2
       · rintro rfl
         exact ⟨⟨Dvd.intro _ rfl, hN.ne'⟩, rfl⟩
     rw [hset]
@@ -133,24 +120,23 @@ lemma card_divisors_mod2 (N : ℕ) (hN : 0 < N) :
   · rw [if_neg hsq]
     have hset : N.divisors.filter (fun d => d * d = N) = ∅ := by
       ext d
-      simp only [Finset.mem_filter, Finset.notMem_empty, iff_false, not_and]
-      intro _ h
-      exact hsq ⟨d, h.symm⟩
+      simp only [mem_filter, notMem_empty, iff_false, not_and]
+      exact fun _ h => hsq ⟨d, h.symm⟩
     rw [hset]
     simp
 
 lemma cast_a (m : ℕ) : ((a m : ℤ) : ZMod 2) = if IsSquare (m + 1) then 1 else 0 := by
   unfold a
-  have h1 : ((coeff m (∑ n ∈ Finset.range (m + 1), summand n) : ℤ) : ZMod 2) =
+  have h1 : ((coeff m (∑ n ∈ range (m + 1), summand n) : ℤ) : ZMod 2) =
       coeff m (PowerSeries.map (Int.castRingHom (ZMod 2))
-        (∑ n ∈ Finset.range (m + 1), summand n)) := by
+        (∑ n ∈ range (m + 1), summand n)) := by
     rw [PowerSeries.coeff_map]
     rfl
   rw [h1, map_sum, map_sum]
   simp only [coeff_T]
   rw [← card_divisors_mod2 (m + 1) (Nat.succ_pos m)]
-  rw [Nat.divisors, Finset.sum_filter, Finset.sum_Ico_eq_sum_range]
-  apply Finset.sum_congr
+  rw [Nat.divisors, sum_filter, sum_Ico_eq_sum_range]
+  apply sum_congr
   · simp
   · intro n _
     simp [add_comm]
@@ -165,17 +151,9 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a323695.main := by
   · intro h
     by_cases hsq : IsSquare (m + 1)
     · obtain ⟨r, hr⟩ := hsq
-      have hr1 : 1 ≤ r := by
-        rcases Nat.eq_zero_or_pos r with h0 | h0
-        · subst h0
-          simp at hr
-        · exact h0
-      obtain ⟨k, rfl⟩ : ∃ k, r = k + 1 := ⟨r - 1, by omega⟩
-      refine ⟨k, ?_⟩
-      have e : (k + 1) * (k + 1) = k * (k + 2) + 1 := by ring
-      omega
-    · rw [if_neg hsq] at h
-      exact absurd h (by decide)
+      rcases r with _ | k
+      · simp at hr
+      · exact ⟨k, by nlinarith⟩
+    · simp [hsq] at h
   · rintro ⟨k, rfl⟩
-    rw [if_pos]
-    exact ⟨k + 1, by ring⟩
+    rw [if_pos ⟨k + 1, by ring⟩]

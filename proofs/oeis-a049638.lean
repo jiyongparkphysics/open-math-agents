@@ -71,10 +71,7 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a049638.main := by
     have hq : ((a (m + 6) - a (m + 4) - a (m + 3) + a (m + 1) : ℤ) : ℚ) = 0 := by
       exact_mod_cast hz
     push_cast at hq
-    simp only [show 0 ≤ m + 6 by omega, show 2 ≤ m + 6 by omega, show 3 ≤ m + 6 by omega,
-      show 5 ≤ m + 6 by omega, ↓reduceIte, show m + 6 - 0 = m + 6 by omega,
-      show m + 6 - 2 = m + 4 by omega, show m + 6 - 3 = m + 3 by omega,
-      show m + 6 - 5 = m + 1 by omega, show m + 6 ≠ 0 by omega, show m + 6 ≠ 1 by omega,
+    simp only [↓reduceIte, show m + 6 ≠ 1 by omega,
       show m + 6 ≠ 2 by omega, show m + 6 ≠ 3 by omega, show m + 6 ≠ 4 by omega,
-      show m + 6 ≠ 5 by omega]
+      show m + 6 ≠ 5 by omega, Nat.reduceLeDiff, Nat.reduceSubDiff, Nat.reduceEqDiff]
     linarith

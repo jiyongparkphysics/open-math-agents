@@ -1,5 +1,6 @@
 import OMAReductions.R_Erdos142_erdos_142_variants_lower_R1_H2_R1_H1_R3
 import Mathlib
+open Finset
 /-!
 # The structured density step for Erdős 142
 
@@ -8,26 +9,26 @@ interval in the registered statement. Thomas Fredrickson with Codex ported the
 polynomial patch estimates to Lean 4.33.1 and supplied the interval conversion.
 The original progression mathematics and Lean source are from OpenAI. The
 registered reduction and its formulation of this child are by @YevhenDiachenko0.
-https://github.com/openai/math/blob/3344da59991ed94f9ba711217b29c1d760badfa6/lean/OAI/Combinatorics/Progressions/Sampling/ScoredPatchDensityStep.lean
+https://github.com/openai/math/blob/3344da59991ed94f9ba711217b29c1d760badfa6/lean/Yy/Combinatorics/Progressions/Sampling/ScoredPatchDensityStep.lean
 https://github.com/lefttosolve2/open-math-agents/pull/36701
 -/
 
 
 section
-namespace OAI
-namespace Erdos3
+namespace Yy
+namespace Zz
 def HasAP (A : Set ℕ) (k : ℕ) : Prop :=
   ∃ a d : ℕ, 0 < d ∧ ∀ i < k, a + i * d ∈ A
 def APFree (A : Set ℕ) (k : ℕ) : Prop := ¬ HasAP A k
-end Erdos3
+end Zz
 open scoped BigOperators
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 theorem HasAP.mono {A B : Set ℕ} {k : ℕ} (h : HasAP A k) (hAB : A ⊆ B) :
     HasAP B k := by
   obtain ⟨a, d, hd, h⟩ := h
@@ -43,37 +44,37 @@ theorem APFree.affine_preimage {A : Set ℕ} {k : ℕ} (h : APFree A k)
     (u v : ℕ) (hv : 0 < v) : APFree ((fun n ↦ u + v * n) ⁻¹' A) k := by
   intro hpre
   exact h ((hpre.affine_image u v hv).mono (Set.image_preimage_subset _ _))
-end Erdos3
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
 open Filter
-namespace Erdos3
-def amplificationGain (κ H₀ : ℝ) : ℕ → ℝ
+namespace Zz
+def bk (κ H₀ : ℝ) : ℕ → ℝ
   | 0 => H₀
-  | j + 1 => κ * amplificationGain κ H₀ j ^ 2
+  | j + 1 => κ * bk κ H₀ j ^ 2
 theorem amplificationGain_closed {κ : ℝ} (hκ : κ ≠ 0) (H₀ : ℝ) (j : ℕ) :
-    amplificationGain κ H₀ j = κ⁻¹ * (κ * H₀) ^ (2 ^ j) := by
+    bk κ H₀ j = κ⁻¹ * (κ * H₀) ^ (2 ^ j) := by
   induction j with
-  | zero => simp [amplificationGain, hκ]
+  | zero => simp [bk, hκ]
   | succ j ih =>
-    rw [amplificationGain, ih, show (2 : ℕ) ^ (j + 1) = 2 ^ j * 2 from pow_succ 2 j,
+    rw [bk, ih, show (2 : ℕ) ^ (j + 1) = 2 ^ j * 2 from pow_succ 2 j,
       pow_mul]
     field_simp
 theorem amplificationGain_pos {κ H₀ : ℝ} (hκ : 0 < κ) (hH : 0 < H₀) (j : ℕ) :
-    0 < amplificationGain κ H₀ j := by
+    0 < bk κ H₀ j := by
   rw [amplificationGain_closed hκ.ne']
   positivity
-def amplificationResource (p : ℝ) (D K : ℕ) : ℕ → ℝ
+def aa (p : ℝ) (D K : ℕ) : ℕ → ℝ
   | 0 => (2 + p) ^ D
-  | j + 1 => (2 + amplificationResource p D K j) ^ K
-theorem amplificationResource_ge_two {p : ℝ} {D K : ℕ}
+  | j + 1 => (2 + aa p D K j) ^ K
+theorem bp {p : ℝ} {D K : ℕ}
     (hp : 2 ≤ p) (hD : 1 ≤ D) (hK : 1 ≤ K) (j : ℕ) :
-    2 ≤ amplificationResource p D K j := by
+    2 ≤ aa p D K j := by
   induction j with
   | zero =>
     change 2 ≤ (2 + p) ^ D
@@ -81,8 +82,8 @@ theorem amplificationResource_ge_two {p : ℝ} {D K : ℕ}
     simp only [pow_one] at h
     linarith
   | succ j ih =>
-    change 2 ≤ (2 + amplificationResource p D K j) ^ K
-    have h := pow_le_pow_right₀ (show 1 ≤ 2 + amplificationResource p D K j by linarith) hK
+    change 2 ≤ (2 + aa p D K j) ^ K
+    have h := pow_le_pow_right₀ (show 1 ≤ 2 + aa p D K j by linarith) hK
     simp only [pow_one] at h
     linarith
 theorem amplificationResource_room {x : ℝ} (hx : 0 ≤ x) (E : ℕ) :
@@ -92,35 +93,35 @@ theorem amplificationResource_room {x : ℝ} (hx : 0 ≤ x) (E : ℕ) :
   nlinarith
 theorem log_amplificationResource_le {p : ℝ} {D K : ℕ}
     (hp : 2 ≤ p) (hD : 1 ≤ D) (hK : 2 ≤ K) (j : ℕ) :
-    Real.log (amplificationResource p D K j) ≤
+    Real.log (aa p D K j) ≤
       (K : ℝ) ^ j * (D * Real.log (2 + p) + 2 * Real.log 2) := by
   have hlog2 : 0 < Real.log 2 := Real.log_pos (by norm_num)
   have hKreal : (2 : ℝ) ≤ K := by exact_mod_cast hK
-  have hmain : ∀ j : ℕ, Real.log (amplificationResource p D K j) + 2 * Real.log 2 ≤
+  have hmain : ∀ j : ℕ, Real.log (aa p D K j) + 2 * Real.log 2 ≤
       (K : ℝ) ^ j * (D * Real.log (2 + p) + 2 * Real.log 2) := by
     intro j
     induction j with
-    | zero => simp [amplificationResource, Real.log_pow]
+    | zero => simp [aa, Real.log_pow]
     | succ j ih =>
-      have hx := amplificationResource_ge_two hp hD (by omega : 1 ≤ K) j
-      have hlog : Real.log (2 + amplificationResource p D K j) ≤
-          Real.log (amplificationResource p D K j) + Real.log 2 := by
+      have hx := bp hp hD (by omega : 1 ≤ K) j
+      have hlog : Real.log (2 + aa p D K j) ≤
+          Real.log (aa p D K j) + Real.log 2 := by
         calc
-          _ ≤ Real.log (amplificationResource p D K j * 2) :=
+          _ ≤ Real.log (aa p D K j * 2) :=
             Real.log_le_log (by linarith) (by linarith)
           _ = _ := Real.log_mul (by linarith) (by norm_num)
-      have hstep : Real.log (amplificationResource p D K (j + 1)) =
-          K * Real.log (2 + amplificationResource p D K j) := by
-        rw [amplificationResource, Real.log_pow]
+      have hstep : Real.log (aa p D K (j + 1)) =
+          K * Real.log (2 + aa p D K j) := by
+        rw [aa, Real.log_pow]
       rw [hstep, pow_succ]
       have hlogK := mul_le_mul_of_nonneg_left hlog (show (0 : ℝ) ≤ K by positivity)
       have hihK := mul_le_mul_of_nonneg_left ih (show (0 : ℝ) ≤ K by positivity)
       nlinarith
   exact (by linarith [hmain j])
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 theorem pow_log_exchange {b p : ℝ} (hb : 0 < b) (hp : 0 < p) (t : ℝ) :
     b ^ (t * Real.log p) = p ^ (t * Real.log b) := by
   rw [Real.rpow_def_of_pos hb, Real.rpow_def_of_pos hp]
@@ -135,7 +136,7 @@ theorem pow_floor_log_le {b p t : ℝ} (hb : 1 < b) (hp : 1 ≤ p) (ht : 0 ≤ t
 theorem div_le_pow_floor_log {b p t : ℝ} (hb : 1 < b) (hp : 0 < p) :
     p ^ (t * Real.log b) / b ≤ b ^ ⌊t * Real.log p⌋₊ := by
   have hb0 : 0 < b := by linarith
-  apply (div_le_iff₀ hb0).mpr
+  apply (div_le_iff₀ hb0).2
   calc
     p ^ (t * Real.log b) = b ^ (t * Real.log p) := (pow_log_exchange hb0 hp t).symm
     _ ≤ b ^ ((⌊t * Real.log p⌋₊ : ℝ) + 1) :=
@@ -145,18 +146,18 @@ theorem div_le_pow_floor_log {b p t : ℝ} (hb : 1 < b) (hp : 0 < p) :
 noncomputable def levelCoefficient (K : ℝ) : ℝ := 1 / (4 * Real.log K)
 noncomputable def gainExponent (K : ℝ) : ℝ := levelCoefficient K * Real.log 2
 noncomputable def potentialExponent (K : ℝ) : ℝ := 1 - gainExponent K / 2
-theorem levelCoefficient_pos {K : ℝ} (hK : 1 < K) : 0 < levelCoefficient K := by
+theorem db {K : ℝ} (hK : 1 < K) : 0 < levelCoefficient K := by
   unfold levelCoefficient
-  exact one_div_pos.mpr (mul_pos (by norm_num) (Real.log_pos hK))
+  exact one_div_pos.2 (mul_pos (by norm_num) (Real.log_pos hK))
 theorem levelCoefficient_mul_log {K : ℝ} (hK : 1 < K) :
     levelCoefficient K * Real.log K = 1 / 4 := by
   unfold levelCoefficient
   have hlog : Real.log K ≠ 0 := (Real.log_pos hK).ne'
   field_simp
-theorem gainExponent_pos_le_quarter {K : ℝ} (hK : 2 ≤ K) :
+theorem bu {K : ℝ} (hK : 2 ≤ K) :
     0 < gainExponent K ∧ gainExponent K ≤ 1 / 4 := by
   have hK1 : 1 < K := by linarith
-  have ht := levelCoefficient_pos hK1
+  have ht := db hK1
   constructor
   · exact mul_pos ht (Real.log_pos (by norm_num))
   · have hlog : Real.log 2 ≤ Real.log K := Real.log_le_log (by norm_num) hK
@@ -165,7 +166,7 @@ theorem gainExponent_pos_le_quarter {K : ℝ} (hK : 2 ≤ K) :
 theorem potentialExponent_bounds {K : ℝ} (hK : 2 ≤ K) :
     1 / 4 < potentialExponent K ∧ potentialExponent K < 1 ∧
       potentialExponent K + gainExponent K - 1 = gainExponent K / 2 := by
-  obtain ⟨hν0, hν1⟩ := gainExponent_pos_le_quarter hK
+  obtain ⟨hν0, hν1⟩ := bu hK
   unfold potentialExponent
   constructor
   · linarith
@@ -174,101 +175,101 @@ theorem potentialExponent_bounds {K : ℝ} (hK : 2 ≤ K) :
   · ring
 theorem resource_base_at_selected_level {K p : ℝ} (hK : 1 < K) (hp : 1 ≤ p) :
     K ^ ⌊levelCoefficient K * Real.log p⌋₊ ≤ p ^ (1 / 4 : ℝ) := by
-  have h := pow_floor_log_le hK hp (levelCoefficient_pos hK).le
+  have h := pow_floor_log_le hK hp (db hK).le
   rwa [levelCoefficient_mul_log hK] at h
 theorem gain_base_at_selected_level {K p : ℝ} (hK : 1 < K) (hp : 1 ≤ p) :
     p ^ gainExponent K / 2 ≤ (2 : ℝ) ^ ⌊levelCoefficient K * Real.log p⌋₊ ∧
       (2 : ℝ) ^ ⌊levelCoefficient K * Real.log p⌋₊ ≤ p ^ gainExponent K := by
   constructor
   · exact div_le_pow_floor_log (by norm_num) (by linarith)
-  · exact pow_floor_log_le (by norm_num) hp (levelCoefficient_pos hK).le
-end Erdos3
+  · exact pow_floor_log_le (by norm_num) hp (db hK).le
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 theorem amplificationResource_add_two_le_succ {p : ℝ} {D K : ℕ}
     (hp : 2 ≤ p) (hD : 1 ≤ D) (hK : 1 ≤ K) (j : ℕ) :
-    amplificationResource p D K j + 2 ≤ amplificationResource p D K (j + 1) := by
-  have hj := amplificationResource_ge_two hp hD hK j
+    aa p D K j + 2 ≤ aa p D K (j + 1) := by
+  have hj := bp hp hD hK j
   have hpow := pow_le_pow_right₀
-    (show 1 ≤ 2 + amplificationResource p D K j by linarith) hK
-  simpa only [pow_one, amplificationResource, add_comm] using hpow
+    (show 1 ≤ 2 + aa p D K j by linarith) hK
+  simpa only [pow_one, aa, add_comm] using hpow
 theorem amplificationResource_strictMono {p : ℝ} {D K : ℕ}
     (hp : 2 ≤ p) (hD : 1 ≤ D) (hK : 1 ≤ K) :
-    StrictMono (amplificationResource p D K) := by
+    StrictMono (aa p D K) := by
   apply strictMono_nat_of_lt_succ
   intro j
   have h := amplificationResource_add_two_le_succ hp hD hK j
   linarith
 theorem amplificationResource_monotone {p : ℝ} {D K : ℕ}
     (hp : 2 ≤ p) (hD : 1 ≤ D) (hK : 1 ≤ K) :
-    Monotone (amplificationResource p D K) :=
+    Monotone (aa p D K) :=
   (amplificationResource_strictMono hp hD hK).monotone
 theorem amplificationResource_zero_le {p : ℝ} {D K : ℕ}
     (hp : 2 ≤ p) (hD : 1 ≤ D) (hK : 1 ≤ K) (j : ℕ) :
-    amplificationResource p D K 0 ≤ amplificationResource p D K j :=
+    aa p D K 0 ≤ aa p D K j :=
   amplificationResource_monotone hp hD hK (Nat.zero_le j)
 theorem amplificationResource_parameter_le_zero {p : ℝ} {D K : ℕ}
-    (hp : 2 ≤ p) (hD : 1 ≤ D) : p ≤ amplificationResource p D K 0 := by
+    (hp : 2 ≤ p) (hD : 1 ≤ D) : p ≤ aa p D K 0 := by
   have hpow := pow_le_pow_right₀ (show 1 ≤ 2 + p by linarith) hD
   simp only [pow_one] at hpow
   change p ≤ (2 + p) ^ D
   linarith
 theorem amplificationResource_parameter_le {p : ℝ} {D K : ℕ}
     (hp : 2 ≤ p) (hD : 1 ≤ D) (hK : 1 ≤ K) (j : ℕ) :
-    p ≤ amplificationResource p D K j :=
+    p ≤ aa p D K j :=
   (amplificationResource_parameter_le_zero hp hD).trans
     (amplificationResource_zero_le hp hD hK j)
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 theorem amplificationFinalCost_one_le {p : ℝ} {D K : ℕ}
     (hp : 2 ≤ p) (hD : 1 ≤ D) (hK : 1 ≤ K) (E j : ℕ) :
-    1 ≤ (2 + amplificationResource p D K j) ^ E := by
+    1 ≤ (2 + aa p D K j) ^ E := by
   apply one_le_pow₀
-  have h := amplificationResource_ge_two hp hD hK j
+  have h := bp hp hD hK j
   linarith
 theorem amplificationFinalCost_add_two_le {p : ℝ} {D K E : ℕ}
     (hp : 2 ≤ p) (hD : 1 ≤ D) (hK : 1 ≤ K) (hE : 1 ≤ E) (j : ℕ) :
-    amplificationResource p D K j + 2 ≤ (2 + amplificationResource p D K j) ^ E := by
-  have h := amplificationResource_ge_two hp hD hK j
+    aa p D K j + 2 ≤ (2 + aa p D K j) ^ E := by
+  have h := bp hp hD hK j
   have hpow := pow_le_pow_right₀
-    (show 1 ≤ 2 + amplificationResource p D K j by linarith) hE
+    (show 1 ≤ 2 + aa p D K j by linarith) hE
   simpa only [pow_one, add_comm] using hpow
 theorem amplificationFinalCost_resource_le {p : ℝ} {D K E : ℕ}
     (hp : 2 ≤ p) (hD : 1 ≤ D) (hK : 1 ≤ K) (hE : 1 ≤ E) (j : ℕ) :
-    amplificationResource p D K j ≤ (2 + amplificationResource p D K j) ^ E := by
+    aa p D K j ≤ (2 + aa p D K j) ^ E := by
   have h := amplificationFinalCost_add_two_le hp hD hK hE j
   linarith
 theorem amplificationFinalCost_pos {p : ℝ} {D K : ℕ}
     (hp : 2 ≤ p) (hD : 1 ≤ D) (hK : 1 ≤ K) (E j : ℕ) :
-    0 < (2 + amplificationResource p D K j) ^ E :=
+    0 < (2 + aa p D K j) ^ E :=
   zero_lt_one.trans_le (amplificationFinalCost_one_le hp hD hK E j)
-end Erdos3
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
 open scoped BigOperators
-namespace Erdos3
+namespace Zz
 variable {H : Type*} [AddCommGroup H] [Fintype H]
 theorem mul_star_re_eq_norm_sq (z : ℂ) : (z * star z).re = ‖z‖ ^ 2 := by
   change (z * (starRingEnd ℂ) z).re = ‖z‖ ^ 2
   rw [Complex.mul_conj, Complex.ofReal_re, Complex.normSq_eq_norm_sq]
-end Erdos3
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
 open scoped BigOperators
-namespace Erdos3
+namespace Zz
 theorem rpow_sub_rpow_ge_tangent {u v θ : ℝ} (hu : 0 < u) (hv : 0 ≤ v)
     (hθ0 : 0 ≤ θ) (hθ1 : θ ≤ 1) :
     θ * u ^ (θ - 1) * (u - v) ≤ u ^ θ - v ^ θ := by
@@ -286,10 +287,10 @@ theorem rpow_sub_rpow_ge_tangent {u v θ : ℝ} (hu : 0 < u) (hv : 0 ≤ v)
     θ * (u ^ θ / u) * (u - v) =
         u ^ θ - u ^ θ * (1 + θ * (v / u - 1)) := by field_simp; ring
     _ ≤ _ := sub_le_sub_left hscaled _
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 theorem concave_power_drop {p p' β ν c : ℝ} (hp : 0 < p) (hp' : 0 ≤ p')
     (hβ0 : 0 ≤ β) (hβ1 : β ≤ 1) (hdrop : p' ≤ p - c * p ^ ν) :
     β * c * p ^ (β + ν - 1) ≤ p ^ β - p' ^ β := by
@@ -301,15 +302,15 @@ theorem concave_power_drop {p p' β ν c : ℝ} (hp : 0 < p) (hp' : 0 ≤ p')
     _ ≤ β * p ^ (β - 1) * (p - p') :=
       mul_le_mul_of_nonneg_left (by linarith) (mul_nonneg hβ0 (Real.rpow_nonneg hp.le _))
     _ ≤ _ := htangent
-end Erdos3
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 theorem subquadratic_rank_exponents {K q : ℝ} (hK : 2 ≤ K)
     (hq : 1 ≤ q) (hq2 : q < 2) :
     let t := levelCoefficient K
@@ -318,8 +319,8 @@ theorem subquadratic_rank_exponents {K q : ℝ} (hK : 2 ≤ K)
     let β := 1 - (ν - μ) / 2
     0 < t ∧ 0 < ν ∧ 0 ≤ μ ∧ μ < ν ∧ 1 / 4 < β ∧ β < 1 ∧ μ < β + ν - 1 := by
   dsimp only
-  have ht := levelCoefficient_pos (show 1 < K by linarith)
-  obtain ⟨hν, hνq⟩ := gainExponent_pos_le_quarter hK
+  have ht := db (show 1 < K by linarith)
+  obtain ⟨hν, hνq⟩ := bu hK
   have hμ : 0 ≤ levelCoefficient K * Real.log q :=
     mul_nonneg ht.le (Real.log_nonneg hq)
   have hμν : levelCoefficient K * Real.log q < gainExponent K := by
@@ -336,16 +337,16 @@ theorem density_invariant_with_general_loss {p p' L L' A C₀ loss β ν c : ℝ
   have hpotential := mul_le_mul_of_nonneg_left
     (concave_power_drop hp hp' hβ0 hβ1 hdrop) hA
   linarith
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 open Filter
-theorem eventually_rpow_log_le {μ δ A B : ℝ}
+theorem eg {μ δ A B : ℝ}
     (hgap : μ < δ) (hA : 0 < A) (hB : 0 < B) :
     ∀ᶠ p : ℝ in atTop, B * p ^ μ * Real.log (2 + p) ≤ A * p ^ δ := by
   have heps : 0 < A / (2 * B) := div_pos hA (by positivity)
-  have hsmall := (isLittleO_log_rpow_atTop (sub_pos.mpr hgap)).bound heps
+  have hsmall := (isLittleO_log_rpow_atTop (sub_pos.2 hgap)).bound heps
   filter_upwards [hsmall, eventually_ge_atTop (2 : ℝ)] with p hsmall hp
   have hp0 : 0 < p := by linarith
   have hlog0 : 0 ≤ Real.log p := Real.log_nonneg (by linarith)
@@ -370,24 +371,24 @@ theorem eventually_rpow_log_le {μ δ A B : ℝ}
       calc
         _ = A * (p ^ μ * p ^ (δ - μ)) := by field_simp
         _ = _ := by rw [hpow]
-end Erdos3
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 open scoped NNReal
-structure TriangularSlots (d : ℕ) where
+structure Ww (d : ℕ) where
   center : (Fin d → ℝ) → Fin d → ℝ
   lower : ∀ i x y, (∀ j, j < i → x j = y j) → center x i = center y i
-namespace TriangularSlots
+namespace Ww
 variable {d : ℕ}
-def residual (A : TriangularSlots d) (b : Fin d → ℤ) : Fin d → ℝ :=
+def residual (A : Ww d) (b : Fin d → ℤ) : Fin d → ℝ :=
   fun i => (b i : ℝ) - A.center (fun j => (b j : ℝ)) i
-theorem integer_unique (A : TriangularSlots d) {b c : Fin d → ℤ} {r t : ℝ}
+theorem integer_unique (A : Ww d) {b c : Fin d → ℤ} {r t : ℝ}
     (hgap : r + t < 1)
     (hb : ∀ i, |A.residual b i| ≤ r) (hc : ∀ i, |A.residual c i| ≤ t) : b = c := by
   have hall : ∀ n : ℕ, ∀ i : Fin d, i.val = n → b i = c i := by
@@ -406,47 +407,47 @@ theorem integer_unique (A : TriangularSlots d) {b c : Fin d → ℤ} {r t : ℝ}
       have habs : |((b i - c i : ℤ) : ℝ)| < 1 := by
         rw [heq]
         exact (abs_sub _ _).trans_lt ((add_le_add (hb i) (hc i)).trans_lt hgap)
-      have hl : (-1 : ℤ) < b i - c i := by exact_mod_cast (abs_lt.mp habs).1
-      have hr : b i - c i < (1 : ℤ) := by exact_mod_cast (abs_lt.mp habs).2
+      have hl : (-1 : ℤ) < b i - c i := by exact_mod_cast (abs_lt.1 habs).1
+      have hr : b i - c i < (1 : ℤ) := by exact_mod_cast (abs_lt.1 habs).2
       omega
   exact funext (fun i => hall i.val i rfl)
-end TriangularSlots
-structure PatchKernel (d : ℕ) where
+end Ww
+structure Ss (d : ℕ) where
   value : (Fin d → ℝ) → ℝ
   nonneg : ∀ x, 0 ≤ value x
   le_one : ∀ x, value x ≤ 1
   support : ∀ x, value x ≠ 0 → ∀ i, |x i| ≤ 1 / 4
   lip : ℝ≥0
   lipschitz : LipschitzWith lip value
-namespace TriangularSlots
-variable {d : ℕ} (A : TriangularSlots d) (Φ : PatchKernel d)
+namespace Ww
+variable {d : ℕ} (A : Ww d) (Φ : Ss d)
 theorem contributing_unique {b c : Fin d → ℤ}
     (hb : Φ.value (A.residual b) ≠ 0) (hc : Φ.value (A.residual c) ≠ 0) : b = c :=
   A.integer_unique (by norm_num) (Φ.support _ hb) (Φ.support _ hc)
 noncomputable def patchValue : ℝ := ∑' b : Fin d → ℤ, Φ.value (A.residual b)
-theorem patchValue_eq_of_nonzero {b : Fin d → ℤ} (hb : Φ.value (A.residual b) ≠ 0) :
+theorem dj {b : Fin d → ℤ} (hb : Φ.value (A.residual b) ≠ 0) :
     A.patchValue Φ = Φ.value (A.residual b) := by
   apply tsum_eq_single b
   intro c hcb
   by_contra hc
   exact hcb (A.contributing_unique Φ hc hb)
-theorem patchValue_eq_zero (h : ∀ b : Fin d → ℤ, Φ.value (A.residual b) = 0) :
+theorem bq (h : ∀ b : Fin d → ℤ, Φ.value (A.residual b) = 0) :
     A.patchValue Φ = 0 := by
   simp only [patchValue, h, tsum_zero]
-theorem patchValue_eq_at_residual {b : Fin d → ℤ}
+theorem ca {b : Fin d → ℤ}
     (hb : ∀ i, |A.residual b i| ≤ 1 / 4) :
     A.patchValue Φ = Φ.value (A.residual b) := by
   apply tsum_eq_single b
   intro c hcb
   by_contra hc
   exact hcb (A.integer_unique (by norm_num) (Φ.support _ hc) hb)
-theorem patchValue_dist_le (Ψ : PatchKernel d) {δ : ℝ} (hδ : 0 ≤ δ)
+theorem patchValue_dist_le (Ψ : Ss d) {δ : ℝ} (hδ : 0 ≤ δ)
     (herror : ∀ z, dist (Φ.value z) (Ψ.value z) ≤ δ) :
     dist (A.patchValue Φ) (A.patchValue Ψ) ≤ δ := by
   by_cases h : ∃ b : Fin d → ℤ, Φ.value (A.residual b) ≠ 0 ∨ Ψ.value (A.residual b) ≠ 0
   · obtain ⟨b, hb⟩ := h
     have hres : ∀ i, |A.residual b i| ≤ 1 / 4 := hb.elim (Φ.support _) (Ψ.support _)
-    rw [A.patchValue_eq_at_residual Φ hres, A.patchValue_eq_at_residual Ψ hres]
+    rw [A.ca Φ hres, A.ca Ψ hres]
     exact herror _
   · have hΦ : ∀ b, Φ.value (A.residual b) = 0 := by
       intro b
@@ -456,38 +457,38 @@ theorem patchValue_dist_le (Ψ : PatchKernel d) {δ : ℝ} (hδ : 0 ≤ δ)
       intro b
       by_contra hb
       exact h ⟨b, Or.inr hb⟩
-    rw [A.patchValue_eq_zero Φ hΦ, A.patchValue_eq_zero Ψ hΨ, dist_self]
+    rw [A.bq Φ hΦ, A.bq Ψ hΨ, dist_self]
     exact hδ
 theorem patchValue_mem_Icc : A.patchValue Φ ∈ Set.Icc (0 : ℝ) 1 := by
   by_cases h : ∃ b : Fin d → ℤ, Φ.value (A.residual b) ≠ 0
   · obtain ⟨b, hb⟩ := h
-    rw [A.patchValue_eq_of_nonzero Φ hb]
+    rw [A.dj Φ hb]
     exact ⟨Φ.nonneg _, Φ.le_one _⟩
   · have hz : ∀ b : Fin d → ℤ, Φ.value (A.residual b) = 0 := by simpa using h
-    rw [A.patchValue_eq_zero Φ hz]
+    rw [A.bq Φ hz]
     exact ⟨le_rfl, zero_le_one⟩
-end TriangularSlots
-end Erdos3
+end Ww
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 variable {D E : ℕ}
-def slotPrefix {R : Type*} (x : Fin (D + E) → R) : Fin D → R :=
+def au {R : Type*} (x : Fin (D + E) → R) : Fin D → R :=
   fun i => x (i.castAdd E)
-def slotSuffix {R : Type*} (x : Fin (D + E) → R) : Fin E → R :=
+def cq {R : Type*} (x : Fin (D + E) → R) : Fin E → R :=
   fun i => x (i.natAdd D)
 @[simp] theorem slotPrefix_append {R : Type*} (b : Fin D → R) (c : Fin E → R) :
-    slotPrefix (Fin.append b c) = b := by ext i; simp [slotPrefix]
+    au (Fin.append b c) = b := by ext i; simp [au]
 @[simp] theorem slotSuffix_append {R : Type*} (b : Fin D → R) (c : Fin E → R) :
-    slotSuffix (Fin.append b c) = c := by ext i; simp [slotSuffix]
-theorem append_slotPrefix_slotSuffix {R : Type*} (x : Fin (D + E) → R) :
-    Fin.append (slotPrefix x) (slotSuffix x) = x := by
+    cq (Fin.append b c) = c := by ext i; simp [cq]
+theorem bo {R : Type*} (x : Fin (D + E) → R) :
+    Fin.append (au x) (cq x) = x := by
   ext i
-  refine Fin.addCases (fun j => ?_) (fun j => ?_) i <;> simp [slotPrefix, slotSuffix]
-namespace TriangularSlots
-def append (A : TriangularSlots D) (B : (Fin D → ℝ) → TriangularSlots E) :
-    TriangularSlots (D + E) where
-  center x := Fin.append (A.center (slotPrefix x)) ((B (slotPrefix x)).center (slotSuffix x))
+  refine Fin.addCases (fun j => ?_) (fun j => ?_) i <;> simp [au, cq]
+namespace Ww
+def append (A : Ww D) (B : (Fin D → ℝ) → Ww E) :
+    Ww (D + E) where
+  center x := Fin.append (A.center (au x)) ((B (au x)).center (cq x))
   lower i := by
     refine Fin.addCases (fun j => ?_) (fun j => ?_) i
     · intro x y hxy
@@ -497,41 +498,41 @@ def append (A : TriangularSlots D) (B : (Fin D → ℝ) → TriangularSlots E) :
       exact hxy (k.castAdd E) (by simpa only [Fin.lt_def, Fin.val_castAdd] using hkj)
     · intro x y hxy
       simp only [Fin.append_right]
-      have hp : slotPrefix x = slotPrefix y := by
+      have hp : au x = au y := by
         ext k
         exact hxy (k.castAdd E) (by simp only [Fin.lt_def, Fin.val_castAdd, Fin.val_natAdd]; omega)
       rw [hp]
-      apply (B (slotPrefix y)).lower
+      apply (B (au y)).lower
       intro k hkj
       exact hxy (k.natAdd D) (by simpa only [Fin.lt_def, Fin.val_natAdd, Nat.add_lt_add_iff_left] using hkj)
-theorem append_residual (A : TriangularSlots D) (B : (Fin D → ℝ) → TriangularSlots E)
+theorem append_residual (A : Ww D) (B : (Fin D → ℝ) → Ww E)
     (b : Fin D → ℤ) (c : Fin E → ℤ) :
     (A.append B).residual (Fin.append b c) =
       Fin.append (A.residual b) ((B (fun i => (b i : ℝ))).residual c) := by
-  have hp : slotPrefix (D := D) (E := E) (fun j => ((Fin.append b c j : ℤ) : ℝ)) =
-      fun i => (b i : ℝ) := by ext i; simp [slotPrefix]
-  have hs : slotSuffix (D := D) (E := E) (fun j => ((Fin.append b c j : ℤ) : ℝ)) =
-      fun i => (c i : ℝ) := by ext i; simp [slotSuffix]
+  have hp : au (D := D) (E := E) (fun j => ((Fin.append b c j : ℤ) : ℝ)) =
+      fun i => (b i : ℝ) := by ext i; simp [au]
+  have hs : cq (D := D) (E := E) (fun j => ((Fin.append b c j : ℤ) : ℝ)) =
+      fun i => (c i : ℝ) := by ext i; simp [cq]
   ext i
   refine Fin.addCases (fun j => ?_) (fun j => ?_) i <;>
     simp [residual, append, hp, hs]
-end TriangularSlots
+end Ww
 theorem dist_append_same_left_le (z : Fin D → ℝ) (x y : Fin E → ℝ) :
     dist (Fin.append z x) (Fin.append z y) ≤ dist x y := by
-  apply (dist_pi_le_iff dist_nonneg).mpr
+  apply (dist_pi_le_iff dist_nonneg).2
   intro i
   refine Fin.addCases (fun j => ?_) (fun j => ?_) i
   · simp
   · simpa only [Fin.append_right] using dist_le_pi_dist x y j
 theorem dist_append_same_right_le (x y : Fin D → ℝ) (z : Fin E → ℝ) :
     dist (Fin.append x z) (Fin.append y z) ≤ dist x y := by
-  apply (dist_pi_le_iff dist_nonneg).mpr
+  apply (dist_pi_le_iff dist_nonneg).2
   intro i
   refine Fin.addCases (fun j => ?_) (fun j => ?_) i
   · simpa only [Fin.append_left] using dist_le_pi_dist x y j
   · simp
-namespace PatchKernel
-def freeze (Φ : PatchKernel (D + E)) (z : Fin D → ℝ) : PatchKernel E where
+namespace Ss
+def freeze (Φ : Ss (D + E)) (z : Fin D → ℝ) : Ss E where
   value y := Φ.value (Fin.append z y)
   nonneg y := Φ.nonneg _
   le_one y := Φ.le_one _
@@ -540,62 +541,62 @@ def freeze (Φ : PatchKernel (D + E)) (z : Fin D → ℝ) : PatchKernel E where
   lipschitz := LipschitzWith.of_dist_le_mul (fun x y =>
     (Φ.lipschitz.dist_le_mul _ _).trans
       (mul_le_mul_of_nonneg_left (dist_append_same_left_le z x y) Φ.lip.coe_nonneg))
-theorem freeze_value_dist_le (Φ : PatchKernel (D + E)) (x y : Fin D → ℝ)
+theorem freeze_value_dist_le (Φ : Ss (D + E)) (x y : Fin D → ℝ)
     (z : Fin E → ℝ) :
     dist ((Φ.freeze x).value z) ((Φ.freeze y).value z) ≤ Φ.lip * dist x y :=
   (Φ.lipschitz.dist_le_mul _ _).trans
     (mul_le_mul_of_nonneg_left (dist_append_same_right_le x y z) Φ.lip.coe_nonneg)
-end PatchKernel
-end Erdos3
+end Ss
+end Zz
 end
 section
-namespace Erdos3
-namespace TriangularSlots
+namespace Zz
+namespace Ww
 variable {D E : ℕ}
-theorem patchValue_freeze_dist_le (A : TriangularSlots E) (Φ : PatchKernel (D + E))
+theorem patchValue_freeze_dist_le (A : Ww E) (Φ : Ss (D + E))
     (x y : Fin D → ℝ) :
     dist (A.patchValue (Φ.freeze x)) (A.patchValue (Φ.freeze y)) ≤ Φ.lip * dist x y :=
   A.patchValue_dist_le _ _ (mul_nonneg Φ.lip.coe_nonneg dist_nonneg)
     (Φ.freeze_value_dist_le x y)
-theorem contributing_prefix_eq (A : TriangularSlots D)
-    (B : (Fin D → ℝ) → TriangularSlots E) (Φ : PatchKernel (D + E))
+theorem contributing_prefix_eq (A : Ww D)
+    (B : (Fin D → ℝ) → Ww E) (Φ : Ss (D + E))
     (b : Fin D → ℤ) (hb : ∀ i, |A.residual b i| ≤ 1 / 3)
     {v : Fin (D + E) → ℤ} (hv : Φ.value ((A.append B).residual v) ≠ 0) :
-    slotPrefix v = b := by
-  have hr := A.append_residual B (slotPrefix v) (slotSuffix v)
-  rw [append_slotPrefix_slotSuffix] at hr
-  have hp : ∀ i, |A.residual (slotPrefix v) i| ≤ 1 / 4 := by
+    au v = b := by
+  have hr := A.append_residual B (au v) (cq v)
+  rw [bo] at hr
+  have hp : ∀ i, |A.residual (au v) i| ≤ 1 / 4 := by
     intro i
     have h := Φ.support _ hv (i.castAdd E)
     simpa only [hr, Fin.append_left] using h
   exact A.integer_unique (by norm_num) hp hb
-theorem patchValue_append_eq (A : TriangularSlots D)
-    (B : (Fin D → ℝ) → TriangularSlots E) (Φ : PatchKernel (D + E))
+theorem patchValue_append_eq (A : Ww D)
+    (B : (Fin D → ℝ) → Ww E) (Φ : Ss (D + E))
     (b : Fin D → ℤ) (hb : ∀ i, |A.residual b i| ≤ 1 / 3) :
     (A.append B).patchValue Φ =
       (B (fun i => (b i : ℝ))).patchValue (Φ.freeze (A.residual b)) := by
   by_cases h : ∃ v : Fin (D + E) → ℤ, Φ.value ((A.append B).residual v) ≠ 0
   · obtain ⟨v, hv⟩ := h
     have hp := A.contributing_prefix_eq B Φ b hb hv
-    have hvform : Fin.append b (slotSuffix v) = v := by
-      rw [← hp, append_slotPrefix_slotSuffix]
+    have hvform : Fin.append b (cq v) = v := by
+      rw [← hp, bo]
     have heq : Φ.value ((A.append B).residual v) =
-        (Φ.freeze (A.residual b)).value ((B (fun i => (b i : ℝ))).residual (slotSuffix v)) := by
+        (Φ.freeze (A.residual b)).value ((B (fun i => (b i : ℝ))).residual (cq v)) := by
       rw [← hvform, A.append_residual]
       simp only [slotSuffix_append]
       rfl
-    rw [(A.append B).patchValue_eq_of_nonzero Φ hv,
-      (B (fun i => (b i : ℝ))).patchValue_eq_of_nonzero _ (by rwa [← heq]), heq]
+    rw [(A.append B).dj Φ hv,
+      (B (fun i => (b i : ℝ))).dj _ (by rwa [← heq]), heq]
   · have hz : ∀ v, Φ.value ((A.append B).residual v) = 0 := by simpa using h
     have ht : ∀ c, (Φ.freeze (A.residual b)).value
         ((B (fun i => (b i : ℝ))).residual c) = 0 := by
       intro c
       have heq := hz (Fin.append b c)
-      simpa only [A.append_residual, PatchKernel.freeze] using heq
-    rw [(A.append B).patchValue_eq_zero Φ hz,
-      (B (fun i => (b i : ℝ))).patchValue_eq_zero _ ht]
-theorem patchValue_freeze_prefix (A : TriangularSlots D)
-    (B : (Fin D → ℝ) → TriangularSlots E) (Φ : PatchKernel (D + E))
+      simpa only [A.append_residual, Ss.freeze] using heq
+    rw [(A.append B).bq Φ hz,
+      (B (fun i => (b i : ℝ))).bq _ ht]
+theorem patchValue_freeze_prefix (A : Ww D)
+    (B : (Fin D → ℝ) → Ww E) (Φ : Ss (D + E))
     (b : Fin D → ℤ) (z : Fin D → ℝ) {ε : ℝ}
     (hz : ∀ i, |z i| ≤ 1 / 4) (hε : ε < 1 / 12)
     (hclose : dist (A.residual b) z ≤ ε) :
@@ -611,20 +612,20 @@ theorem patchValue_freeze_prefix (A : TriangularSlots D)
   rw [A.patchValue_append_eq B Φ b hb]
   exact (patchValue_freeze_dist_le _ Φ _ _).trans
     (mul_le_mul_of_nonneg_left hclose Φ.lip.coe_nonneg)
-end TriangularSlots
-end Erdos3
+end Ww
+end Zz
 end
 section
-namespace Erdos3.TriangularSlots
+namespace Zz.Ww
 variable {D E d : ℕ}
-theorem ext {A B : TriangularSlots d}
+theorem ext {A B : Ww d}
     (h : ∀ x i, A.center x i = B.center x i) : A = B := by
   have hc : A.center = B.center := funext (fun x => funext (h x))
   cases A
   cases B
   cases hc
   rfl
-def takePrefix (A : TriangularSlots (D + E)) : TriangularSlots D where
+def bx (A : Ww (D + E)) : Ww D where
   center x i := A.center (Fin.append x 0) (i.castAdd E)
   lower i x y hxy := by
     apply A.lower
@@ -634,7 +635,7 @@ def takePrefix (A : TriangularSlots (D + E)) : TriangularSlots D where
       apply hxy
       simpa only [Fin.lt_def, Fin.val_castAdd] using hj
     · simp only [Fin.append_right]
-def dropPrefix (A : TriangularSlots (D + E)) (b : Fin D → ℝ) : TriangularSlots E where
+def dropPrefix (A : Ww (D + E)) (b : Fin D → ℝ) : Ww E where
   center x i := A.center (Fin.append b x) (i.natAdd D)
   lower i x y hxy := by
     apply A.lower
@@ -644,43 +645,43 @@ def dropPrefix (A : TriangularSlots (D + E)) (b : Fin D → ℝ) : TriangularSlo
     · simp only [Fin.append_right]
       apply hxy
       simpa only [Fin.lt_def, Fin.val_natAdd, Nat.add_lt_add_iff_left] using hj
-theorem append_take_drop (A : TriangularSlots (D + E)) :
-    A.takePrefix.append A.dropPrefix = A := by
+theorem append_take_drop (A : Ww (D + E)) :
+    A.bx.append A.dropPrefix = A := by
   apply ext
   intro x i
   refine Fin.addCases (fun j => ?_) (fun j => ?_) i
-  · simp only [append, takePrefix, Fin.append_left]
+  · simp only [append, bx, Fin.append_left]
     apply A.lower
     intro k
     refine Fin.addCases (fun l hk => ?_) (fun l hk => ?_) k
-    · simp [slotPrefix]
+    · simp [au]
     · have hbad : D + l.val < j.val := by simpa only [Fin.lt_def, Fin.val_natAdd, Fin.val_castAdd] using hk
       omega
-  · simp only [append, dropPrefix, Fin.append_right, append_slotPrefix_slotSuffix]
-theorem takePrefix_residual (A : TriangularSlots (D + E)) (v : Fin (D + E) → ℤ) :
-    A.takePrefix.residual (slotPrefix v) = slotPrefix (A.residual v) := by
-  have h := A.takePrefix.append_residual A.dropPrefix (slotPrefix v) (slotSuffix v)
-  rw [append_take_drop, append_slotPrefix_slotSuffix] at h
-  have hp := congrArg slotPrefix h
+  · simp only [append, dropPrefix, Fin.append_right, bo]
+theorem takePrefix_residual (A : Ww (D + E)) (v : Fin (D + E) → ℤ) :
+    A.bx.residual (au v) = au (A.residual v) := by
+  have h := A.bx.append_residual A.dropPrefix (au v) (cq v)
+  rw [append_take_drop, bo] at h
+  have hp := congrArg au h
   simpa only [slotPrefix_append] using hp.symm
-end Erdos3.TriangularSlots
+end Zz.Ww
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
-namespace TriangularSlots
+namespace Zz
+namespace Ww
 variable {D : ℕ}
 noncomputable def affineBlock (M : Matrix (Fin D) (Fin D) ℝ)
-    (hM : ∀ i j, i ≤ j → M i j = 0) (P : Fin D → ℝ) : TriangularSlots D where
+    (hM : ∀ i j, i ≤ j → M i j = 0) (P : Fin D → ℝ) : Ww D where
   center x := P + M.mulVec (x - P)
   lower i x y hxy := by
     simp only [Pi.add_apply, Matrix.mulVec, dotProduct]
     congr 1
-    apply Finset.sum_congr rfl
+    apply sum_congr rfl
     intro j _
     by_cases hji : j < i
     · simp only [Pi.sub_apply, hxy j hji]
@@ -692,37 +693,37 @@ theorem affineBlock_residual (M : Matrix (Fin D) (Fin D) ℝ)
   ext i
   simp only [residual, affineBlock, Pi.sub_apply, Pi.add_apply]
   ring
-end TriangularSlots
-def shiftedIntegerBlock {T : Type*} {D : ℕ} (I : T → Fin D → ℤ)
+end Ww
+def bj {T : Type*} {D : ℕ} (I : T → Fin D → ℤ)
     (t₀ : T) (b₀ : Fin D → ℤ) (t : T) : Fin D → ℤ := b₀ + I t - I t₀
 theorem affine_residual_shift_identity {T : Type*} {D : ℕ}
     (M : Matrix (Fin D) (Fin D) ℝ) (hM : ∀ i j, i ≤ j → M i j = 0)
     (P : T → Fin D → ℝ) (I : T → Fin D → ℤ) (t₀ t : T) (b₀ : Fin D → ℤ) :
-    (TriangularSlots.affineBlock M hM (P t)).residual (shiftedIntegerBlock I t₀ b₀ t) -
-      (TriangularSlots.affineBlock M hM (P t₀)).residual b₀ =
+    (Ww.affineBlock M hM (P t)).residual (bj I t₀ b₀ t) -
+      (Ww.affineBlock M hM (P t₀)).residual b₀ =
     -(1 - M).mulVec ((P t - fun i => (I t i : ℝ)) - (P t₀ - fun i => (I t₀ i : ℝ))) := by
-  rw [TriangularSlots.affineBlock_residual, TriangularSlots.affineBlock_residual,
+  rw [Ww.affineBlock_residual, Ww.affineBlock_residual,
     ← Matrix.mulVec_sub, ← Matrix.mulVec_neg]
   congr 1
   ext i
-  simp only [shiftedIntegerBlock, Pi.add_apply, Pi.sub_apply, Pi.neg_apply, Int.cast_sub, Int.cast_add]
+  simp only [bj, Pi.add_apply, Pi.sub_apply, Pi.neg_apply, Int.cast_sub, Int.cast_add]
   ring
 theorem affine_residual_shift_dist {T : Type*} {D : ℕ}
     (M : Matrix (Fin D) (Fin D) ℝ) (hM : ∀ i j, i ≤ j → M i j = 0)
     (P : T → Fin D → ℝ) (I : T → Fin D → ℤ) (t₀ t : T) (b₀ : Fin D → ℤ) :
-    dist ((TriangularSlots.affineBlock M hM (P t)).residual (shiftedIntegerBlock I t₀ b₀ t))
-      ((TriangularSlots.affineBlock M hM (P t₀)).residual b₀) =
+    dist ((Ww.affineBlock M hM (P t)).residual (bj I t₀ b₀ t))
+      ((Ww.affineBlock M hM (P t₀)).residual b₀) =
     ‖(1 - M).mulVec ((P t - fun i => (I t i : ℝ)) - (P t₀ - fun i => (I t₀ i : ℝ)))‖ := by
   rw [dist_eq_norm, affine_residual_shift_identity, norm_neg]
-end Erdos3
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 open MvPolynomial
 open scoped Pointwise
 variable {σ R : Type*} [CommRing R]
@@ -730,7 +731,7 @@ noncomputable def weightedSupportLE (w : σ → ℕ) (d : ℕ) : Submodule R (Mv
   MvPolynomial.restrictSupport R {α | Finsupp.weight w α ≤ d}
 theorem weightedSupportLE_monomial (w : σ → ℕ) (α : σ →₀ ℕ) (r : R) :
     monomial α r ∈ weightedSupportLE w (Finsupp.weight w α) := by
-  apply (monomial_mem_restrictSupport R).mpr
+  apply (monomial_mem_restrictSupport R).2
   left
   change Finsupp.weight w α ≤ Finsupp.weight w α
   exact le_rfl
@@ -739,22 +740,22 @@ theorem weightedSupportLE_mul {w : σ → ℕ} {d e : ℕ} {p q : MvPolynomial �
     p * q ∈ weightedSupportLE w (d + e) := by
   classical
   intro α hα
-  obtain ⟨β, hβ, γ, hγ, rfl⟩ := Finset.mem_add.mp (MvPolynomial.support_mul p q hα)
+  obtain ⟨β, hβ, γ, hγ, rfl⟩ := mem_add.1 (MvPolynomial.support_mul p q hα)
   exact (map_add (Finsupp.weight w) β γ).trans_le (Nat.add_le_add (hp hβ) (hq hγ))
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 open MvPolynomial
 open scoped BigOperators
 variable {σ τ R : Type*} [CommRing R]
 theorem weightedSupportLE_mono {w : σ → ℕ} {d e : ℕ} {p : MvPolynomial σ R}
     (hde : d ≤ e) (hp : p ∈ weightedSupportLE w d) : p ∈ weightedSupportLE w e :=
   fun _ h => (hp h).trans hde
-theorem weightedSupportLE_C (w : σ → ℕ) (d : ℕ) (r : R) :
+theorem bi (w : σ → ℕ) (d : ℕ) (r : R) :
     C r ∈ weightedSupportLE w d := by
-  exact (monomial_mem_restrictSupport R).mpr (Or.inl (by simp))
-theorem weightedSupportLE_X (w : σ → ℕ) (i : σ) :
+  exact (monomial_mem_restrictSupport R).2 (Or.inl (by simp))
+theorem bh (w : σ → ℕ) (i : σ) :
     (X i : MvPolynomial σ R) ∈ weightedSupportLE w (w i) := by
   simpa only [X, Finsupp.weight_single, one_smul] using
     weightedSupportLE_monomial w (Finsupp.single i 1) (1 : R)
@@ -762,7 +763,7 @@ theorem weightedSupportLE_pow {w : σ → ℕ} {d : ℕ} {p : MvPolynomial σ R}
     (hp : p ∈ weightedSupportLE w d) (n : ℕ) :
     p ^ n ∈ weightedSupportLE w (n * d) := by
   induction n with
-  | zero => simpa using weightedSupportLE_C w 0 (1 : R)
+  | zero => simpa using bi w 0 (1 : R)
   | succ n ih =>
     simpa only [pow_succ, Nat.succ_mul] using weightedSupportLE_mul ih hp
 theorem weightedSupportLE_prod {ι : Type*} (s : Finset ι) (w : σ → ℕ)
@@ -771,11 +772,11 @@ theorem weightedSupportLE_prod {ι : Type*} (s : Finset ι) (w : σ → ℕ)
     (∏ i ∈ s, f i) ∈ weightedSupportLE w (∑ i ∈ s, d i) := by
   classical
   induction s using Finset.induction_on with
-  | empty => simpa using weightedSupportLE_C w 0 (1 : R)
+  | empty => simpa using bi w 0 (1 : R)
   | @insert i s hi ih =>
-    rw [Finset.prod_insert hi, Finset.sum_insert hi]
-    exact weightedSupportLE_mul (hf i (Finset.mem_insert_self _ _))
-      (ih (fun j hj => hf j (Finset.mem_insert_of_mem hj)))
+    rw [prod_insert hi, sum_insert hi]
+    exact weightedSupportLE_mul (hf i (mem_insert_self _ _))
+      (ih (fun j hj => hf j (mem_insert_of_mem hj)))
 theorem weightedSupportLE_aeval_monomial (w : σ → ℕ) (v : τ → ℕ)
     (f : σ → MvPolynomial τ R) (hf : ∀ i, f i ∈ weightedSupportLE v (w i))
     (α : σ →₀ ℕ) (r : R) :
@@ -788,8 +789,8 @@ theorem weightedSupportLE_aeval_monomial (w : σ → ℕ) (v : τ → ℕ)
     simp only [Finsupp.weight_apply, Finsupp.sum, nsmul_eq_mul, Nat.cast_id]
   rw [hweight] at hprod
   simpa only [zero_add, MvPolynomial.algebraMap_eq, Finsupp.prod] using
-    weightedSupportLE_mul (weightedSupportLE_C v 0 r) hprod
-theorem weightedSupportLE_aeval (w : σ → ℕ) (v : τ → ℕ)
+    weightedSupportLE_mul (bi v 0 r) hprod
+theorem bc (w : σ → ℕ) (v : τ → ℕ)
     (f : σ → MvPolynomial τ R) (hf : ∀ i, f i ∈ weightedSupportLE v (w i))
     {p : MvPolynomial σ R} {d : ℕ} (hp : p ∈ weightedSupportLE w d) :
     aeval (R := R) f p ∈ weightedSupportLE v d := by
@@ -798,73 +799,73 @@ theorem weightedSupportLE_aeval (w : σ → ℕ) (v : τ → ℕ)
   apply (weightedSupportLE v d).sum_mem
   intro α hα
   exact weightedSupportLE_mono (hp hα) (weightedSupportLE_aeval_monomial w v f hf α _)
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 open MvPolynomial
 open scoped BigOperators
 variable {σ τ R : Type*} [CommRing R]
-def lowestSlotWeight (h : ℕ) : σ ⊕ τ → ℕ := Sum.elim (fun _ => 1) (fun _ => h)
+def aw (h : ℕ) : σ ⊕ τ → ℕ := Sum.elim (fun _ => 1) (fun _ => h)
 theorem exponent_eq_single_of_lowest_slot {h : ℕ} (hh : 0 < h)
     {α : (σ ⊕ τ) →₀ ℕ}
-    (hα : Finsupp.weight (lowestSlotWeight h) α ≤ h)
+    (hα : Finsupp.weight (aw h) α ≤ h)
     {j : τ} (hj : α (Sum.inr j) ≠ 0) : α = Finsupp.single (Sum.inr j) 1 := by
   classical
-  have hw := Finsupp.weight_sub_single_add (w := lowestSlotWeight (σ := σ) (τ := τ) h) hj
-  have hz : Finsupp.weight (lowestSlotWeight h) (α - Finsupp.single (Sum.inr j) 1) = 0 := by
+  have hw := Finsupp.weight_sub_single_add (w := aw (σ := σ) (τ := τ) h) hj
+  have hz : Finsupp.weight (aw h) (α - Finsupp.single (Sum.inr j) 1) = 0 := by
     change _ + h = _ at hw
     omega
   have hzero : α - Finsupp.single (Sum.inr j) 1 = 0 := by
     ext v
-    have hv : lowestSlotWeight (σ := σ) (τ := τ) h v ≠ 0 := by
-      cases v <;> simp [lowestSlotWeight, hh.ne']
-    have hle := Finsupp.le_weight (lowestSlotWeight h) hv (α - Finsupp.single (Sum.inr j) 1)
+    have hv : aw (σ := σ) (τ := τ) h v ≠ 0 := by
+      cases v <;> simp [aw, hh.ne']
+    have hle := Finsupp.le_weight (aw h) hv (α - Finsupp.single (Sum.inr j) 1)
     rw [hz] at hle
     exact Nat.eq_zero_of_le_zero hle
   have heq := Finsupp.sub_add_single_one_cancel hj
   rw [hzero, zero_add] at heq
   exact heq.symm
-def SlotAffine [Fintype τ] (h : ℕ) (p : MvPolynomial (σ ⊕ τ) R) : Prop :=
+def cm [Fintype τ] (h : ℕ) (p : MvPolynomial (σ ⊕ τ) R) : Prop :=
   ∃ (C₀ : MvPolynomial σ R) (m : τ → R),
     C₀ ∈ weightedSupportLE (fun _ : σ => 1) h ∧
     ∀ (t : σ → R) (x : τ → R),
       aeval (Sum.elim t x) p = aeval t C₀ + ∑ j, m j * x j
-namespace SlotAffine
+namespace cm
 variable [Fintype τ] {h : ℕ}
-theorem zero : SlotAffine (σ := σ) (τ := τ) (R := R) h 0 := by
+theorem zero : cm (σ := σ) (τ := τ) (R := R) h 0 := by
   refine ⟨0, 0, (weightedSupportLE _ _).zero_mem, ?_⟩
   intro t x
   simp
 theorem add {p q : MvPolynomial (σ ⊕ τ) R}
-    (hp : SlotAffine h p) (hq : SlotAffine h q) : SlotAffine h (p + q) := by
+    (hp : cm h p) (hq : cm h q) : cm h (p + q) := by
   obtain ⟨Cp, mp, hCp, heqp⟩ := hp
   obtain ⟨Cq, mq, hCq, heqq⟩ := hq
   refine ⟨Cp + Cq, mp + mq, (weightedSupportLE _ _).add_mem hCp hCq, ?_⟩
   intro t x
-  simp only [map_add, heqp, heqq, Pi.add_apply, add_mul, Finset.sum_add_distrib]
+  simp only [map_add, heqp, heqq, Pi.add_apply, add_mul, sum_add_distrib]
   abel
 theorem of_monomial {α : (σ ⊕ τ) →₀ ℕ} (c : R) (hh : 0 < h)
-    (hα : Finsupp.weight (lowestSlotWeight h) α ≤ h) :
-    SlotAffine h (monomial α c) := by
+    (hα : Finsupp.weight (aw h) α ≤ h) :
+    cm h (monomial α c) := by
   classical
   by_cases hslots : ∀ j : τ, α (Sum.inr j) = 0
   · let C₀ : MvPolynomial σ R :=
       aeval (Sum.elim X (fun _ : τ => 0)) (monomial α c)
     have hC : C₀ ∈ weightedSupportLE (fun _ : σ => 1) h := by
-      apply weightedSupportLE_aeval (lowestSlotWeight h) (fun _ : σ => 1)
+      apply bc (aw h) (fun _ : σ => 1)
       · intro v
         cases v with
-        | inl a => exact weightedSupportLE_X _ a
+        | inl a => exact bh _ a
         | inr j => exact (weightedSupportLE _ _).zero_mem
       · exact weightedSupportLE_mono hα (weightedSupportLE_monomial _ _ _)
     refine ⟨C₀, 0, hC, ?_⟩
     intro t x
-    simp only [Pi.zero_apply, zero_mul, Finset.sum_const_zero, add_zero, C₀,
+    simp only [Pi.zero_apply, zero_mul, sum_const_zero, add_zero, C₀,
       MvPolynomial.comp_aeval_apply]
     simp only [aeval_monomial]
     congr 1
-    apply Finset.prod_congr rfl
+    apply prod_congr rfl
     intro v hv
     cases v with
     | inl a => simp
@@ -875,48 +876,48 @@ theorem of_monomial {α : (σ ⊕ τ) →₀ ℕ} (c : R) (hh : 0 < h)
     refine ⟨0, Pi.single j c, (weightedSupportLE _ _).zero_mem, ?_⟩
     intro t x
     simp [aeval_monomial, Pi.single_apply]
-end SlotAffine
+end cm
 theorem slotAffine_of_weightedSupport [Fintype τ] {h : ℕ} (hh : 0 < h)
     {p : MvPolynomial (σ ⊕ τ) R}
-    (hp : p ∈ weightedSupportLE (lowestSlotWeight h) h) : SlotAffine h p := by
+    (hp : p ∈ weightedSupportLE (aw h) h) : cm h p := by
   classical
   have hsum (s : Finset ((σ ⊕ τ) →₀ ℕ))
-      (hs : ∀ α ∈ s, Finsupp.weight (lowestSlotWeight h) α ≤ h) :
-      SlotAffine h (∑ α ∈ s, monomial α (p.coeff α)) := by
+      (hs : ∀ α ∈ s, Finsupp.weight (aw h) α ≤ h) :
+      cm h (∑ α ∈ s, monomial α (p.coeff α)) := by
     induction s using Finset.induction_on with
-    | empty => simpa using (SlotAffine.zero (σ := σ) (τ := τ) (R := R) (h := h))
+    | empty => simpa using (cm.zero (σ := σ) (τ := τ) (R := R) (h := h))
     | @insert α s hnot ih =>
-      rw [Finset.sum_insert hnot]
-      exact (SlotAffine.of_monomial _ hh (hs α (Finset.mem_insert_self _ _))).add
-        (ih (fun β hβ => hs β (Finset.mem_insert_of_mem hβ)))
+      rw [sum_insert hnot]
+      exact (cm.of_monomial _ hh (hs α (mem_insert_self _ _))).add
+        (ih (fun β hβ => hs β (mem_insert_of_mem hβ)))
   simpa only [p.support_sum_monomial_coeff] using hsum p.support hp
-end Erdos3
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 open MvPolynomial
-def earlierSlot {d : ℕ} (i : Fin d) (j : Fin i.val) : Fin d :=
+def ai {d : ℕ} (i : Fin d) (j : Fin i.val) : Fin d :=
   ⟨j.val, lt_trans j.isLt i.isLt⟩
-def patchVariableWeight {σ : Type*} {d : ℕ} (w : Fin d → ℕ) (i : Fin d) :
-    σ ⊕ Fin i.val → ℕ := Sum.elim (fun _ => 1) (fun j => w (earlierSlot i j))
-structure PolynomialSlots (σ : Type*) (d : ℕ) (w : Fin d → ℕ) where
+def av {σ : Type*} {d : ℕ} (w : Fin d → ℕ) (i : Fin d) :
+    σ ⊕ Fin i.val → ℕ := Sum.elim (fun _ => 1) (fun j => w (ai i j))
+structure Vv (σ : Type*) (d : ℕ) (w : Fin d → ℕ) where
   center : (i : Fin d) → MvPolynomial (σ ⊕ Fin i.val) ℝ
-  degree : ∀ i, center i ∈ weightedSupportLE (patchVariableWeight w i) (w i)
-namespace PolynomialSlots
+  degree : ∀ i, center i ∈ weightedSupportLE (av w i) (w i)
+namespace Vv
 variable {σ : Type*} {d D E : ℕ} {w : Fin d → ℕ}
-noncomputable def slots (A : PolynomialSlots σ d w) (t : σ → ℝ) : TriangularSlots d where
-  center x i := aeval (Sum.elim t (fun j => x (earlierSlot i j))) (A.center i)
+noncomputable def slots (A : Vv σ d w) (t : σ → ℝ) : Ww d where
+  center x i := aeval (Sum.elim t (fun j => x (ai i j))) (A.center i)
   lower i x y hxy := by
     apply congrArg (fun f : σ ⊕ Fin i.val → ℝ => aeval f (A.center i))
     funext v
     cases v with
     | inl a => rfl
-    | inr j => exact hxy (earlierSlot i j) (by simpa only [Fin.lt_def, earlierSlot] using j.isLt)
+    | inr j => exact hxy (ai i j) (by simpa only [Fin.lt_def, ai] using j.isLt)
 noncomputable def prefixSubstitution (I : Fin D → MvPolynomial σ ℝ) (i : Fin E) :
     σ ⊕ Fin (D + i.val) → MvPolynomial (σ ⊕ Fin i.val) ℝ :=
   Sum.elim (fun a => X (Sum.inl a))
@@ -927,31 +928,31 @@ theorem prefixSubstitution_degree {w : Fin (D + E) → ℕ}
     (hI : ∀ j, I j ∈ weightedSupportLE (fun _ : σ => 1) (w (j.castAdd E)))
     (i : Fin E) (v : σ ⊕ Fin (D + i.val)) :
     prefixSubstitution I i v ∈
-      weightedSupportLE (patchVariableWeight (fun j => w (j.natAdd D)) i)
-        (patchVariableWeight w (i.natAdd D) v) := by
+      weightedSupportLE (av (fun j => w (j.natAdd D)) i)
+        (av w (i.natAdd D) v) := by
   cases v with
-  | inl a => exact weightedSupportLE_X _ (Sum.inl a)
+  | inl a => exact bh _ (Sum.inl a)
   | inr j =>
     refine Fin.addCases (fun k => ?_) (fun k => ?_) j
     · simp only [prefixSubstitution, Sum.elim_inr, Fin.addCases_left]
-      apply weightedSupportLE_aeval (fun _ : σ => 1)
-        (patchVariableWeight (fun j => w (j.natAdd D)) i)
+      apply bc (fun _ : σ => 1)
+        (av (fun j => w (j.natAdd D)) i)
         (fun a => (X (Sum.inl a) : MvPolynomial (σ ⊕ Fin i.val) ℝ))
       · intro a
-        exact weightedSupportLE_X _ (Sum.inl a)
+        exact bh _ (Sum.inl a)
       · exact hI k
     · simp only [prefixSubstitution, Sum.elim_inr, Fin.addCases_right]
-      exact weightedSupportLE_X (R := ℝ)
-        (patchVariableWeight (fun j => w (j.natAdd D)) i) (Sum.inr k)
+      exact bh (R := ℝ)
+        (av (fun j => w (j.natAdd D)) i) (Sum.inr k)
 noncomputable def freezePrefix {w : Fin (D + E) → ℕ}
-    (A : PolynomialSlots σ (D + E) w) (I : Fin D → MvPolynomial σ ℝ)
+    (A : Vv σ (D + E) w) (I : Fin D → MvPolynomial σ ℝ)
     (hI : ∀ j, I j ∈ weightedSupportLE (fun _ : σ => 1) (w (j.castAdd E))) :
-    PolynomialSlots σ E (fun j => w (j.natAdd D)) where
+    Vv σ E (fun j => w (j.natAdd D)) where
   center i := aeval (prefixSubstitution I i) (A.center (i.natAdd D))
-  degree i := weightedSupportLE_aeval _ _ _ (prefixSubstitution_degree I hI i)
+  degree i := bc _ _ _ (prefixSubstitution_degree I hI i)
     (A.degree (i.natAdd D))
 theorem freezePrefix_center_eval {w : Fin (D + E) → ℕ}
-    (A : PolynomialSlots σ (D + E) w) (I : Fin D → MvPolynomial σ ℝ)
+    (A : Vv σ (D + E) w) (I : Fin D → MvPolynomial σ ℝ)
     (hI : ∀ j, I j ∈ weightedSupportLE (fun _ : σ => 1) (w (j.castAdd E)))
     (t : σ → ℝ) (x : Fin E → ℝ) (i : Fin E) :
     ((A.freezePrefix I hI).slots t).center x i =
@@ -964,34 +965,34 @@ theorem freezePrefix_center_eval {w : Fin (D + E) → ℕ}
   | inr j =>
     refine Fin.addCases (fun k => ?_) (fun k => ?_) j
     · simp only [prefixSubstitution, Sum.elim_inr, Fin.addCases_left]
-      change aeval (Sum.elim t (fun j => x (earlierSlot i j)))
+      change aeval (Sum.elim t (fun j => x (ai i j)))
         (aeval (fun a => (X (Sum.inl a) : MvPolynomial (σ ⊕ Fin i.val) ℝ)) (I k)) =
         Fin.append (fun j => aeval t (I j)) x (k.castAdd E)
       rw [MvPolynomial.comp_aeval_apply, Fin.append_left]
       simp only [aeval_X, Sum.elim_inl]
     · simp only [prefixSubstitution, Sum.elim_inr, Fin.addCases_right]
-      change aeval (Sum.elim t (fun j => x (earlierSlot i j)))
+      change aeval (Sum.elim t (fun j => x (ai i j)))
         (X (Sum.inr k) : MvPolynomial (σ ⊕ Fin i.val) ℝ) =
-        Fin.append (fun j => aeval t (I j)) x ((earlierSlot i k).natAdd D)
+        Fin.append (fun j => aeval t (I j)) x ((ai i k).natAdd D)
       simp only [aeval_X, Sum.elim_inr, Fin.append_right]
-end PolynomialSlots
-structure PolynomialPatch (σ : Type*) (s d : ℕ) where
+end Vv
+structure Xx (σ : Type*) (s d : ℕ) where
   weight : Fin d → ℕ
   weight_pos : ∀ i, 1 ≤ weight i
   weight_le : ∀ i, weight i ≤ s
   weight_mono : Monotone weight
-  form : PolynomialSlots σ d weight
-  kernel : PatchKernel d
-namespace PolynomialPatch
+  form : Vv σ d weight
+  kernel : Ss d
+namespace Xx
 variable {σ : Type*} {s d D E : ℕ}
-noncomputable def value (A : PolynomialPatch σ s d) (t : σ → ℝ) : ℝ :=
+noncomputable def value (A : Xx σ s d) (t : σ → ℝ) : ℝ :=
   (A.form.slots t).patchValue A.kernel
-theorem value_mem_Icc (A : PolynomialPatch σ s d) (t : σ → ℝ) :
+theorem value_mem_Icc (A : Xx σ s d) (t : σ → ℝ) :
     A.value t ∈ Set.Icc (0 : ℝ) 1 := (A.form.slots t).patchValue_mem_Icc A.kernel
-noncomputable def freezePrefix (A : PolynomialPatch σ s (D + E))
+noncomputable def freezePrefix (A : Xx σ s (D + E))
     (I : Fin D → MvPolynomial σ ℝ)
     (hI : ∀ j, I j ∈ weightedSupportLE (fun _ : σ => 1) (A.weight (j.castAdd E)))
-    (z : Fin D → ℝ) : PolynomialPatch σ s E where
+    (z : Fin D → ℝ) : Xx σ s E where
   weight i := A.weight (i.natAdd D)
   weight_pos i := A.weight_pos _
   weight_le i := A.weight_le _
@@ -999,53 +1000,53 @@ noncomputable def freezePrefix (A : PolynomialPatch σ s (D + E))
     Nat.add_le_add_iff_left] using hij)
   form := A.form.freezePrefix I hI
   kernel := A.kernel.freeze z
-end PolynomialPatch
-end Erdos3
+end Xx
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 open MvPolynomial
-namespace PolynomialSlots
+namespace Vv
 theorem slots_freezePrefix {σ : Type*} {D E : ℕ} {w : Fin (D + E) → ℕ}
-    (A : PolynomialSlots σ (D + E) w) (I : Fin D → MvPolynomial σ ℝ)
+    (A : Vv σ (D + E) w) (I : Fin D → MvPolynomial σ ℝ)
     (hI : ∀ j, I j ∈ weightedSupportLE (fun _ : σ => 1) (w (j.castAdd E)))
     (t : σ → ℝ) :
     (A.freezePrefix I hI).slots t = (A.slots t).dropPrefix (fun j => aeval t (I j)) := by
-  apply TriangularSlots.ext
+  apply Ww.ext
   intro x i
   exact A.freezePrefix_center_eval I hI t x i
-end PolynomialSlots
-namespace PolynomialPatch
+end Vv
+namespace Xx
 variable {σ : Type*} {s D E : ℕ}
-theorem value_rank_zero (A : PolynomialPatch σ s 0) (t : σ → ℝ) :
+theorem value_rank_zero (A : Xx σ s 0) (t : σ → ℝ) :
     A.value t = A.kernel.value 0 := by
-  have h := (A.form.slots t).patchValue_eq_at_residual A.kernel
+  have h := (A.form.slots t).ca A.kernel
     (b := 0) (fun i => Fin.elim0 i)
   have hr : (A.form.slots t).residual 0 = 0 := Subsingleton.elim _ _
   simpa only [value, hr] using h
-theorem freezePrefix_value (A : PolynomialPatch σ s (D + E))
+theorem freezePrefix_value (A : Xx σ s (D + E))
     (I : Fin D → MvPolynomial σ ℝ)
     (hI : ∀ j, I j ∈ weightedSupportLE (fun _ : σ => 1) (A.weight (j.castAdd E)))
     (z : Fin D → ℝ) (t : σ → ℝ) :
     (A.freezePrefix I (by exact hI) z).value t =
       ((A.form.slots t).dropPrefix (fun j => aeval t (I j))).patchValue (A.kernel.freeze z) := by
   change ((A.form.freezePrefix I hI).slots t).patchValue _ = _
-  rw [PolynomialSlots.slots_freezePrefix]
+  rw [Vv.slots_freezePrefix]
   rfl
-theorem freezePrefix_error (A : PolynomialPatch σ s (D + E))
+theorem freezePrefix_error (A : Xx σ s (D + E))
     (I : Fin D → MvPolynomial σ ℝ)
     (hI : ∀ j, I j ∈ weightedSupportLE (fun _ : σ => 1) (A.weight (j.castAdd E)))
     (z : Fin D → ℝ) (t : σ → ℝ) (b : Fin D → ℤ) {ε : ℝ}
     (hint : ∀ j, aeval t (I j) = (b j : ℝ))
     (hz : ∀ i, |z i| ≤ 1 / 4) (hε : ε < 1 / 12)
-    (hclose : dist ((A.form.slots t).takePrefix.residual b) z ≤ ε) :
+    (hclose : dist ((A.form.slots t).bx.residual b) z ≤ ε) :
     dist (A.value t) ((A.freezePrefix I hI z).value t) ≤ A.kernel.lip * ε := by
-  have h := (A.form.slots t).takePrefix.patchValue_freeze_prefix
+  have h := (A.form.slots t).bx.patchValue_freeze_prefix
     (A.form.slots t).dropPrefix A.kernel b z hz hε hclose
-  rw [TriangularSlots.append_take_drop] at h
+  rw [Ww.append_take_drop] at h
   rw [freezePrefix_value, show (fun j => aeval t (I j)) = (fun j => (b j : ℝ)) from funext hint]
   exact h
-end PolynomialPatch
+end Xx
 noncomputable def shiftedParameterPolynomials {σ : Type*} {D : ℕ}
     (I : Fin D → MvPolynomial σ ℝ) (t₀ : σ → ℝ) (b₀ : Fin D → ℤ) :
     Fin D → MvPolynomial σ ℝ := fun i => C (b₀ i : ℝ) + I i - C (aeval t₀ (I i))
@@ -1056,8 +1057,8 @@ theorem shiftedParameterPolynomials_degree {σ : Type*} {D : ℕ}
     ∀ i, shiftedParameterPolynomials I t₀ b₀ i ∈ weightedSupportLE (fun _ : σ => 1) (w i) := by
   intro i
   exact (weightedSupportLE _ _).sub_mem
-    ((weightedSupportLE _ _).add_mem (weightedSupportLE_C _ _ _) (hI i))
-    (weightedSupportLE_C _ _ _)
+    ((weightedSupportLE _ _).add_mem (bi _ _ _) (hI i))
+    (bi _ _ _)
 theorem shiftedParameterPolynomials_eval {σ : Type*} {D : ℕ}
     (I : Fin D → MvPolynomial σ ℝ) (t₀ t : σ → ℝ) (b₀ : Fin D → ℤ) :
     ∀ i, aeval t (shiftedParameterPolynomials I t₀ b₀ i) =
@@ -1065,25 +1066,25 @@ theorem shiftedParameterPolynomials_eval {σ : Type*} {D : ℕ}
   intro i
   simp only [shiftedParameterPolynomials, map_add, map_sub, aeval_C,
     Algebra.algebraMap_self, RingHom.id_apply]
-namespace PolynomialPatch
+namespace Xx
 theorem exists_freeze_affine_layer {σ : Type*} {s D E : ℕ}
-    (A : PolynomialPatch σ s (D + E))
+    (A : Xx σ s (D + E))
     (M : Matrix (Fin D) (Fin D) ℝ) (hM : ∀ i j, i ≤ j → M i j = 0)
     (U : Set (σ → ℝ)) (P : (σ → ℝ) → Fin D → ℝ)
     (I : Fin D → MvPolynomial σ ℝ) (v : (σ → ℝ) → Fin D → ℤ)
     (hI : ∀ j, I j ∈ weightedSupportLE (fun _ : σ => 1) (A.weight (j.castAdd E)))
     (hint : ∀ t ∈ U, ∀ j, aeval t (I j) = (v t j : ℝ))
-    (hhead : ∀ t ∈ U, (A.form.slots t).takePrefix = TriangularSlots.affineBlock M hM (P t))
+    (hhead : ∀ t ∈ U, (A.form.slots t).bx = Ww.affineBlock M hM (P t))
     (t₀ : σ → ℝ) (ht₀ : t₀ ∈ U) (bref : Fin (D + E) → ℤ)
     (href : A.kernel.value ((A.form.slots t₀).residual bref) ≠ 0)
     {ε : ℝ} (hε : ε < 1 / 12)
     (hosc : ∀ t ∈ U, ‖(1 - M).mulVec
       ((P t - fun j => aeval t (I j)) - (P t₀ - fun j => aeval t₀ (I j)))‖ ≤ ε) :
-    ∃ F : PolynomialPatch σ s E, F.kernel.lip = A.kernel.lip ∧
+    ∃ F : Xx σ s E, F.kernel.lip = A.kernel.lip ∧
       (∀ i, F.weight i = A.weight (i.natAdd D)) ∧
       ∀ t ∈ U, dist (A.value t) (F.value t) ≤ A.kernel.lip * ε := by
-  let b₀ := slotPrefix bref
-  let z := (A.form.slots t₀).takePrefix.residual b₀
+  let b₀ := au bref
+  let z := (A.form.slots t₀).bx.residual b₀
   let J := shiftedParameterPolynomials I t₀ b₀
   have hJ : ∀ j, J j ∈ weightedSupportLE (fun _ : σ => 1) (A.weight (j.castAdd E)) :=
     shiftedParameterPolynomials_degree I t₀ b₀ _ hI
@@ -1091,24 +1092,24 @@ theorem exists_freeze_affine_layer {σ : Type*} {s D E : ℕ}
   have hz : ∀ i, |z i| ≤ 1 / 4 := by
     intro i
     have h := A.kernel.support _ href (i.castAdd E)
-    simpa only [z, b₀, TriangularSlots.takePrefix_residual, slotPrefix] using h
+    simpa only [z, b₀, Ww.takePrefix_residual, au] using h
   intro t ht
-  have hJvalue : ∀ j, aeval t (J j) = (shiftedIntegerBlock v t₀ b₀ t j : ℝ) := by
+  have hJvalue : ∀ j, aeval t (J j) = (bj v t₀ b₀ t j : ℝ) := by
     intro j
     simp only [J, shiftedParameterPolynomials_eval, hint t ht, hint t₀ ht₀,
-      shiftedIntegerBlock, Pi.add_apply, Pi.sub_apply, Int.cast_sub, Int.cast_add]
-  apply A.freezePrefix_error J hJ z t (shiftedIntegerBlock v t₀ b₀ t) hJvalue hz hε
-  change dist ((A.form.slots t).takePrefix.residual (shiftedIntegerBlock v t₀ b₀ t))
-    ((A.form.slots t₀).takePrefix.residual b₀) ≤ ε
+      bj, Pi.add_apply, Pi.sub_apply, Int.cast_sub, Int.cast_add]
+  apply A.freezePrefix_error J hJ z t (bj v t₀ b₀ t) hJvalue hz hε
+  change dist ((A.form.slots t).bx.residual (bj v t₀ b₀ t))
+    ((A.form.slots t₀).bx.residual b₀) ≤ ε
   rw [hhead t ht, hhead t₀ ht₀, affine_residual_shift_dist]
   simpa only [hint t ht, hint t₀ ht₀] using hosc t ht
-end PolynomialPatch
-end Erdos3
+end Xx
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 open MvPolynomial
-namespace PolynomialSlots
+namespace Vv
 variable {σ τ : Type*} {d : ℕ} {w : Fin d → ℕ}
 noncomputable def parameterSubstitution (f : σ → MvPolynomial τ ℝ) (i : Fin d) :
     σ ⊕ Fin i.val → MvPolynomial (τ ⊕ Fin i.val) ℝ :=
@@ -1117,23 +1118,23 @@ theorem parameterSubstitution_degree (f : σ → MvPolynomial τ ℝ)
     (hf : ∀ a, f a ∈ weightedSupportLE (fun _ : τ => 1) 1) (i : Fin d)
     (v : σ ⊕ Fin i.val) :
     parameterSubstitution f i v ∈
-      weightedSupportLE (patchVariableWeight (σ := τ) w i)
-        (patchVariableWeight (σ := σ) w i v) := by
+      weightedSupportLE (av (σ := τ) w i)
+        (av (σ := σ) w i v) := by
   cases v with
   | inl a =>
-    apply weightedSupportLE_aeval (fun _ : τ => 1) (patchVariableWeight w i)
+    apply bc (fun _ : τ => 1) (av w i)
     · intro b
-      exact weightedSupportLE_X _ (Sum.inl b)
+      exact bh _ (Sum.inl b)
     · exact hf a
-  | inr j => exact weightedSupportLE_X _ (Sum.inr j)
-noncomputable def reparam (A : PolynomialSlots σ d w) (f : σ → MvPolynomial τ ℝ)
-    (hf : ∀ a, f a ∈ weightedSupportLE (fun _ : τ => 1) 1) : PolynomialSlots τ d w where
+  | inr j => exact bh _ (Sum.inr j)
+noncomputable def reparam (A : Vv σ d w) (f : σ → MvPolynomial τ ℝ)
+    (hf : ∀ a, f a ∈ weightedSupportLE (fun _ : τ => 1) 1) : Vv τ d w where
   center i := aeval (parameterSubstitution f i) (A.center i)
-  degree i := weightedSupportLE_aeval _ _ _ (parameterSubstitution_degree f hf i) (A.degree i)
-theorem reparam_slots (A : PolynomialSlots σ d w) (f : σ → MvPolynomial τ ℝ)
+  degree i := bc _ _ _ (parameterSubstitution_degree f hf i) (A.degree i)
+theorem reparam_slots (A : Vv σ d w) (f : σ → MvPolynomial τ ℝ)
     (hf : ∀ a, f a ∈ weightedSupportLE (fun _ : τ => 1) 1) (t : τ → ℝ) :
     (A.reparam f hf).slots t = A.slots (fun a => aeval t (f a)) := by
-  apply TriangularSlots.ext
+  apply Ww.ext
   intro x i
   simp only [slots, reparam, MvPolynomial.comp_aeval_apply]
   apply congrArg (fun g : σ ⊕ Fin i.val → ℝ => aeval g (A.center i))
@@ -1142,46 +1143,46 @@ theorem reparam_slots (A : PolynomialSlots σ d w) (f : σ → MvPolynomial τ �
   | inl a =>
     simp only [parameterSubstitution, Sum.elim_inl, MvPolynomial.comp_aeval_apply, aeval_X]
   | inr j => simp [parameterSubstitution]
-end PolynomialSlots
-namespace PolynomialPatch
+end Vv
+namespace Xx
 variable {σ τ : Type*} {s d : ℕ}
-noncomputable def reparam (A : PolynomialPatch σ s d) (f : σ → MvPolynomial τ ℝ)
-    (hf : ∀ a, f a ∈ weightedSupportLE (fun _ : τ => 1) 1) : PolynomialPatch τ s d where
+noncomputable def reparam (A : Xx σ s d) (f : σ → MvPolynomial τ ℝ)
+    (hf : ∀ a, f a ∈ weightedSupportLE (fun _ : τ => 1) 1) : Xx τ s d where
   weight := A.weight
   weight_pos := A.weight_pos
   weight_le := A.weight_le
   weight_mono := A.weight_mono
   form := A.form.reparam f hf
   kernel := A.kernel
-theorem reparam_value (A : PolynomialPatch σ s d) (f : σ → MvPolynomial τ ℝ)
+theorem reparam_value (A : Xx σ s d) (f : σ → MvPolynomial τ ℝ)
     (hf : ∀ a, f a ∈ weightedSupportLE (fun _ : τ => 1) 1) (t : τ → ℝ) :
     (A.reparam f hf).value t = A.value (fun a => aeval t (f a)) := by
   change ((A.form.reparam f hf).slots t).patchValue A.kernel = _
-  rw [PolynomialSlots.reparam_slots]
+  rw [Vv.reparam_slots]
   rfl
 noncomputable def affineLineParameters (a q : σ → ℝ) : σ → MvPolynomial Unit ℝ :=
   fun i => C (a i) + q i • X ()
 theorem affineLineParameters_degree (a q : σ → ℝ) (i : σ) :
     affineLineParameters a q i ∈ weightedSupportLE (fun _ : Unit => 1) 1 :=
-  (weightedSupportLE _ _).add_mem (weightedSupportLE_C _ _ _)
-    ((weightedSupportLE _ _).smul_mem _ (weightedSupportLE_X _ ()))
-noncomputable def onAffineLine (A : PolynomialPatch σ s d) (a q : σ → ℝ) :
-    PolynomialPatch Unit s d := A.reparam (affineLineParameters a q) (affineLineParameters_degree a q)
-theorem onAffineLine_value (A : PolynomialPatch σ s d) (a q : σ → ℝ) (n : ℝ) :
+  (weightedSupportLE _ _).add_mem (bi _ _ _)
+    ((weightedSupportLE _ _).smul_mem _ (bh _ ()))
+noncomputable def onAffineLine (A : Xx σ s d) (a q : σ → ℝ) :
+    Xx Unit s d := A.reparam (affineLineParameters a q) (affineLineParameters_degree a q)
+theorem onAffineLine_value (A : Xx σ s d) (a q : σ → ℝ) (n : ℝ) :
     (A.onAffineLine a q).value (fun _ => n) = A.value (fun i => a i + q i * n) := by
   rw [onAffineLine, reparam_value]
   congr 1
   funext i
   simp [affineLineParameters]
-end PolynomialPatch
-end Erdos3
+end Xx
+end Zz
 end
 section
-namespace Erdos3
-namespace PolynomialPatch
+namespace Zz
+namespace Xx
 variable {σ : Type*} {s D E : ℕ}
 def constant (σ : Type*) (s : ℕ) (c : ℝ) (hc : c ∈ Set.Icc (0 : ℝ) 1) :
-    PolynomialPatch σ s 0 where
+    Xx σ s 0 where
   weight := Fin.elim0
   weight_pos := fun i => Fin.elim0 i
   weight_le := fun i => Fin.elim0 i
@@ -1196,20 +1197,20 @@ def constant (σ : Type*) (s : ℕ) (c : ℝ) (hc : c ∈ Set.Icc (0 : ℝ) 1) :
     lipschitz := LipschitzWith.const c }
 @[simp] theorem constant_value (c : ℝ) (hc : c ∈ Set.Icc (0 : ℝ) 1) (t : σ → ℝ) :
     (constant σ s c hc).value t = c := by
-  exact ((constant σ s c hc).form.slots t).patchValue_eq_at_residual (constant σ s c hc).kernel
+  exact ((constant σ s c hc).form.slots t).ca (constant σ s c hc).kernel
     (b := 0) (fun i => Fin.elim0 i)
 @[simp] theorem constant_lip (c : ℝ) (hc : c ∈ Set.Icc (0 : ℝ) 1) :
     (constant σ s c hc).kernel.lip = 0 := rfl
-end PolynomialPatch
-end Erdos3
+end Xx
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 theorem monotone_weight_layer {d h : ℕ} (w : Fin d → ℕ)
     (hmono : Monotone w) (hmin : ∀ i, h ≤ w i) :
     ∃ D ≤ d, (∀ i : Fin d, i.val < D → w i = h) ∧
@@ -1232,46 +1233,46 @@ theorem monotone_weight_layer {d h : ℕ} (w : Fin d → ℕ)
     · omega
     · have hwi := hmono (show (⟨D, hDd⟩ : Fin d) ≤ i from hi)
       omega
-end Erdos3
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
-theorem symmetricInterval_card (N : ℕ) :
-    (Finset.Icc (-(N : ℤ)) (N : ℤ)).card = 2 * N + 1 := by
+namespace Zz
+theorem ec (N : ℕ) :
+    (Icc (-(N : ℤ)) (N : ℤ)).card = 2 * N + 1 := by
   rw [Int.card_Icc]
   omega
 theorem symmetricInterval_sum_dilation (f : ℤ → ℝ) (hf : ∀ n, 0 ≤ f n)
     (a : ℤ) (ha : a ≠ 0) (H N : ℕ) (hsize : |(a : ℝ)| * H ≤ N) :
-    (∑ n ∈ Finset.Icc (-(H : ℤ)) (H : ℤ), f (a * n)) ≤
-      ∑ n ∈ Finset.Icc (-(N : ℤ)) (N : ℤ), f n := by
+    (∑ n ∈ Icc (-(H : ℤ)) (H : ℤ), f (a * n)) ≤
+      ∑ n ∈ Icc (-(N : ℤ)) (N : ℤ), f n := by
   classical
   have hsizeZ : |a| * (H : ℤ) ≤ (N : ℤ) := by exact_mod_cast hsize
   have hinj : Function.Injective (fun n : ℤ => a * n) := fun _ _ h => mul_left_cancel₀ ha h
-  have hsub : (Finset.Icc (-(H : ℤ)) (H : ℤ)).image (fun n => a * n) ⊆
-      Finset.Icc (-(N : ℤ)) (N : ℤ) := by
+  have hsub : (Icc (-(H : ℤ)) (H : ℤ)).image (fun n => a * n) ⊆
+      Icc (-(N : ℤ)) (N : ℤ) := by
     intro n hn
-    obtain ⟨m, hm, rfl⟩ := Finset.mem_image.mp hn
-    have hmabs : |m| ≤ (H : ℤ) := abs_le.mpr (Finset.mem_Icc.mp hm)
-    apply Finset.mem_Icc.mpr
-    apply abs_le.mp
+    obtain ⟨m, hm, rfl⟩ := mem_image.1 hn
+    have hmabs : |m| ≤ (H : ℤ) := abs_le.2 (mem_Icc.1 hm)
+    apply mem_Icc.2
+    apply abs_le.1
     rw [abs_mul]
     exact (mul_le_mul_of_nonneg_left hmabs (abs_nonneg a)).trans hsizeZ
-  rw [← Finset.sum_image (fun _ _ _ _ h => hinj h)]
-  exact Finset.sum_le_sum_of_subset_of_nonneg hsub (fun n _ _ => hf n)
-end Erdos3
+  rw [← sum_image (fun _ _ _ _ h => hinj h)]
+  exact sum_le_sum_of_subset_of_nonneg hsub (fun n _ _ => hf n)
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 open Module
 theorem gram_det_basis_change {ι E : Type*} [Fintype ι] [DecidableEq ι]
     [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDimensional ℝ E]
@@ -1289,15 +1290,15 @@ theorem gram_det_basis_change {ι E : Type*} [Fintype ι] [DecidableEq ι]
     simp [pow_two]
   rw [hd v, hd b, b.det_apply, ← o.toBasis.toMatrix_mul_toMatrix b v, Matrix.det_mul]
   ring
-end Erdos3
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 open Module
 theorem basis_inr_repr_zero_of_mem_inl_span
     {α β E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
@@ -1307,7 +1308,7 @@ theorem basis_inr_repr_zero_of_mem_inl_span
   classical
   have hle : Submodule.span ℝ (Set.range (fun i : α => b (Sum.inl i))) ≤
       LinearMap.ker (b.coord (Sum.inr j)) := by
-    apply Submodule.span_le.mpr
+    apply Submodule.span_le.2
     rintro x ⟨i, rfl⟩
     simp
   exact hle hx
@@ -1369,25 +1370,25 @@ theorem gram_det_orthogonal_block
         exact horth j i
       | inr j => rfl
   rw [← hgram, hblock, Matrix.det_fromBlocks_zero₂₁]
-end Erdos3
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
 open scoped BigOperators ComplexConjugate ENNReal Real
 open Finset Function MeasureTheory Set
-namespace Erdos3.CircleFourier
+namespace Zz.CircleFourier
 noncomputable section
 abbrev Circle := UnitAddCircle
-def integerDistance (x : Circle) : ℝ := ‖x‖
-theorem integerDistance_nonneg (x : Circle) : 0 ≤ integerDistance x := norm_nonneg x
+def al (x : Circle) : ℝ := ‖x‖
+theorem integerDistance_nonneg (x : Circle) : 0 ≤ al x := norm_nonneg x
 @[simp]
-theorem integerDistance_coe (x : ℝ) :
-    integerDistance (x : Circle) = |x - round x| := by
-  simp [integerDistance, UnitAddCircle.norm_eq]
+theorem dr (x : ℝ) :
+    al (x : Circle) = |x - round x| := by
+  simp [al, UnitAddCircle.norm_eq]
 def character (x : Circle) : ℂ := AddCircle.toCircle x
 @[simp]
 theorem character_zero : character 0 = 1 := by
@@ -1411,18 +1412,18 @@ theorem character_nsmul (n : ℕ) (x : Circle) : character (n • x) = character
 @[simp]
 theorem norm_character (x : Circle) : ‖character x‖ = 1 := by
   exact Circle.norm_coe _
-def geometricCharacterSum (N : ℕ) (x : Circle) : ℂ :=
+def bl (N : ℕ) (x : Circle) : ℂ :=
   ∑ n ∈ range N, character (n • x)
 theorem geometricCharacterSum_mul (N : ℕ) (x : Circle) :
-    geometricCharacterSum N x * (character x - 1) = character (N • x) - 1 := by
-  simp only [geometricCharacterSum, character_nsmul]
+    bl N x * (character x - 1) = character (N • x) - 1 := by
+  simp only [bl, character_nsmul]
   exact geom_sum_mul (character x) N
 theorem norm_character_sub_one_le_two (x : Circle) : ‖character x - 1‖ ≤ 2 := by
   calc
     ‖character x - 1‖ ≤ ‖character x‖ + ‖(1 : ℂ)‖ := norm_sub_le _ _
     _ = 2 := by norm_num
-theorem four_mul_integerDistance_le_norm_character_sub_one (x : Circle) :
-    4 * integerDistance x ≤ ‖character x - 1‖ := by
+theorem ct (x : Circle) :
+    4 * al x ≤ ‖character x - 1‖ := by
   obtain ⟨r, rfl⟩ := QuotientAddGroup.mk_surjective x
   let y : ℝ := r - round r
   have hyabs : |y| ≤ 1 / 2 := by
@@ -1446,7 +1447,7 @@ theorem four_mul_integerDistance_le_norm_character_sub_one (x : Circle) :
     congr 1
     push_cast
     ring
-  rw [integerDistance_coe]
+  rw [dr]
   change 4 * |y| ≤ _
   rw [hry, hcharacter, Complex.norm_exp_I_mul_ofReal_sub_one]
   change 4 * |y| ≤ |2 * Real.sin ((2 * π * y) / 2)|
@@ -1456,26 +1457,26 @@ theorem four_mul_integerDistance_le_norm_character_sub_one (x : Circle) :
     _ ≤ 2 * |Real.sin (π * y)| :=
       mul_le_mul_of_nonneg_left hsin (by norm_num)
     _ = 2 * |Real.sin ((2 * π * y) / 2)| := by ring_nf
-theorem two_mul_integerDistance_mul_norm_geometricCharacterSum_le_one
+theorem bz
     (N : ℕ) (x : Circle) :
-    2 * integerDistance x * ‖geometricCharacterSum N x‖ ≤ 1 := by
+    2 * al x * ‖bl N x‖ ≤ 1 := by
   have hprod :
-      ‖geometricCharacterSum N x‖ * ‖character x - 1‖ ≤ 2 := by
+      ‖bl N x‖ * ‖character x - 1‖ ≤ 2 := by
     rw [← norm_mul, geometricCharacterSum_mul]
     exact norm_character_sub_one_le_two _
-  have hden := four_mul_integerDistance_le_norm_character_sub_one x
-  have hnorm : 0 ≤ ‖geometricCharacterSum N x‖ := norm_nonneg _
+  have hden := ct x
+  have hnorm : 0 ≤ ‖bl N x‖ := norm_nonneg _
   nlinarith [mul_le_mul_of_nonneg_left hden hnorm]
 end
-end Erdos3.CircleFourier
+end Zz.CircleFourier
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
 noncomputable def latticeHyperplane (Λ : Submodule ℤ E) (f : E →ₗ[ℝ] ℝ) : Submodule ℤ f.ker :=
   ZLattice.comap ℝ Λ f.ker.subtype
@@ -1502,7 +1503,7 @@ theorem hyperplaneRetraction_coe (f : E →ₗ[ℝ] ℝ) (w : E) (hw : f w = 1) 
 theorem hyperplaneRetraction_on_kernel (f : E →ₗ[ℝ] ℝ) (w : E) (hw : f w = 1) (x : f.ker) :
     hyperplaneRetraction f w hw (x : E) = x := by
   apply Subtype.ext
-  simp only [hyperplaneRetraction_coe, LinearMap.mem_ker.mp x.property, zero_smul, sub_zero]
+  simp only [hyperplaneRetraction_coe, LinearMap.mem_ker.1 x.property, zero_smul, sub_zero]
 theorem hyperplaneRetraction_mem (Λ : Submodule ℤ E) (f : E →ₗ[ℝ] ℝ)
     (hint : ∀ x ∈ Λ, ∃ n : ℤ, f x = (n : ℝ))
     (w : E) (hwΛ : w ∈ Λ) (hw : f w = 1) (x : E) (hx : x ∈ Λ) :
@@ -1525,13 +1526,13 @@ theorem latticeHyperplane_span_top (Λ : Submodule ℤ E) (f : E →ₗ[ℝ] ℝ
     | zero => simpa only [map_zero] using S.zero_mem
     | add x y hx hy hpx hpy => simpa only [map_add] using S.add_mem hpx hpy
     | smul a x hx hpx => simpa only [map_smul] using S.smul_mem a hpx
-  apply top_le_iff.mp
+  apply top_le_iff.1
   intro x hx
   simpa only [hyperplaneRetraction_on_kernel] using hall (x : E)
 instance latticeHyperplane_discrete (Λ : Submodule ℤ E) [DiscreteTopology Λ]
     (f : E →ₗ[ℝ] ℝ) : DiscreteTopology (latticeHyperplane Λ f) :=
   ZLattice.comap_discreteTopology ℝ Λ (by fun_prop) Subtype.val_injective
-theorem latticeHyperplane_isZLattice (Λ : Submodule ℤ E) [DiscreteTopology Λ]
+theorem cl (Λ : Submodule ℤ E) [DiscreteTopology Λ]
     [IsZLattice ℝ Λ] (f : E →ₗ[ℝ] ℝ)
     (hint : ∀ x ∈ Λ, ∃ n : ℤ, f x = (n : ℝ))
     (w : E) (hwΛ : w ∈ Λ) (hw : f w = 1) :
@@ -1543,17 +1544,17 @@ theorem hyperplane_finrank [FiniteDimensional ℝ E] (f : E →ₗ[ℝ] ℝ)
     intro a
     exact ⟨a • w, by simp only [map_smul, hw, smul_eq_mul, mul_one]⟩
   have h := f.finrank_range_add_finrank_ker
-  rw [LinearMap.range_eq_top.mpr hsurj, finrank_top, Module.finrank_self] at h
+  rw [LinearMap.range_eq_top.2 hsurj, finrank_top, Module.finrank_self] at h
   omega
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
 noncomputable def integralLatticeValue (Λ : Submodule ℤ E) (f : E →ₗ[ℝ] ℝ)
     (hint : ∀ x ∈ Λ, ∃ n : ℤ, f x = (n : ℝ)) (x : Λ) : ℤ :=
   (hint x x.property).choose
-theorem integralLatticeValue_cast (Λ : Submodule ℤ E) (f : E →ₗ[ℝ] ℝ)
+theorem cy (Λ : Submodule ℤ E) (f : E →ₗ[ℝ] ℝ)
     (hint : ∀ x ∈ Λ, ∃ n : ℤ, f x = (n : ℝ)) (x : Λ) :
     (integralLatticeValue Λ f hint x : ℝ) = f (x : E) :=
   (hint x x.property).choose_spec.symm
@@ -1562,23 +1563,23 @@ noncomputable def integralLatticeCoordinate (Λ : Submodule ℤ E) (f : E →ₗ
   toFun := integralLatticeValue Λ f hint
   map_add' x y := by
     apply Int.cast_injective (α := ℝ)
-    simp only [Int.cast_add, integralLatticeValue_cast, Submodule.coe_add, map_add]
+    simp only [Int.cast_add, cy, Submodule.coe_add, map_add]
   map_smul' a x := by
     apply Int.cast_injective (α := ℝ)
-    simp only [integralLatticeValue_cast, Submodule.coe_smul, map_zsmul, RingHom.id_apply,
+    simp only [cy, Submodule.coe_smul, map_zsmul, RingHom.id_apply,
       smul_eq_mul, Int.cast_mul, zsmul_eq_mul]
-theorem integralLatticeCoordinate_cast (Λ : Submodule ℤ E) (f : E →ₗ[ℝ] ℝ)
+theorem ax (Λ : Submodule ℤ E) (f : E →ₗ[ℝ] ℝ)
     (hint : ∀ x ∈ Λ, ∃ n : ℤ, f x = (n : ℝ)) (x : Λ) :
     (integralLatticeCoordinate Λ f hint x : ℝ) = f (x : E) :=
-  integralLatticeValue_cast Λ f hint x
-end Erdos3
+  cy Λ f hint x
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 open Filter
 open scoped Topology
 variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensional ℝ E]
-theorem lattice_gaussian_summable (Λ : Submodule ℤ E) [DiscreteTopology Λ]
+theorem ae (Λ : Submodule ℤ E) [DiscreteTopology Λ]
     {t : ℝ} (ht : 0 < t) (x : E) :
     Summable (fun m : Λ => Real.exp (-Real.pi * t * ‖x - (m : E)‖ ^ 2)) := by
   let r : ℝ := -(Module.finrank ℤ Λ : ℝ) - 1
@@ -1601,22 +1602,22 @@ theorem latticeGaussianMass_nonneg (Λ : Submodule ℤ E) (t : ℝ) (x : E) :
     0 ≤ latticeGaussianMass Λ t x := tsum_nonneg (fun _ => (Real.exp_pos _).le)
 theorem latticeGaussianMass_pos (Λ : Submodule ℤ E) [DiscreteTopology Λ]
     {t : ℝ} (ht : 0 < t) (x : E) : 0 < latticeGaussianMass Λ t x := by
-  have h := (lattice_gaussian_summable Λ ht x).le_tsum (0 : Λ) (fun _ _ => (Real.exp_pos _).le)
+  have h := (ae Λ ht x).le_tsum (0 : Λ) (fun _ _ => (Real.exp_pos _).le)
   exact (Real.exp_pos _).trans_le h
 omit [NormedSpace ℝ E] [FiniteDimensional ℝ E] in
-theorem latticeGaussianMass_add_lattice (Λ : Submodule ℤ E) (t : ℝ) (x : E) (v : Λ) :
+theorem dn (Λ : Submodule ℤ E) (t : ℝ) (x : E) (v : Λ) :
     latticeGaussianMass Λ t (x + (v : E)) = latticeGaussianMass Λ t x := by
   have h := (Equiv.addRight v).tsum_eq (fun m : Λ => Real.exp (-Real.pi * t * ‖x + (v : E) - (m : E)‖ ^ 2))
   simpa only [latticeGaussianMass, Equiv.coe_addRight, Submodule.coe_add, add_sub_add_right_eq_sub] using h.symm
 omit [NormedSpace ℝ E] [FiniteDimensional ℝ E] in
 theorem latticeGaussianMass_eq_of_sub_mem (Λ : Submodule ℤ E) (t : ℝ) {x y : E}
     (hxy : x - y ∈ Λ) : latticeGaussianMass Λ t x = latticeGaussianMass Λ t y := by
-  have h := latticeGaussianMass_add_lattice Λ t y ⟨x - y, hxy⟩
+  have h := dn Λ t y ⟨x - y, hxy⟩
   simpa only [add_sub_cancel] using h
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
 noncomputable def latticeHyperplaneRetraction (Λ : Submodule ℤ E) (f : E →ₗ[ℝ] ℝ)
     (hint : ∀ x ∈ Λ, ∃ n : ℤ, f x = (n : ℝ))
@@ -1636,11 +1637,11 @@ noncomputable def latticeHyperplaneSplit (Λ : Submodule ℤ E) (f : E →ₗ[�
     Λ ≃ₗ[ℤ] (latticeHyperplane Λ f × ℤ) :=
   { (latticeHyperplaneRetraction Λ f hint w hwΛ hw).prod (integralLatticeCoordinate Λ f hint) with
     invFun y := ⟨((y.1 : f.ker) : E) + y.2 • w,
-      Λ.add_mem ((mem_latticeHyperplane Λ f (y.1 : f.ker)).mp y.1.property) (Λ.smul_mem y.2 hwΛ)⟩
+      Λ.add_mem ((mem_latticeHyperplane Λ f (y.1 : f.ker)).1 y.1.property) (Λ.smul_mem y.2 hwΛ)⟩
     left_inv x := by
       apply Subtype.ext
       change (x : E) - f (x : E) • w + integralLatticeCoordinate Λ f hint x • w = (x : E)
-      rw [← Int.cast_smul_eq_zsmul ℝ, integralLatticeCoordinate_cast]
+      rw [← Int.cast_smul_eq_zsmul ℝ, ax]
       exact sub_add_cancel _ _
     right_inv y := by
       apply Prod.ext
@@ -1654,20 +1655,20 @@ noncomputable def latticeHyperplaneSplit (Λ : Submodule ℤ E) (f : E →ₗ[�
         exact add_sub_cancel_right _ _
       · apply Int.cast_injective (α := ℝ)
         change (integralLatticeCoordinate Λ f hint _ : ℝ) = (y.2 : ℝ)
-        rw [integralLatticeCoordinate_cast]
+        rw [ax]
         change f (((y.1 : f.ker) : E) + y.2 • w) = (y.2 : ℝ)
         have hy : f ((y.1 : f.ker) : E) = 0 := (y.1 : f.ker).property
         simp only [map_add, map_zsmul, hy, hw, zero_add, zsmul_eq_mul, mul_one] }
-theorem latticeHyperplaneSplit_symm_coe (Λ : Submodule ℤ E) (f : E →ₗ[ℝ] ℝ)
+theorem dm (Λ : Submodule ℤ E) (f : E →ₗ[ℝ] ℝ)
     (hint : ∀ x ∈ Λ, ∃ n : ℤ, f x = (n : ℝ))
     (w : E) (hwΛ : w ∈ Λ) (hw : f w = 1) (y : latticeHyperplane Λ f × ℤ) :
     ((latticeHyperplaneSplit Λ f hint w hwΛ hw).symm y : E) =
       ((y.1 : f.ker) : E) + y.2 • w := rfl
 
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 theorem integer_functional_image_generator {M : Type*} [AddCommGroup M] [Module ℤ M]
     (f : M →ₗ[ℤ] ℤ) (hf : f ≠ 0) :
     ∃ (m : ℤ) (w : M), m ≠ 0 ∧ f w = m ∧ ∀ x, ∃ n : ℤ, f x = n * m := by
@@ -1677,11 +1678,11 @@ theorem integer_functional_image_generator {M : Type*} [AddCommGroup M] [Module 
   have hm : m ≠ 0 := by
     intro hm
     have hz : f.range = ⊥ := by rw [← hspan, hm]; simp
-    exact hf (LinearMap.range_eq_bot.mp hz)
+    exact hf (LinearMap.range_eq_bot.1 hz)
   refine ⟨m, w, hm, hw, ?_⟩
   intro x
   have hx : f x ∈ Submodule.span ℤ {m} := by rw [hspan]; exact ⟨x, rfl⟩
-  obtain ⟨n, hn⟩ := Submodule.mem_span_singleton.mp hx
+  obtain ⟨n, hn⟩ := Submodule.mem_span_singleton.1 hx
   exact ⟨n, (by simpa only [smul_eq_mul] using hn.symm)⟩
 variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
 theorem integralLatticeCoordinate_ne_zero (Λ : Submodule ℤ E) (f : E →ₗ[ℝ] ℝ)
@@ -1692,7 +1693,7 @@ theorem integralLatticeCoordinate_ne_zero (Λ : Submodule ℤ E) (f : E →ₗ[�
   apply hf
   apply LinearMap.ext_on hspan
   intro x hx
-  have h := integralLatticeCoordinate_cast Λ f hint ⟨x, hx⟩
+  have h := ax Λ f hint ⟨x, hx⟩
   rw [hz, LinearMap.zero_apply, Int.cast_zero] at h
   exact h.symm
 theorem exists_primitive_lattice_functional (Λ : Submodule ℤ E) (f : E →ₗ[ℝ] ℝ)
@@ -1707,7 +1708,7 @@ theorem exists_primitive_lattice_functional (Λ : Submodule ℤ E) (f : E →ₗ
   have hmR : (m : ℝ) ≠ 0 := by exact_mod_cast hm
   have hg (x : E) : g x = f x / m := by simp only [g, LinearMap.smul_apply, smul_eq_mul, div_eq_mul_inv, mul_comm]
   have hfw : f (w : E) = (m : ℝ) := by
-    rw [← integralLatticeCoordinate_cast Λ f hint w, hw]
+    rw [← ax Λ f hint w, hw]
   refine ⟨m, g, w, hm, ?_, ?_, w.property, ?_, ?_⟩
   · ext x
     simp only [LinearMap.smul_apply, smul_eq_mul, hg]
@@ -1715,15 +1716,15 @@ theorem exists_primitive_lattice_functional (Λ : Submodule ℤ E) (f : E →ₗ
   · intro x hx
     obtain ⟨n, hn⟩ := hmult ⟨x, hx⟩
     refine ⟨n, ?_⟩
-    rw [hg, ← integralLatticeCoordinate_cast Λ f hint ⟨x, hx⟩, hn, Int.cast_mul]
+    rw [hg, ← ax Λ f hint ⟨x, hx⟩, hn, Int.cast_mul]
     exact mul_div_cancel_right₀ (n : ℝ) hmR
   · rw [hg, hfw, div_self hmR]
   · ext x
     simp only [LinearMap.mem_ker, hg, div_eq_zero_iff, hmR, or_false]
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
 omit [NormedSpace ℝ E] in
 theorem gaussian_translate_bound (t R : ℝ) (ht : 0 ≤ t) (hR : 0 ≤ R)
@@ -1741,14 +1742,14 @@ theorem gaussian_translate_bound (t R : ℝ) (ht : 0 ≤ t) (hR : 0 ≤ R)
     have hxm0 := norm_nonneg (x - m)
     nlinarith [sq_nonneg (‖x - m‖ - ‖x‖)]
   rw [← Real.exp_add]
-  apply Real.exp_le_exp.mpr
+  apply Real.exp_le_exp.2
   nlinarith [mul_nonneg (mul_nonneg Real.pi_pos.le ht)
-    (sub_nonneg.mpr hsquare)]
+    (sub_nonneg.2 hsquare)]
 variable [FiniteDimensional ℝ E]
 theorem continuousOn_latticeGaussianMass (Λ : Submodule ℤ E) [DiscreteTopology Λ]
     {t : ℝ} (ht : 0 < t) (R : ℝ) (hR : 0 ≤ R) :
     ContinuousOn (latticeGaussianMass Λ t) (Metric.closedBall 0 R) := by
-  have hs := (lattice_gaussian_summable Λ (half_pos ht) 0).mul_left
+  have hs := (ae Λ (half_pos ht) 0).mul_left
     (Real.exp (Real.pi * t * R ^ 2))
   apply continuousOn_tsum (fun _ => (by fun_prop : Continuous _).continuousOn) hs
   intro m x hx
@@ -1760,10 +1761,10 @@ theorem continuous_latticeGaussianMass (Λ : Submodule ℤ E) [DiscreteTopology 
   intro x
   exact (continuousOn_latticeGaussianMass Λ ht (‖x‖ + 1) (by positivity)).continuousAt
     (Metric.closedBall_mem_nhds_of_mem (by simp))
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 variable {E ι : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
 noncomputable def latticeHyperplaneBasis (Λ : Submodule ℤ E) (f : E →ₗ[ℝ] ℝ)
     (hint : ∀ x ∈ Λ, ∃ n : ℤ, f x = (n : ℝ))
@@ -1777,39 +1778,39 @@ theorem latticeHyperplaneBasis_inl (Λ : Submodule ℤ E) (f : E →ₗ[ℝ] ℝ
     (w : E) (hwΛ : w ∈ Λ) (hw : f w = 1)
     (b : Module.Basis ι ℤ (latticeHyperplane Λ f)) (i : ι) :
     (latticeHyperplaneBasis Λ f hint w hwΛ hw b (Sum.inl i) : E) = (b i : f.ker) := by
-  simp [latticeHyperplaneBasis, latticeHyperplaneSplit_symm_coe]
+  simp [latticeHyperplaneBasis, dm]
 @[simp]
 theorem latticeHyperplaneBasis_inr (Λ : Submodule ℤ E) (f : E →ₗ[ℝ] ℝ)
     (hint : ∀ x ∈ Λ, ∃ n : ℤ, f x = (n : ℝ))
     (w : E) (hwΛ : w ∈ Λ) (hw : f w = 1)
     (b : Module.Basis ι ℤ (latticeHyperplane Λ f)) (j : Unit) :
     (latticeHyperplaneBasis Λ f hint w hwΛ hw b (Sum.inr j) : E) = w := by
-  simp [latticeHyperplaneBasis, latticeHyperplaneSplit_symm_coe]
-end Erdos3
+  simp [latticeHyperplaneBasis, dm]
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
 noncomputable def normalFunctional (ξ : E) : E →ₗ[ℝ] ℝ := (innerSL ℝ ξ).toLinearMap
 noncomputable def integralHyperplaneCorrection (ξ x : E) : E :=
   x - ((inner ℝ ξ x - (round (inner ℝ ξ x) : ℝ)) / ‖ξ‖ ^ 2) • ξ
 theorem integralHyperplaneCorrection_inner (ξ x : E) (hξ : ξ ≠ 0) :
     inner ℝ ξ (integralHyperplaneCorrection ξ x) = (round (inner ℝ ξ x) : ℝ) := by
-  have hn : ‖ξ‖ ≠ 0 := norm_ne_zero_iff.mpr hξ
+  have hn : ‖ξ‖ ≠ 0 := norm_ne_zero_iff.2 hξ
   simp only [integralHyperplaneCorrection, inner_sub_right, inner_smul_right,
     real_inner_self_eq_norm_sq]
   field_simp
   ring
 theorem integralHyperplaneCorrection_norm_sub (ξ x : E) (hξ : ξ ≠ 0) :
     ‖integralHyperplaneCorrection ξ x - x‖ =
-      CircleFourier.integerDistance ((inner ℝ ξ x : ℝ) : CircleFourier.Circle) / ‖ξ‖ := by
-  have hn : ‖ξ‖ ≠ 0 := norm_ne_zero_iff.mpr hξ
-  rw [CircleFourier.integerDistance_coe]
+      CircleFourier.al ((inner ℝ ξ x : ℝ) : CircleFourier.Circle) / ‖ξ‖ := by
+  have hn : ‖ξ‖ ≠ 0 := norm_ne_zero_iff.2 hξ
+  rw [CircleFourier.dr]
   have hid : integralHyperplaneCorrection ξ x - x =
       -(((inner ℝ ξ x - (round (inner ℝ ξ x) : ℝ)) / ‖ξ‖ ^ 2) • ξ) := by
     unfold integralHyperplaneCorrection
@@ -1823,30 +1824,30 @@ theorem exists_hyperplane_lattice_translate (Λ : Submodule ℤ E) (f : E →ₗ
   change x - (x - f x • w) ∈ Λ
   rw [sub_sub_cancel, hx]
   simpa only [Int.cast_smul_eq_zsmul] using Λ.smul_mem n hwΛ
-theorem exists_corrected_hyperplane_representative (Λ : Submodule ℤ E) (ξ : E) (hξ : ξ ≠ 0)
+theorem ef (Λ : Submodule ℤ E) (ξ : E) (hξ : ξ ≠ 0)
     (w : E) (hwΛ : w ∈ Λ) (hw : inner ℝ ξ w = 1) (x : E) :
     ∃ (β : E) (y : (normalFunctional ξ).ker),
       β - (y : E) ∈ Λ ∧
-      ‖β - x‖ = CircleFourier.integerDistance ((inner ℝ ξ x : ℝ) : CircleFourier.Circle) / ‖ξ‖ := by
+      ‖β - x‖ = CircleFourier.al ((inner ℝ ξ x : ℝ) : CircleFourier.Circle) / ‖ξ‖ := by
   let β := integralHyperplaneCorrection ξ x
   obtain ⟨y, hy⟩ := exists_hyperplane_lattice_translate Λ (normalFunctional ξ) w hwΛ hw β
     (round (inner ℝ ξ x)) (integralHyperplaneCorrection_inner ξ x hξ)
   exact ⟨β, y, hy, integralHyperplaneCorrection_norm_sub ξ x hξ⟩
-end Erdos3
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
     [FiniteDimensional ℝ E]
 theorem normalHyperplane_starProjection (ξ x : E) (hξ : ξ ≠ 0) :
     (normalFunctional ξ).ker.starProjection x =
       x - (inner ℝ ξ x / ‖ξ‖ ^ 2) • ξ := by
-  have hn : ‖ξ‖ ^ 2 ≠ 0 := pow_ne_zero _ (norm_ne_zero_iff.mpr hξ)
+  have hn : ‖ξ‖ ^ 2 ≠ 0 := pow_ne_zero _ (norm_ne_zero_iff.2 hξ)
   apply Submodule.eq_starProjection_of_mem_of_inner_eq_zero
   · change inner ℝ ξ (x - (inner ℝ ξ x / ‖ξ‖ ^ 2) • ξ) = 0
     rw [inner_sub_right, inner_smul_right, real_inner_self_eq_norm_sq,
@@ -1857,23 +1858,23 @@ theorem normalHyperplane_starProjection (ξ x : E) (hξ : ξ ≠ 0) :
 theorem normalHyperplane_height (ξ w : E) (hξ : ξ ≠ 0)
     (hw : inner ℝ ξ w = 1) :
     ‖w - (normalFunctional ξ).ker.starProjection w‖ = ‖ξ‖⁻¹ := by
-  have hn : ‖ξ‖ ≠ 0 := norm_ne_zero_iff.mpr hξ
+  have hn : ‖ξ‖ ≠ 0 := norm_ne_zero_iff.2 hξ
   rw [normalHyperplane_starProjection ξ w hξ, sub_sub_cancel, hw,
     norm_smul, Real.norm_eq_abs, abs_of_nonneg (by positivity)]
   field_simp
-end Erdos3
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensional ℝ E]
 noncomputable def latticeHyperplaneInclusion (Λ : Submodule ℤ E) (f : E →ₗ[ℝ] ℝ) :
     latticeHyperplane Λ f →ₗ[ℤ] Λ where
-  toFun x := ⟨((x : f.ker) : E), (mem_latticeHyperplane Λ f (x : f.ker)).mp x.property⟩
+  toFun x := ⟨((x : f.ker) : E), (mem_latticeHyperplane Λ f (x : f.ker)).1 x.property⟩
   map_add' _ _ := rfl
   map_smul' _ _ := rfl
 omit [FiniteDimensional ℝ E] in
@@ -1883,27 +1884,27 @@ theorem latticeHyperplaneInclusion_injective (Λ : Submodule ℤ E) (f : E →�
   apply Subtype.ext
   apply Subtype.ext
   exact congrArg (fun z : Λ => (z : E)) hxy
-theorem latticeGaussianMass_hyperplane_le (Λ : Submodule ℤ E) [DiscreteTopology Λ]
+theorem cw (Λ : Submodule ℤ E) [DiscreteTopology Λ]
     (f : E →ₗ[ℝ] ℝ) {t : ℝ} (ht : 0 < t) (x : f.ker) :
     latticeGaussianMass (latticeHyperplane Λ f) t x ≤ latticeGaussianMass Λ t (x : E) := by
-  have h := tsum_comp_le_tsum_of_inj (lattice_gaussian_summable Λ ht (x : E))
+  have h := tsum_comp_le_tsum_of_inj (ae Λ ht (x : E))
     (fun _ => (Real.exp_pos _).le) (latticeHyperplaneInclusion_injective Λ f)
   exact h
-theorem latticeGaussianMass_hyperplane_translate_le (Λ : Submodule ℤ E) [DiscreteTopology Λ]
+theorem dz (Λ : Submodule ℤ E) [DiscreteTopology Λ]
     (f : E →ₗ[ℝ] ℝ) {t : ℝ} (ht : 0 < t) (x : E) (y : f.ker)
     (hxy : x - (y : E) ∈ Λ) :
     latticeGaussianMass (latticeHyperplane Λ f) t y ≤ latticeGaussianMass Λ t x := by
   rw [latticeGaussianMass_eq_of_sub_mem Λ t hxy]
-  exact latticeGaussianMass_hyperplane_le Λ f ht y
-end Erdos3
+  exact cw Λ f ht y
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
 theorem norm_sq_le_four_add_dilated_norm_sq (x y : E) {ε : ℝ}
     (hε : 0 ≤ ε) (hεone : ε ≤ 1) (hxy : ‖x - y‖ ≤ ε) :
@@ -1926,19 +1927,19 @@ theorem gaussian_perturbation_lower (x y : E) {ε : ℝ}
     Real.exp (-4 * Real.pi) * Real.exp (-Real.pi * ‖(1 + ε) • y‖ ^ 2) ≤
       Real.exp (-Real.pi * ‖x‖ ^ 2) := by
   rw [← Real.exp_add]
-  apply Real.exp_le_exp.mpr
+  apply Real.exp_le_exp.2
   have hm := mul_le_mul_of_nonneg_left (norm_sq_le_four_add_dilated_norm_sq x y hε hεone hxy)
     Real.pi_pos.le
   nlinarith only [hm]
-end Erdos3
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
 theorem gaussian_perturbation_at_temperature (x y : E) {t ε : ℝ}
     (ht : 0 ≤ t) (hε : 0 ≤ ε) (hεone : ε ≤ 1)
@@ -1956,7 +1957,7 @@ theorem gaussian_perturbation_at_temperature (x y : E) {t ε : ℝ}
     show -Real.pi * t * ‖x‖ ^ 2 = -Real.pi * (t * ‖x‖ ^ 2) by ring]
   exact h
 variable [FiniteDimensional ℝ E]
-theorem latticeGaussianMass_temperature_stability (Λ : Submodule ℤ E) [DiscreteTopology Λ]
+theorem ek (Λ : Submodule ℤ E) [DiscreteTopology Λ]
     (x y : E) {t ε : ℝ} (ht : 0 < t) (hε : 0 ≤ ε) (hεone : ε ≤ 1)
     (hxy : Real.sqrt t * ‖x - y‖ ≤ ε) :
     Real.exp (-4 * Real.pi) * latticeGaussianMass Λ (t * (1 + ε) ^ 2) y ≤
@@ -1964,34 +1965,34 @@ theorem latticeGaussianMass_temperature_stability (Λ : Submodule ℤ E) [Discre
   unfold latticeGaussianMass
   rw [← tsum_mul_left]
   apply Summable.tsum_le_tsum _
-    ((lattice_gaussian_summable Λ (mul_pos ht (sq_pos_of_pos (by linarith))) y).mul_left _)
-    (lattice_gaussian_summable Λ ht x)
+    ((ae Λ (mul_pos ht (sq_pos_of_pos (by linarith))) y).mul_left _)
+    (ae Λ ht x)
   intro m
   apply gaussian_perturbation_at_temperature _ _ ht.le hε hεone
   simpa only [sub_sub_sub_cancel_right] using hxy
-theorem latticeGaussianMass_temperature_orbit_stability (Λ : Submodule ℤ E) [DiscreteTopology Λ]
+theorem de (Λ : Submodule ℤ E) [DiscreteTopology Λ]
     (α β : E) {N k : ℕ} {t ε : ℝ}
     (ht : 0 < t) (hε : 0 ≤ ε) (hεone : ε ≤ 1)
     (hclose : Real.sqrt t * ((N : ℝ) ^ k * ‖α - β‖) ≤ ε)
     (n : ℤ) (hn : |n| ≤ (N : ℤ)) :
     Real.exp (-4 * Real.pi) * latticeGaussianMass Λ (t * (1 + ε) ^ 2) ((n : ℝ) ^ k • β) ≤
       latticeGaussianMass Λ t ((n : ℝ) ^ k • α) := by
-  apply latticeGaussianMass_temperature_stability Λ _ _ ht hε hεone
+  apply ek Λ _ _ ht hε hεone
   rw [← smul_sub, norm_smul, Real.norm_eq_abs, abs_pow]
   have hnR : |(n : ℝ)| ≤ (N : ℝ) := by exact_mod_cast hn
   exact (mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_right
     (pow_le_pow_left₀ (abs_nonneg _) hnR k) (norm_nonneg _)) (Real.sqrt_nonneg t)).trans hclose
-end Erdos3
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] [FiniteDimensional ℝ E]
-theorem latticeGaussianMass_ge_multiples_at_temperature
+theorem df
     (Λ : Submodule ℤ E) [DiscreteTopology Λ] (ξ : E) (hξΛ : ξ ∈ Λ) (hξ : ξ ≠ 0)
     {t : ℝ} (ht : 0 < t) (M : ℕ) (hM : (M : ℝ) * (Real.sqrt t * ‖ξ‖) ≤ 1) :
     ((M : ℝ) + 1) * Real.exp (-Real.pi) ≤ latticeGaussianMass Λ t 0 := by
@@ -2005,9 +2006,9 @@ theorem latticeGaussianMass_ge_multiples_at_temperature
     have he := congrArg (fun x : Λ => (x : E)) h
     rw [hv, hv] at he
     exact Nat.cast_injective (smul_left_injective ℝ hξ he)
-  have hterm (n : ℕ) (hn : n ∈ Finset.range (M + 1)) :
+  have hterm (n : ℕ) (hn : n ∈ range (M + 1)) :
       Real.exp (-Real.pi) ≤ Real.exp (-Real.pi * t * ‖(0 : E) - (v n : E)‖ ^ 2) := by
-    have hnM : (n : ℝ) ≤ M := by exact_mod_cast Nat.le_of_lt_succ (Finset.mem_range.mp hn)
+    have hnM : (n : ℝ) ≤ M := by exact_mod_cast Nat.le_of_lt_succ (mem_range.1 hn)
     have hnorm : Real.sqrt t * ‖(0 : E) - (v n : E)‖ ≤ 1 := by
       rw [zero_sub, norm_neg, hv, norm_smul, Real.norm_natCast]
       calc
@@ -2017,13 +2018,13 @@ theorem latticeGaussianMass_ge_multiples_at_temperature
         _ ≤ 1 := hM
     have hsq := pow_le_one₀ (by positivity : 0 ≤ Real.sqrt t * ‖(0 : E) - (v n : E)‖) hnorm (n := 2)
     rw [mul_pow, Real.sq_sqrt ht.le] at hsq
-    apply Real.exp_le_exp.mpr
-    nlinarith [mul_nonneg Real.pi_pos.le (sub_nonneg.mpr hsq)]
-  have hsum := Finset.sum_le_sum hterm
-  have hbound := (lattice_gaussian_summable Λ ht 0).sum_le_tsum
-    ((Finset.range (M + 1)).image v) (fun _ _ => (Real.exp_pos _).le)
-  rw [Finset.sum_image (fun _ _ _ _ h => hinj h)] at hbound
-  have hcount : (∑ _n ∈ Finset.range (M + 1), Real.exp (-Real.pi)) =
+    apply Real.exp_le_exp.2
+    nlinarith [mul_nonneg Real.pi_pos.le (sub_nonneg.2 hsq)]
+  have hsum := sum_le_sum hterm
+  have hbound := (ae Λ ht 0).sum_le_tsum
+    ((range (M + 1)).image v) (fun _ _ => (Real.exp_pos _).le)
+  rw [sum_image (fun _ _ _ _ h => hinj h)] at hbound
+  have hcount : (∑ _n ∈ range (M + 1), Real.exp (-Real.pi)) =
       ((M : ℝ) + 1) * Real.exp (-Real.pi) := by simp
   rw [hcount] at hsum
   exact hsum.trans hbound
@@ -2031,14 +2032,14 @@ theorem latticeGaussianMass_mul_scaled_norm_ge
     (Λ : Submodule ℤ E) [DiscreteTopology Λ] (ξ : E) (hξΛ : ξ ∈ Λ) (hξ : ξ ≠ 0)
     {t : ℝ} (ht : 0 < t) :
     Real.exp (-Real.pi) ≤ (Real.sqrt t * ‖ξ‖) * latticeGaussianMass Λ t 0 := by
-  have hn : 0 < Real.sqrt t * ‖ξ‖ := mul_pos (Real.sqrt_pos.mpr ht) (norm_pos_iff.mpr hξ)
+  have hn : 0 < Real.sqrt t * ‖ξ‖ := mul_pos (Real.sqrt_pos.2 ht) (norm_pos_iff.2 hξ)
   let M := ⌊(Real.sqrt t * ‖ξ‖)⁻¹⌋₊
   have hM : (M : ℝ) * (Real.sqrt t * ‖ξ‖) ≤ 1 := by
     calc
       _ ≤ (Real.sqrt t * ‖ξ‖)⁻¹ * (Real.sqrt t * ‖ξ‖) :=
-        mul_le_mul_of_nonneg_right (Nat.floor_le (inv_nonneg.mpr hn.le)) hn.le
+        mul_le_mul_of_nonneg_right (Nat.floor_le (inv_nonneg.2 hn.le)) hn.le
       _ = 1 := inv_mul_cancel₀ hn.ne'
-  have hmass := latticeGaussianMass_ge_multiples_at_temperature Λ ξ hξΛ hξ ht M hM
+  have hmass := df Λ ξ hξΛ hξ ht M hM
   have hlarge : 1 ≤ (Real.sqrt t * ‖ξ‖) * ((M : ℝ) + 1) := by
     have h := mul_le_mul_of_nonneg_left (Nat.lt_floor_add_one (Real.sqrt t * ‖ξ‖)⁻¹).le hn.le
     rw [mul_inv_cancel₀ hn.ne'] at h
@@ -2047,15 +2048,15 @@ theorem latticeGaussianMass_mul_scaled_norm_ge
     _ ≤ ((Real.sqrt t * ‖ξ‖) * ((M : ℝ) + 1)) * Real.exp (-Real.pi) :=
       le_mul_of_one_le_left (Real.exp_pos _).le hlarge
     _ ≤ _ := by nlinarith [mul_le_mul_of_nonneg_left hmass hn.le]
-end Erdos3
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 open Module RealInnerProductSpace
 theorem zspan_covolume_sq_eq_det_gram {E : Type*} [NormedAddCommGroup E]
     [InnerProductSpace ℝ E] [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
@@ -2085,15 +2086,15 @@ theorem zspan_covolume_sq_eq_det_gram {E : Type*} [NormedAddCommGroup E]
     rfl
   rw [hm]
   simp [pow_two]
-end Erdos3
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
 theorem exists_primitive_lattice_normal (Λ : Submodule ℤ E)
     (hspan : Submodule.span ℝ (Λ : Set E) = ⊤) (ξ : E) (hξ : ξ ≠ 0)
@@ -2105,7 +2106,7 @@ theorem exists_primitive_lattice_normal (Λ : Submodule ℤ E)
     have he := congrArg (fun f : E →ₗ[ℝ] ℝ => f ξ) hz
     change inner ℝ ξ ξ = 0 at he
     rw [real_inner_self_eq_norm_sq] at he
-    have hn : 0 < ‖ξ‖ := norm_pos_iff.mpr hξ
+    have hn : 0 < ‖ξ‖ := norm_pos_iff.2 hξ
     nlinarith
   obtain ⟨m, g, w, hm, hfg, hgint, hwΛ, hwg, _⟩ :=
     exists_primitive_lattice_functional Λ (normalFunctional ξ) hspan hint hf
@@ -2120,66 +2121,66 @@ theorem exists_primitive_lattice_normal (Λ : Submodule ℤ E)
     simp only [ζ, smul_smul, mul_inv_cancel₀ hmR, one_smul]
   refine ⟨m, ζ, w, hm, hsplit, smul_ne_zero (inv_ne_zero hmR) hξ, ?_, ?_, hwΛ, ?_⟩
   · have ha : (1 : ℝ) ≤ |(m : ℝ)| := by
-      have hmpos : (0 : ℤ) < |m| := abs_pos.mpr hm
+      have hmpos : (0 : ℤ) < |m| := abs_pos.2 hm
       have hma : (1 : ℤ) ≤ |m| := by omega
       exact_mod_cast hma
     have hnorm : ‖ζ‖ = ‖ξ‖ / |(m : ℝ)| := by
       simp only [ζ, norm_smul, Real.norm_eq_abs, abs_inv, div_eq_mul_inv, mul_comm]
     rw [hnorm]
-    apply (div_le_iff₀ (lt_of_lt_of_le zero_lt_one ha)).mpr
+    apply (div_le_iff₀ (lt_of_lt_of_le zero_lt_one ha)).2
     exact le_mul_of_one_le_right (norm_nonneg _) ha
   · intro x hx
     rw [hg]
     exact hgint x hx
   · rw [hg]
     exact hwg
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
 noncomputable def euclideanDualLattice (Λ : Submodule ℤ E) : Submodule ℤ E :=
   LinearMap.BilinForm.dualSubmodule (innerₗ E) Λ
-theorem mem_euclideanDualLattice (Λ : Submodule ℤ E) (ξ : E) :
+theorem ba (Λ : Submodule ℤ E) (ξ : E) :
     ξ ∈ euclideanDualLattice Λ ↔ ∀ x ∈ Λ, ∃ n : ℤ, inner ℝ ξ x = (n : ℝ) := by
   simp only [euclideanDualLattice, LinearMap.BilinForm.mem_dualSubmodule,
     Submodule.mem_one, innerₗ_apply_apply]
   exact forall_congr' (fun _ => forall_congr' (fun _ => exists_congr (fun _ => eq_comm)))
-theorem realInner_nondegenerate : (innerₗ E).Nondegenerate := by
+theorem ch : (innerₗ E).Nondegenerate := by
   constructor
   · intro x hx
-    exact inner_self_eq_zero.mp (hx x)
+    exact inner_self_eq_zero.1 (hx x)
   · intro x hx
-    exact inner_self_eq_zero.mp (hx x)
+    exact inner_self_eq_zero.1 (hx x)
 variable [FiniteDimensional ℝ E]
-theorem euclideanDualLattice_eq_span_dualBasis (Λ : Submodule ℤ E) [DiscreteTopology Λ]
+theorem cg (Λ : Submodule ℤ E) [DiscreteTopology Λ]
     [IsZLattice ℝ Λ] :
     euclideanDualLattice Λ = Submodule.span ℤ (Set.range
-      (LinearMap.BilinForm.dualBasis (innerₗ E) realInner_nondegenerate
+      (LinearMap.BilinForm.dualBasis (innerₗ E) ch
         ((Module.Free.chooseBasis ℤ Λ).ofZLatticeBasis ℝ Λ))) := by
-  have h := LinearMap.BilinForm.dualSubmodule_span_of_basis (R := ℤ) (innerₗ E) realInner_nondegenerate
+  have h := LinearMap.BilinForm.dualSubmodule_span_of_basis (R := ℤ) (innerₗ E) ch
     ((Module.Free.chooseBasis ℤ Λ).ofZLatticeBasis ℝ Λ)
   simpa only [euclideanDualLattice, Module.Basis.ofZLatticeBasis_span] using h
 instance euclideanDualLattice_discrete (Λ : Submodule ℤ E) [DiscreteTopology Λ]
     [IsZLattice ℝ Λ] : DiscreteTopology (euclideanDualLattice Λ) := by
-  rw [euclideanDualLattice_eq_span_dualBasis Λ]
+  rw [cg Λ]
   infer_instance
 instance euclideanDualLattice_isZLattice (Λ : Submodule ℤ E) [DiscreteTopology Λ]
     [IsZLattice ℝ Λ] : IsZLattice ℝ (euclideanDualLattice Λ) := by
   constructor
-  rw [euclideanDualLattice_eq_span_dualBasis Λ]
+  rw [cg Λ]
   exact IsZLattice.span_top (K := ℝ)
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 open Submodule Set
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
     [FiniteDimensional ℝ E]
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 variable (ι : Type*) [Fintype ι]
 noncomputable def standardEuclideanLattice : Submodule ℤ (EuclideanSpace ℝ ι) :=
   Submodule.span ℤ (Set.range (EuclideanSpace.basisFun ι ℝ).toBasis)
@@ -2187,14 +2188,14 @@ instance standardEuclideanLattice_discrete : DiscreteTopology (standardEuclidean
   inferInstanceAs (DiscreteTopology (Submodule.span ℤ (Set.range (EuclideanSpace.basisFun ι ℝ).toBasis)))
 instance standardEuclideanLattice_full : IsZLattice ℝ (standardEuclideanLattice ι) :=
   inferInstanceAs (IsZLattice ℝ (Submodule.span ℤ (Set.range (EuclideanSpace.basisFun ι ℝ).toBasis)))
-theorem mem_standardEuclideanLattice (x : EuclideanSpace ℝ ι) :
+theorem az (x : EuclideanSpace ℝ ι) :
     x ∈ standardEuclideanLattice ι ↔ ∀ i, ∃ n : ℤ, (n : ℝ) = x i := by
   change x ∈ Submodule.span ℤ (Set.range (EuclideanSpace.basisFun ι ℝ).toBasis) ↔ _
   rw [(EuclideanSpace.basisFun ι ℝ).toBasis.mem_span_iff_repr_mem ℤ x]
   simp only [OrthonormalBasis.coe_toBasis_repr_apply, EuclideanSpace.basisFun_repr]
   rfl
 noncomputable def standardEuclideanPoint (z : ι → ℤ) : standardEuclideanLattice ι :=
-  ⟨WithLp.toLp 2 (fun i => (z i : ℝ)), (mem_standardEuclideanLattice ι _).mpr (fun i => ⟨z i, rfl⟩)⟩
+  ⟨WithLp.toLp 2 (fun i => (z i : ℝ)), (az ι _).2 (fun i => ⟨z i, rfl⟩)⟩
 @[simp]
 theorem standardEuclideanPoint_apply (z : ι → ℤ) (i : ι) :
     (standardEuclideanPoint ι z : EuclideanSpace ℝ ι) i = (z i : ℝ) := rfl
@@ -2206,7 +2207,7 @@ theorem standardEuclideanPoint_bijective : Function.Bijective (standardEuclidean
     have hi := congrArg (fun x : standardEuclideanLattice ι => (x : EuclideanSpace ℝ ι) i) h
     exact Int.cast_injective (α := ℝ) hi
   · intro x
-    choose z hz using (mem_standardEuclideanLattice ι (x : EuclideanSpace ℝ ι)).mp x.property
+    choose z hz using (az ι (x : EuclideanSpace ℝ ι)).1 x.property
     refine ⟨z, ?_⟩
     apply Subtype.ext
     ext i
@@ -2216,7 +2217,7 @@ noncomputable def standardEuclideanEquiv : (ι → ℤ) ≃ standardEuclideanLat
 theorem standardEuclideanLattice_self_dual :
     euclideanDualLattice (standardEuclideanLattice ι) = standardEuclideanLattice ι := by
   ext x
-  rw [mem_euclideanDualLattice, mem_standardEuclideanLattice]
+  rw [ba, az]
   constructor
   · intro hx i
     have hi : EuclideanSpace.basisFun ι ℝ i ∈ standardEuclideanLattice ι :=
@@ -2225,43 +2226,43 @@ theorem standardEuclideanLattice_self_dual :
     exact ⟨n, by simpa only [EuclideanSpace.inner_basisFun_real] using hn.symm⟩
   · intro hx y hy
     choose a ha using hx
-    choose b hb using (mem_standardEuclideanLattice ι y).mp hy
+    choose b hb using (az ι y).1 hy
     refine ⟨∑ i, a i * b i, ?_⟩
     simp only [PiLp.inner_apply, RCLike.inner_apply, conj_trivial]
     simp only [Int.cast_sum, Int.cast_mul, ha, hb]
-    apply Finset.sum_congr rfl
+    apply sum_congr rfl
     intro i _
     ring
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 open Module
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
     [FiniteDimensional ℝ E]
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 open Module
 variable {E I J : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
     [FiniteDimensional ℝ E]
 variable [Fintype I] [Fintype J]
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
     [FiniteDimensional ℝ E]
-end Erdos3
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteDimensional ℝ E]
 omit [FiniteDimensional ℝ E] in
 theorem monomial_smul_sub_mem_lattice (Λ : Submodule ℤ E) {x y : E}
@@ -2269,37 +2270,37 @@ theorem monomial_smul_sub_mem_lattice (Λ : Submodule ℤ E) {x y : E}
     (n : ℝ) ^ k • x - (n : ℝ) ^ k • y ∈ Λ := by
   rw [← smul_sub, ← Int.cast_pow, Int.cast_smul_eq_zsmul]
   exact Λ.smul_mem (n ^ k) hxy
-theorem exists_schmidt_hyperplane_transfer_at_temperature (Λ : Submodule ℤ E) [DiscreteTopology Λ]
+theorem cu (Λ : Submodule ℤ E) [DiscreteTopology Λ]
     (ξ : E) (hξ : ξ ≠ 0) (w : E) (hwΛ : w ∈ Λ) (hw : inner ℝ ξ w = 1)
     (α : E) {N k : ℕ} {t ε : ℝ} (ht : 0 < t) (hε : 0 ≤ ε) (hεone : ε ≤ 1)
     (hsmall : Real.sqrt t * ((N : ℝ) ^ k *
-      (CircleFourier.integerDistance ((inner ℝ ξ α : ℝ) : CircleFourier.Circle) / ‖ξ‖)) ≤ ε) :
+      (CircleFourier.al ((inner ℝ ξ α : ℝ) : CircleFourier.Circle) / ‖ξ‖)) ≤ ε) :
     ∃ β : (normalFunctional ξ).ker, ∀ n : ℤ, |n| ≤ (N : ℤ) →
       Real.exp (-4 * Real.pi) *
           latticeGaussianMass (latticeHyperplane Λ (normalFunctional ξ)) (t * (1 + ε) ^ 2)
             ((n : ℝ) ^ k • β) ≤
         latticeGaussianMass Λ t ((n : ℝ) ^ k • α) := by
-  obtain ⟨γ, β, hγβ, herror⟩ := exists_corrected_hyperplane_representative Λ ξ hξ w hwΛ hw α
+  obtain ⟨γ, β, hγβ, herror⟩ := ef Λ ξ hξ w hwΛ hw α
   have hclose : Real.sqrt t * ((N : ℝ) ^ k * ‖α - γ‖) ≤ ε := by
     rw [norm_sub_rev, herror]
     exact hsmall
   refine ⟨β, ?_⟩
   intro n hn
-  have htransfer := latticeGaussianMass_hyperplane_translate_le Λ (normalFunctional ξ)
+  have htransfer := dz Λ (normalFunctional ξ)
     (t := t * (1 + ε) ^ 2)
     (mul_pos ht (sq_pos_of_pos (by linarith))) ((n : ℝ) ^ k • γ) ((n : ℝ) ^ k • β)
     (monomial_smul_sub_mem_lattice Λ hγβ n k)
   exact (mul_le_mul_of_nonneg_left htransfer (Real.exp_pos _).le).trans
-    (latticeGaussianMass_temperature_orbit_stability Λ α γ ht hε hεone hclose n hn)
-end Erdos3
+    (de Λ α γ ht hε hεone hclose n hn)
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 open Module
 theorem zspan_covolume_sq_eq_det_gram_fintype
     {ι E : Type*} [Fintype ι] [DecidableEq ι] [NormedAddCommGroup E] [InnerProductSpace ℝ E]
@@ -2317,17 +2318,17 @@ theorem zspan_covolume_sq_eq_det_gram_fintype
   have h := zspan_covolume_sq_eq_det_gram b'
   rw [hspan, hgram, Matrix.det_submatrix_equiv_self] at h
   exact h
-theorem lattice_covolume_sq_eq_gram
+theorem co
     {ι E : Type*} [Fintype ι] [DecidableEq ι] [NormedAddCommGroup E] [InnerProductSpace ℝ E]
     [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
     (Λ : Submodule ℤ E) [DiscreteTopology Λ] [IsZLattice ℝ Λ] (b : Basis ι ℤ Λ) :
     ZLattice.covolume Λ ^ 2 = (Matrix.gram ℝ (b.ofZLatticeBasis ℝ Λ)).det := by
   have h := zspan_covolume_sq_eq_det_gram_fintype (b.ofZLatticeBasis ℝ Λ)
   simpa only [b.ofZLatticeBasis_span ℝ] using h
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
     [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
 theorem latticeHyperplane_covolume_sq (Λ : Submodule ℤ E) [DiscreteTopology Λ]
@@ -2339,7 +2340,7 @@ theorem latticeHyperplane_covolume_sq (Λ : Submodule ℤ E) [DiscreteTopology �
   classical
   let f := normalFunctional ξ
   let K := latticeHyperplane Λ f
-  let : IsZLattice ℝ K := latticeHyperplane_isZLattice Λ f hint w hwΛ hw
+  let : IsZLattice ℝ K := cl Λ f hint w hwΛ hw
   let bK := Module.Free.chooseBasis ℤ K
   let b := latticeHyperplaneBasis Λ f hint w hwΛ hw bK
   let bR := b.ofZLatticeBasis ℝ Λ
@@ -2361,12 +2362,12 @@ theorem latticeHyperplane_covolume_sq (Λ : Submodule ℤ E) [DiscreteTopology �
       simp only [Matrix.gram_apply, hinl]
       rfl
     rw [he]
-    exact (lattice_covolume_sq_eq_gram K bK).symm
+    exact (co K bK).symm
   have hblock := gram_det_orthogonal_block bR
   dsimp only at hblock
   rw [hspan, hkernel, Matrix.det_unique (n := Unit), Matrix.gram_apply, hinr,
     real_inner_self_eq_norm_sq, normalHyperplane_height ξ w hξ hw] at hblock
-  rw [lattice_covolume_sq_eq_gram Λ b]
+  rw [co Λ b]
   exact hblock
 theorem latticeHyperplane_covolume (Λ : Submodule ℤ E) [DiscreteTopology Λ]
     [IsZLattice ℝ Λ] (ξ : E) (hξ : ξ ≠ 0)
@@ -2374,9 +2375,9 @@ theorem latticeHyperplane_covolume (Λ : Submodule ℤ E) [DiscreteTopology Λ]
     (w : E) (hwΛ : w ∈ Λ) (hw : inner ℝ ξ w = 1) :
     ZLattice.covolume (latticeHyperplane Λ (normalFunctional ξ)) =
       ‖ξ‖ * ZLattice.covolume Λ := by
-  let := latticeHyperplane_isZLattice Λ (normalFunctional ξ) hint w hwΛ hw
+  let := cl Λ (normalFunctional ξ) hint w hwΛ hw
   have h := latticeHyperplane_covolume_sq Λ ξ hξ hint w hwΛ hw
-  have hn : 0 < ‖ξ‖ := norm_pos_iff.mpr hξ
+  have hn : 0 < ‖ξ‖ := norm_pos_iff.2 hξ
   have hc := ZLattice.covolume_pos Λ MeasureTheory.volume
   have hk := ZLattice.covolume_pos (latticeHyperplane Λ (normalFunctional ξ)) MeasureTheory.volume
   have hs : (‖ξ‖ * ZLattice.covolume Λ) ^ 2 =
@@ -2384,10 +2385,10 @@ theorem latticeHyperplane_covolume (Λ : Submodule ℤ E) [DiscreteTopology Λ]
     rw [mul_pow, h]
     field_simp
   nlinarith [mul_pos hn hc]
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 open MeasureTheory Module
 variable {ι E : Type*} [Fintype ι] [NormedAddCommGroup E] [InnerProductSpace ℝ E]
     [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
@@ -2443,29 +2444,29 @@ theorem latticeBasis_integral_cube (Λ : Submodule ℤ E) [DiscreteTopology Λ]
     integral_smul_measure, ENNReal.toReal_ofReal (ZLattice.covolume_pos Λ volume).le]
   change _ = (ZLattice.covolume Λ : ℂ) * _
   rw [hi']
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
     [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
 noncomputable def latticeGaussianNormalizer (Λ : Submodule ℤ E) (t : ℝ) : ℝ :=
   (Real.sqrt t) ^ Module.finrank ℝ E * ZLattice.covolume Λ
 noncomputable def normalizedLatticeGaussian (Λ : Submodule ℤ E) (t : ℝ) (x : E) : ℝ :=
   latticeGaussianNormalizer Λ t * latticeGaussianMass Λ t x
-theorem latticeGaussianNormalizer_nonneg (Λ : Submodule ℤ E) (t : ℝ) :
+theorem dd (Λ : Submodule ℤ E) (t : ℝ) :
     0 ≤ latticeGaussianNormalizer Λ t :=
   mul_nonneg (pow_nonneg (Real.sqrt_nonneg _) _) ENNReal.toReal_nonneg
-theorem latticeGaussianNormalizer_pos (Λ : Submodule ℤ E) [DiscreteTopology Λ]
+theorem ay (Λ : Submodule ℤ E) [DiscreteTopology Λ]
     [IsZLattice ℝ Λ] {t : ℝ} (ht : 0 < t) : 0 < latticeGaussianNormalizer Λ t :=
-  mul_pos (pow_pos (Real.sqrt_pos.mpr ht) _) (ZLattice.covolume_pos Λ MeasureTheory.volume)
-theorem normalizedLatticeGaussian_nonneg (Λ : Submodule ℤ E) (t : ℝ) (x : E) :
+  mul_pos (pow_pos (Real.sqrt_pos.2 ht) _) (ZLattice.covolume_pos Λ MeasureTheory.volume)
+theorem ak (Λ : Submodule ℤ E) (t : ℝ) (x : E) :
     0 ≤ normalizedLatticeGaussian Λ t x :=
-  mul_nonneg (latticeGaussianNormalizer_nonneg Λ t) (latticeGaussianMass_nonneg Λ t x)
+  mul_nonneg (dd Λ t) (latticeGaussianMass_nonneg Λ t x)
 theorem normalizedLatticeGaussian_pos (Λ : Submodule ℤ E) [DiscreteTopology Λ]
     [IsZLattice ℝ Λ] {t : ℝ} (ht : 0 < t) (x : E) :
     0 < normalizedLatticeGaussian Λ t x :=
-  mul_pos (latticeGaussianNormalizer_pos Λ ht) (latticeGaussianMass_pos Λ ht x)
+  mul_pos (ay Λ ht) (latticeGaussianMass_pos Λ ht x)
 theorem latticeGaussianNormalizer_hyperplane (Λ : Submodule ℤ E) [DiscreteTopology Λ]
     [IsZLattice ℝ Λ] (ξ : E) (hξ : ξ ≠ 0)
     (hint : ∀ x ∈ Λ, ∃ n : ℤ, inner ℝ ξ x = (n : ℝ))
@@ -2480,7 +2481,7 @@ theorem latticeGaussianNormalizer_hyperplane (Λ : Submodule ℤ E) [DiscreteTop
     latticeHyperplane_covolume Λ ξ hξ hint w hwΛ hw,
     ← hyperplane_finrank (normalFunctional ξ) w hw, pow_succ, mul_pow]
   ring
-theorem normalizedLatticeGaussian_transfer (Λ : Submodule ℤ E) [DiscreteTopology Λ]
+theorem cs (Λ : Submodule ℤ E) [DiscreteTopology Λ]
     [IsZLattice ℝ Λ] (ξ : E) (hξ : ξ ≠ 0)
     (hint : ∀ x ∈ Λ, ∃ n : ℤ, inner ℝ ξ x = (n : ℝ))
     (w : E) (hwΛ : w ∈ Λ) (hw : inner ℝ ξ w = 1)
@@ -2495,7 +2496,7 @@ theorem normalizedLatticeGaussian_transfer (Λ : Submodule ℤ E) [DiscreteTopol
   have h := mul_le_mul_of_nonneg_left htransfer
     (mul_nonneg (mul_nonneg (norm_nonneg ξ)
       (pow_nonneg hε (Module.finrank ℝ (normalFunctional ξ).ker)))
-      (latticeGaussianNormalizer_nonneg Λ t))
+      (dd Λ t))
   have hid := latticeGaussianNormalizer_hyperplane Λ ξ hξ hint w hwΛ hw ht hε
   unfold normalizedLatticeGaussian
   calc
@@ -2508,47 +2509,47 @@ theorem normalizedLatticeGaussian_transfer (Λ : Submodule ℤ E) [DiscreteTopol
         (c * latticeGaussianMass (latticeHyperplane Λ (normalFunctional ξ))
           (t * (1 + ε) ^ 2) y) := by rw [hid]
     _ ≤ _ := by simpa only [mul_assoc] using h
-theorem exists_normalized_schmidt_hyperplane_transfer (Λ : Submodule ℤ E) [DiscreteTopology Λ]
+theorem dp (Λ : Submodule ℤ E) [DiscreteTopology Λ]
     [IsZLattice ℝ Λ] (ξ : E) (hξ : ξ ≠ 0)
     (hint : ∀ x ∈ Λ, ∃ n : ℤ, inner ℝ ξ x = (n : ℝ))
     (w : E) (hwΛ : w ∈ Λ) (hw : inner ℝ ξ w = 1)
     (α : E) {N k : ℕ} {t ε : ℝ} (ht : 0 < t) (hε : 0 ≤ ε) (hεone : ε ≤ 1)
     (hsmall : Real.sqrt t * ((N : ℝ) ^ k *
-      (CircleFourier.integerDistance ((inner ℝ ξ α : ℝ) : CircleFourier.Circle) / ‖ξ‖)) ≤ ε) :
+      (CircleFourier.al ((inner ℝ ξ α : ℝ) : CircleFourier.Circle) / ‖ξ‖)) ≤ ε) :
     ∃ β : (normalFunctional ξ).ker, ∀ n : ℤ, |n| ≤ (N : ℤ) →
       Real.exp (-4 * Real.pi) * Real.sqrt t *
           normalizedLatticeGaussian (latticeHyperplane Λ (normalFunctional ξ))
             (t * (1 + ε) ^ 2) ((n : ℝ) ^ k • β) ≤
         ‖ξ‖ * (1 + ε) ^ Module.finrank ℝ (normalFunctional ξ).ker *
           normalizedLatticeGaussian Λ t ((n : ℝ) ^ k • α) := by
-  obtain ⟨β, hβ⟩ := exists_schmidt_hyperplane_transfer_at_temperature Λ ξ hξ w hwΛ hw
+  obtain ⟨β, hβ⟩ := cu Λ ξ hξ w hwΛ hw
     α ht hε hεone hsmall
-  exact ⟨β, fun n hn => normalizedLatticeGaussian_transfer Λ ξ hξ hint w hwΛ hw ht.le
+  exact ⟨β, fun n hn => cs Λ ξ hξ hint w hwΛ hw ht.le
     (by linarith) _ _ (hβ n hn)⟩
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 open MeasureTheory Module
 variable {E I : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
     [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E] [Fintype I]
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
     [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
 omit [MeasurableSpace E] [BorelSpace E] in
-theorem latticeGaussianMass_antitone (Λ : Submodule ℤ E) [DiscreteTopology Λ]
+theorem el (Λ : Submodule ℤ E) [DiscreteTopology Λ]
     {s t : ℝ} (hs : 0 < s) (hst : s ≤ t) (x : E) :
     latticeGaussianMass Λ t x ≤ latticeGaussianMass Λ s x := by
-  apply (lattice_gaussian_summable Λ (hs.trans_le hst) x).tsum_le_tsum
-    _ (lattice_gaussian_summable Λ hs x)
+  apply (ae Λ (hs.trans_le hst) x).tsum_le_tsum
+    _ (ae Λ hs x)
   intro m
-  apply Real.exp_le_exp.mpr
+  apply Real.exp_le_exp.2
   exact mul_le_mul_of_nonneg_right
-    (mul_le_mul_of_nonpos_left hst (neg_nonpos.mpr Real.pi_pos.le)) (sq_nonneg _)
-theorem normalizedLatticeGaussian_hyperplane_origin_le (Λ : Submodule ℤ E) [DiscreteTopology Λ]
+    (mul_le_mul_of_nonpos_left hst (neg_nonpos.2 Real.pi_pos.le)) (sq_nonneg _)
+theorem dk (Λ : Submodule ℤ E) [DiscreteTopology Λ]
     [IsZLattice ℝ Λ] (ξ : E) (hξ : ξ ≠ 0)
     (hint : ∀ x ∈ Λ, ∃ n : ℤ, inner ℝ ξ x = (n : ℝ))
     (w : E) (hwΛ : w ∈ Λ) (hw : inner ℝ ξ w = 1)
@@ -2558,9 +2559,9 @@ theorem normalizedLatticeGaussian_hyperplane_origin_le (Λ : Submodule ℤ E) [D
       ‖ξ‖ * (1 + ε) ^ Module.finrank ℝ (normalFunctional ξ).ker *
         normalizedLatticeGaussian Λ t 0 := by
   have htemp : t ≤ t * (1 + ε) ^ 2 := by nlinarith [mul_nonneg ht.le (sq_nonneg ε)]
-  have hmass := (latticeGaussianMass_antitone (latticeHyperplane Λ (normalFunctional ξ))
-    ht htemp 0).trans (latticeGaussianMass_hyperplane_le Λ (normalFunctional ξ) ht 0)
-  simpa only [one_mul] using normalizedLatticeGaussian_transfer Λ ξ hξ hint w hwΛ hw
+  have hmass := (el (latticeHyperplane Λ (normalFunctional ξ))
+    ht htemp 0).trans (cw Λ (normalFunctional ξ) ht 0)
+  simpa only [one_mul] using cs Λ ξ hξ hint w hwΛ hw
     ht.le (by linarith) 0 0 (c := 1) (by simpa only [one_mul, Submodule.coe_zero] using hmass)
 theorem lattice_covolume_of_finrank_zero (Λ : Submodule ℤ E) [DiscreteTopology Λ]
     [IsZLattice ℝ Λ] (hd : Module.finrank ℝ E = 0) : ZLattice.covolume Λ = 1 := by
@@ -2568,73 +2569,73 @@ theorem lattice_covolume_of_finrank_zero (Λ : Submodule ℤ E) [DiscreteTopolog
   let b := Module.Free.chooseBasis ℤ Λ
   have hcard : Fintype.card (Module.Free.ChooseBasisIndex ℤ Λ) = 0 := by
     rw [← Module.finrank_eq_card_basis b, ZLattice.rank ℝ Λ, hd]
-  let : IsEmpty (Module.Free.ChooseBasisIndex ℤ Λ) := Fintype.card_eq_zero_iff.mp hcard
-  have h := lattice_covolume_sq_eq_gram Λ b
+  let : IsEmpty (Module.Free.ChooseBasisIndex ℤ Λ) := Fintype.card_eq_zero_iff.1 hcard
+  have h := co Λ b
   rw [Matrix.det_isEmpty] at h
   nlinarith [ZLattice.covolume_pos Λ MeasureTheory.volume]
-theorem normalizedLatticeGaussian_of_finrank_zero (Λ : Submodule ℤ E) [DiscreteTopology Λ]
+theorem ej (Λ : Submodule ℤ E) [DiscreteTopology Λ]
     [IsZLattice ℝ Λ] (hd : Module.finrank ℝ E = 0) (t : ℝ) (x : E) :
     normalizedLatticeGaussian Λ t x = 1 := by
-  let : Subsingleton E := Module.finrank_zero_iff.mp hd
+  let : Subsingleton E := Module.finrank_zero_iff.1 hd
   have hx : x = 0 := Subsingleton.elim _ _
   let : Unique Λ := ⟨⟨0⟩, fun _ => Subsingleton.elim _ _⟩
   simp [normalizedLatticeGaussian, latticeGaussianNormalizer, hd,
     lattice_covolume_of_finrank_zero Λ hd, latticeGaussianMass, hx]
   exact Or.inr (Subsingleton.elim _ _)
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 open MeasureTheory Module Set
 variable {E I : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
     [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E] [Fintype I]
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 open Module Submodule MeasureTheory
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
     [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 open MeasureTheory Module Set
 variable {E I : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
     [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E] [Fintype I]
-end Erdos3
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 theorem one_add_pow_le_exp_one {r : ℕ} {ε : ℝ} (hε : 0 ≤ ε)
     (hbudget : (r : ℝ) * ε ≤ 1) : (1 + ε) ^ r ≤ Real.exp 1 := by
   calc
     _ ≤ (Real.exp ε) ^ r := pow_le_pow_left₀ (by linarith)
       (by simpa only [add_comm] using Real.add_one_le_exp ε) _
     _ = Real.exp ((r : ℝ) * ε) := (Real.exp_nat_mul ε r).symm
-    _ ≤ _ := Real.exp_le_exp.mpr hbudget
+    _ ≤ _ := Real.exp_le_exp.2 hbudget
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
     [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
 noncomputable def latticeGaussianMean (Λ : Submodule ℤ E) (t : ℝ) (k : ℕ) (α : E) (N : ℕ) : ℝ :=
-  (∑ n ∈ Finset.Icc (-(N : ℤ)) (N : ℤ), normalizedLatticeGaussian Λ t ((n : ℝ) ^ k • α)) /
-    ((Finset.Icc (-(N : ℤ)) (N : ℤ)).card : ℝ)
-theorem latticeGaussianMean_nonneg (Λ : Submodule ℤ E) (t : ℝ) (k : ℕ) (α : E) (N : ℕ) :
+  (∑ n ∈ Icc (-(N : ℤ)) (N : ℤ), normalizedLatticeGaussian Λ t ((n : ℝ) ^ k • α)) /
+    ((Icc (-(N : ℤ)) (N : ℤ)).card : ℝ)
+theorem bg (Λ : Submodule ℤ E) (t : ℝ) (k : ℕ) (α : E) (N : ℕ) :
     0 ≤ latticeGaussianMean Λ t k α N := by
   apply div_nonneg _ (Nat.cast_nonneg _)
-  exact Finset.sum_nonneg fun _ _ => normalizedLatticeGaussian_nonneg Λ t _
+  exact sum_nonneg fun _ _ => ak Λ t _
 theorem latticeGaussianMean_of_finrank_zero (Λ : Submodule ℤ E) [DiscreteTopology Λ]
     [IsZLattice ℝ Λ] (hd : Module.finrank ℝ E = 0) (t : ℝ) (k : ℕ) (α : E) (N : ℕ) :
     latticeGaussianMean Λ t k α N = 1 := by
-  have hne : (Finset.Icc (-(N : ℤ)) (N : ℤ)).Nonempty := ⟨0, by simp⟩
-  have hc : ((Finset.Icc (-(N : ℤ)) (N : ℤ)).card : ℝ) ≠ 0 := by
-    exact_mod_cast Finset.card_ne_zero.mpr hne
-  simp only [latticeGaussianMean, normalizedLatticeGaussian_of_finrank_zero Λ hd,
-    Finset.sum_const, nsmul_eq_mul, mul_one, div_self hc]
+  have hne : (Icc (-(N : ℤ)) (N : ℤ)).Nonempty := ⟨0, by simp⟩
+  have hc : ((Icc (-(N : ℤ)) (N : ℤ)).card : ℝ) ≠ 0 := by
+    exact_mod_cast card_ne_zero.2 hne
+  simp only [latticeGaussianMean, ej Λ hd,
+    sum_const, nsmul_eq_mul, mul_one, div_self hc]
 theorem latticeGaussianMean_transfer
     {F : Type*} [NormedAddCommGroup F] [InnerProductSpace ℝ F]
     [FiniteDimensional ℝ F] [MeasurableSpace F] [BorelSpace F]
@@ -2646,15 +2647,15 @@ theorem latticeGaussianMean_transfer
   unfold latticeGaussianMean
   rw [← mul_div_assoc, ← mul_div_assoc]
   apply div_le_div_of_nonneg_right _ (Nat.cast_nonneg _)
-  simp only [Finset.mul_sum]
-  exact Finset.sum_le_sum fun n hn => h n (abs_le.mpr (Finset.mem_Icc.mp hn))
+  simp only [mul_sum]
+  exact sum_le_sum fun n hn => h n (abs_le.2 (mem_Icc.1 hn))
 theorem exists_schmidt_gaussian_mean_transfer (Λ : Submodule ℤ E) [DiscreteTopology Λ]
     [IsZLattice ℝ Λ] (ξ : E) (hξ : ξ ≠ 0) (hξdual : ξ ∈ euclideanDualLattice Λ)
     (w : E) (hwΛ : w ∈ Λ) (hw : inner ℝ ξ w = 1)
     (α : E) {N k : ℕ} {t ε : ℝ} (ht : 0 < t) (hε : 0 ≤ ε) (hεone : ε ≤ 1)
     (hbudget : (Module.finrank ℝ (normalFunctional ξ).ker : ℝ) * ε ≤ 1)
     (hsmall : Real.sqrt t * ((N : ℝ) ^ k *
-      (CircleFourier.integerDistance ((inner ℝ ξ α : ℝ) : CircleFourier.Circle) / ‖ξ‖)) ≤ ε) :
+      (CircleFourier.al ((inner ℝ ξ α : ℝ) : CircleFourier.Circle) / ‖ξ‖)) ≤ ε) :
     ∃ β : (normalFunctional ξ).ker,
       Real.exp (-4 * Real.pi) * Real.sqrt t *
           latticeGaussianMean (latticeHyperplane Λ (normalFunctional ξ))
@@ -2663,8 +2664,8 @@ theorem exists_schmidt_gaussian_mean_transfer (Λ : Submodule ℤ E) [DiscreteTo
       Real.sqrt t * normalizedLatticeGaussian (latticeHyperplane Λ (normalFunctional ξ))
           (t * (1 + ε) ^ 2) 0 ≤
         Real.exp 1 * ‖ξ‖ * normalizedLatticeGaussian Λ t 0 := by
-  have hint := (mem_euclideanDualLattice Λ ξ).mp hξdual
-  obtain ⟨β, hβ⟩ := exists_normalized_schmidt_hyperplane_transfer Λ ξ hξ hint w hwΛ hw
+  have hint := (ba Λ ξ).1 hξdual
+  obtain ⟨β, hβ⟩ := dp Λ ξ hξ hint w hwΛ hw
     α ht hε hεone hsmall
   have hfactor : ‖ξ‖ * (1 + ε) ^ Module.finrank ℝ (normalFunctional ξ).ker ≤
       Real.exp 1 * ‖ξ‖ := by
@@ -2672,18 +2673,18 @@ theorem exists_schmidt_gaussian_mean_transfer (Λ : Submodule ℤ E) [DiscreteTo
       mul_le_mul_of_nonneg_left (one_add_pow_le_exp_one hε hbudget) (norm_nonneg ξ)
   refine ⟨β, ?_, ?_⟩
   · exact (latticeGaussianMean_transfer Λ _ _ _ _ _ k α β N hβ).trans
-      (mul_le_mul_of_nonneg_right hfactor (latticeGaussianMean_nonneg Λ t k α N))
-  · exact (normalizedLatticeGaussian_hyperplane_origin_le Λ ξ hξ hint w hwΛ hw ht hε).trans
-      (mul_le_mul_of_nonneg_right hfactor (normalizedLatticeGaussian_nonneg Λ t 0))
-end Erdos3
+      (mul_le_mul_of_nonneg_right hfactor (bg Λ t k α N))
+  · exact (dk Λ ξ hξ hint w hwΛ hw ht hε).trans
+      (mul_le_mul_of_nonneg_right hfactor (ak Λ t 0))
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
     [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
 theorem latticeGaussianMean_dilation (Λ : Submodule ℤ E) (t : ℝ) (k : ℕ) (α : E)
@@ -2692,13 +2693,13 @@ theorem latticeGaussianMean_dilation (Λ : Submodule ℤ E) (t : ℝ) (k : ℕ) 
       (2 * (N : ℝ) + 1) * latticeGaussianMean Λ t k α N := by
   have h := symmetricInterval_sum_dilation
     (fun n => normalizedLatticeGaussian Λ t ((n : ℝ) ^ k • α))
-    (fun n => normalizedLatticeGaussian_nonneg Λ t _) a ha H N hsize
+    (fun n => ak Λ t _) a ha H N hsize
   have hid (n : ℤ) : ((a * n : ℤ) : ℝ) ^ k • α =
       (n : ℝ) ^ k • ((a : ℝ) ^ k • α) := by
     rw [Int.cast_mul, mul_pow, smul_smul, mul_comm]
   simp only [hid] at h
   unfold latticeGaussianMean
-  simp only [symmetricInterval_card, Nat.cast_add, Nat.cast_mul, Nat.cast_ofNat, Nat.cast_one]
+  simp only [ec, Nat.cast_add, Nat.cast_mul, Nat.cast_ofNat, Nat.cast_one]
   rw [mul_div_cancel₀ _ (by positivity : 2 * (H : ℝ) + 1 ≠ 0),
     mul_div_cancel₀ _ (by positivity : 2 * (N : ℝ) + 1 ≠ 0)]
   exact h
@@ -2709,36 +2710,36 @@ theorem latticeGaussianMean_dilation_loss (Λ : Submodule ℤ E) (t : ℝ) (k : 
       2 * K * latticeGaussianMean Λ t k α N := by
   have h := latticeGaussianMean_dilation Λ t k α a ha H N hsize
   have hratio : 2 * (N : ℝ) + 1 ≤ 2 * K * (2 * H + 1) := by nlinarith
-  have hnonneg := latticeGaussianMean_nonneg Λ t k α N
+  have hnonneg := bg Λ t k α N
   have hh : 0 < 2 * (H : ℝ) + 1 := by positivity
   have hupper := mul_le_mul_of_nonneg_right hratio hnonneg
   nlinarith
-end Erdos3
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
     [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
 theorem latticeGaussianMean_zero_term (Λ : Submodule ℤ E) (t : ℝ) (j N : ℕ) (α : E) :
     normalizedLatticeGaussian Λ t 0 ≤
       (2 * (N : ℝ) + 1) * latticeGaussianMean Λ t (j + 1) α N := by
-  have h := Finset.single_le_sum
+  have h := single_le_sum
     (f := fun n : ℤ => normalizedLatticeGaussian Λ t ((n : ℝ) ^ (j + 1) • α))
-    (fun n _ => normalizedLatticeGaussian_nonneg Λ t _) (by simp : (0 : ℤ) ∈ Finset.Icc (-(N : ℤ)) (N : ℤ))
+    (fun n _ => ak Λ t _) (by simp : (0 : ℤ) ∈ Icc (-(N : ℤ)) (N : ℤ))
   simp only [Int.cast_zero, zero_pow (Nat.succ_ne_zero j), zero_smul] at h
   unfold latticeGaussianMean
-  simp only [symmetricInterval_card, Nat.cast_add, Nat.cast_mul, Nat.cast_ofNat, Nat.cast_one]
+  simp only [ec, Nat.cast_add, Nat.cast_mul, Nat.cast_ofNat, Nat.cast_one]
   rw [mul_div_cancel₀ _ (by positivity : 2 * (N : ℝ) + 1 ≠ 0)]
   exact h
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
     [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
 theorem exists_nonzero_index_of_gaussian_mean (Λ : Submodule ℤ E) (t : ℝ)
@@ -2749,7 +2750,7 @@ theorem exists_nonzero_index_of_gaussian_mean (Λ : Submodule ℤ E) (t : ℝ)
     ∃ n : ℤ, n ≠ 0 ∧ |n| ≤ (N : ℤ) ∧ B < normalizedLatticeGaussian Λ t ((n : ℝ) ^ (j + 1) • α) := by
   classical
   by_contra! hnone
-  let s := Finset.Icc (-(N : ℤ)) (N : ℤ)
+  let s := Icc (-(N : ℤ)) (N : ℤ)
   let f := fun n : ℤ => normalizedLatticeGaussian Λ t ((n : ℝ) ^ (j + 1) • α)
   let A := normalizedLatticeGaussian Λ t 0
   have hpoint (n : ℤ) (hn : n ∈ s) : f n ≤ (if n = 0 then A else 0) + B := by
@@ -2759,13 +2760,13 @@ theorem exists_nonzero_index_of_gaussian_mean (Λ : Submodule ℤ E) (t : ℝ)
       dsimp [A]
       linarith
     · simp only [hzero, ite_false, zero_add]
-      exact hnone n hzero (abs_le.mpr (Finset.mem_Icc.mp hn))
-  have hsum := Finset.sum_le_sum hpoint
+      exact hnone n hzero (abs_le.2 (mem_Icc.1 hn))
+  have hsum := sum_le_sum hpoint
   have h0 : (0 : ℤ) ∈ s := by simp [s]
-  simp only [Finset.sum_add_distrib, Finset.sum_ite_eq', h0, ite_true,
-    Finset.sum_const, nsmul_eq_mul] at hsum
+  simp only [sum_add_distrib, sum_ite_eq', h0, ite_true,
+    sum_const, nsmul_eq_mul] at hsum
   have hc : (s.card : ℝ) = 2 * (N : ℝ) + 1 := by
-    simp only [s, symmetricInterval_card, Nat.cast_add, Nat.cast_mul, Nat.cast_ofNat, Nat.cast_one]
+    simp only [s, ec, Nat.cast_add, Nat.cast_mul, Nat.cast_ofNat, Nat.cast_one]
   rw [hc] at hsum
   have hmean' : (2 * (N : ℝ) + 1) * latticeGaussianMean Λ t (j + 1) α N = ∑ n ∈ s, f n := by
     unfold latticeGaussianMean
@@ -2776,34 +2777,34 @@ theorem exists_nonzero_index_of_gaussian_mean (Λ : Submodule ℤ E) (t : ℝ)
   have htail := mul_lt_mul_of_pos_right hsmall (show 0 < 2 * (N : ℝ) + 1 by positivity)
   dsimp [A] at hupper
   nlinarith [hmean']
-end Erdos3
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 open scoped BigOperators
-theorem card_integer_set_le_diameter_add_one (A : Finset ℤ) {L : ℝ} (hL : 0 ≤ L)
+theorem cn (A : Finset ℤ) {L : ℝ} (hL : 0 ≤ L)
     (hdiam : ∀ x ∈ A, ∀ y ∈ A, |(x : ℝ) - y| ≤ L) :
     (A.card : ℝ) ≤ L + 1 := by
   rcases A.eq_empty_or_nonempty with rfl | hA
-  · simp only [Finset.card_empty, Nat.cast_zero]
+  · simp only [card_empty, Nat.cast_zero]
     linarith
-  have hsub : A ⊆ Finset.Icc (A.min' hA) (A.max' hA) := by
+  have hsub : A ⊆ Icc (A.min' hA) (A.max' hA) := by
     intro x hx
-    exact Finset.mem_Icc.mpr ⟨A.min'_le x hx, A.le_max' x hx⟩
+    exact mem_Icc.2 ⟨A.min'_le x hx, A.le_max' x hx⟩
   have hcard : (A.card : ℝ) ≤ (A.max' hA : ℝ) + 1 - A.min' hA := by
-    have hc := Finset.card_le_card hsub
+    have hc := card_le_card hsub
     have hi := Int.card_Icc_of_le (A.min' hA) (A.max' hA)
       (le_trans (A.min'_le_max' hA) (by omega))
     have hc' : (A.card : ℤ) ≤ A.max' hA + 1 - A.min' hA := by
-      exact_mod_cast hi ▸ (show (A.card : ℤ) ≤ (Finset.Icc (A.min' hA) (A.max' hA)).card by
+      exact_mod_cast hi ▸ (show (A.card : ℤ) ≤ (Icc (A.min' hA) (A.max' hA)).card by
         exact_mod_cast hc)
     exact_mod_cast hc'
-  have hd := (abs_le.mp (hdiam _ (A.max'_mem hA) _ (A.min'_mem hA))).2
+  have hd := (abs_le.1 (hdiam _ (A.max'_mem hA) _ (A.min'_mem hA))).2
   linarith
 theorem count_integer_phase_fibers (D : Finset ℤ) (m : ℤ → ℤ)
     {H θ η : ℝ} (hH : 0 ≤ H) (hθ : 0 < θ) (hη : 0 ≤ η)
@@ -2811,39 +2812,39 @@ theorem count_integer_phase_fibers (D : Finset ℤ) (m : ℤ → ℤ)
     (hclose : ∀ h ∈ D, |(h : ℝ) * θ - m h| ≤ η) :
     (D.card : ℝ) ≤ (2 * H * θ + 2 * η + 1) * (2 * η / θ + 1) := by
   have hm (h : ℤ) (hh : h ∈ D) : |(m h : ℝ)| ≤ H * θ + η := by
-    have ha := abs_le.mp (hD h hh)
-    have he := abs_le.mp (hclose h hh)
+    have ha := abs_le.1 (hD h hh)
+    have he := abs_le.1 (hclose h hh)
     have hlo := mul_le_mul_of_nonneg_right ha.1 hθ.le
     have hhi := mul_le_mul_of_nonneg_right ha.2 hθ.le
     rw [abs_le]
     constructor <;> nlinarith only [hlo, hhi, he.1, he.2]
   have himage : ((D.image m).card : ℝ) ≤ 2 * H * θ + 2 * η + 1 := by
-    apply card_integer_set_le_diameter_add_one _ (by positivity)
+    apply cn _ (by positivity)
     intro a ha b hb
-    obtain ⟨x, hx, rfl⟩ := Finset.mem_image.mp ha
-    obtain ⟨y, hy, rfl⟩ := Finset.mem_image.mp hb
-    have hx' := abs_le.mp (hm x hx)
-    have hy' := abs_le.mp (hm y hy)
+    obtain ⟨x, hx, rfl⟩ := mem_image.1 ha
+    obtain ⟨y, hy, rfl⟩ := mem_image.1 hb
+    have hx' := abs_le.1 (hm x hx)
+    have hy' := abs_le.1 (hm y hy)
     rw [abs_le]
     constructor <;> linarith
   have hfiber (a : ℤ) : ((D.filter (fun h => m h = a)).card : ℝ) ≤ 2 * η / θ + 1 := by
-    apply card_integer_set_le_diameter_add_one _ (by positivity)
+    apply cn _ (by positivity)
     intro x hx y hy
-    obtain ⟨hx, hmx⟩ := Finset.mem_filter.mp hx
-    obtain ⟨hy, hmy⟩ := Finset.mem_filter.mp hy
-    have he₁ := abs_le.mp (hclose x hx)
-    have he₂ := abs_le.mp (hclose y hy)
+    obtain ⟨hx, hmx⟩ := mem_filter.1 hx
+    obtain ⟨hy, hmy⟩ := mem_filter.1 hy
+    have he₁ := abs_le.1 (hclose x hx)
+    have he₂ := abs_le.1 (hclose y hy)
     rw [hmx] at he₁
     rw [hmy] at he₂
-    apply (le_div_iff₀ hθ).mpr
+    apply (le_div_iff₀ hθ).2
     rw [← abs_of_pos hθ, ← abs_mul, abs_le]
     constructor <;> nlinarith only [he₁.1, he₁.2, he₂.1, he₂.2]
   calc
     (D.card : ℝ) = ∑ a ∈ D.image m, ((D.filter (fun h => m h = a)).card : ℝ) := by
-      exact_mod_cast Finset.card_eq_sum_card_fiberwise (fun x hx => Finset.mem_image.mpr ⟨x, hx, rfl⟩)
-    _ ≤ ∑ _a ∈ D.image m, (2 * η / θ + 1) := Finset.sum_le_sum (fun a _ => hfiber a)
+      exact_mod_cast card_eq_sum_card_fiberwise (fun x hx => mem_image.2 ⟨x, hx, rfl⟩)
+    _ ≤ ∑ _a ∈ D.image m, (2 * η / θ + 1) := sum_le_sum (fun a _ => hfiber a)
     _ = ((D.image m).card : ℝ) * (2 * η / θ + 1) := by
-      simp only [Finset.sum_const, nsmul_eq_mul]
+      simp only [sum_const, nsmul_eq_mul]
     _ ≤ (2 * H * θ + 2 * η + 1) * (2 * η / θ + 1) :=
       mul_le_mul_of_nonneg_right himage (by positivity)
 theorem count_integer_phase_fibers_abs (D : Finset ℤ) (m : ℤ → ℤ)
@@ -2856,7 +2857,7 @@ theorem count_integer_phase_fibers_abs (D : Finset ℤ) (m : ℤ → ℤ)
       intro h hh
       simpa only [Int.cast_neg, mul_neg, neg_sub_neg, abs_sub_comm] using hclose h hh
     simpa only [abs_of_neg ht] using count_integer_phase_fibers D (fun h => -m h)
-      hH (neg_pos.mpr ht) hη hD he
+      hH (neg_pos.2 ht) hη hD he
   · simpa only [abs_of_pos ht] using count_integer_phase_fibers D m hH ht hη hD hclose
 theorem small_linear_phase_of_many_near_integers (D : Finset ℤ) (m : ℤ → ℤ)
     {H θ η ρ : ℝ} (hH : 0 < H) (hρ : 0 < ρ) (hη : 0 ≤ η) (hηone : η ≤ 1)
@@ -2868,7 +2869,7 @@ theorem small_linear_phase_of_many_near_integers (D : Finset ℤ) (m : ℤ → �
   by_cases ht : θ = 0
   · rw [ht, abs_zero]
     positivity
-  have hθ : 0 < |θ| := abs_pos.mpr ht
+  have hθ : 0 < |θ| := abs_pos.2 ht
   have hc := count_integer_phase_fibers_abs D m hH.le ht hη hD hclose
   have hc' : ρ * H ≤ (2 * H * |θ| + 3) * (2 * η / |θ| + 1) := by
     apply hsize.trans (hc.trans _)
@@ -2883,27 +2884,27 @@ theorem small_linear_phase_of_many_near_integers (D : Finset ℤ) (m : ℤ → �
     (show 0 ≤ 2 * H * |θ| by positivity)
   have hcost := mul_le_mul_of_nonneg_right hsmall
     (show 0 ≤ H * |θ| by positivity)
-  apply (le_div_iff₀ (mul_pos hρ hH)).mpr
+  apply (le_div_iff₀ (mul_pos hρ hH)).2
   nlinarith only [hp, hsquare, hcost, hθsmall]
-end Erdos3
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 theorem exists_short_integer_difference (D : Finset ℤ) {H Q : ℕ} (hQ : 0 < Q)
     (hD : ∀ h ∈ D, |h| ≤ (H : ℤ)) (hcard : 2 * H / Q + 1 < D.card) :
     ∃ x ∈ D, ∃ y ∈ D, x < y ∧ y - x < (Q : ℤ) := by
   let f : ℤ → ℤ := fun h => (h + (H : ℤ)) / (Q : ℤ)
-  let B := Finset.Icc (0 : ℤ) ((2 * H / Q : ℕ) : ℤ)
+  let B := Icc (0 : ℤ) ((2 * H / Q : ℕ) : ℤ)
   have hQ' : (0 : ℤ) < Q := by exact_mod_cast hQ
   have hmap : ∀ h ∈ D, f h ∈ B := by
     intro h hh
-    have hd := abs_le.mp (hD h hh)
-    simp only [B, f, Finset.mem_Icc]
+    have hd := abs_le.1 (hD h hh)
+    simp only [B, f, mem_Icc]
     constructor
     · exact Int.ediv_nonneg (by omega) hQ'.le
     · have hl : h + (H : ℤ) ≤ ((2 * H : ℕ) : ℤ) := by omega
@@ -2911,7 +2912,7 @@ theorem exists_short_integer_difference (D : Finset ℤ) {H Q : ℕ} (hQ : 0 < Q
   have hB : B.card = 2 * H / Q + 1 := by
     simp only [B, Int.card_Icc, sub_zero]
     norm_cast
-  obtain ⟨x, hx, y, hy, hxy, heq⟩ := Finset.exists_ne_map_eq_of_card_lt_of_maps_to
+  obtain ⟨x, hx, y, hy, hxy, heq⟩ := exists_ne_map_eq_of_card_lt_of_maps_to
     (by rwa [hB] : B.card < D.card) hmap
   have hdif : |x - y| < (Q : ℤ) := by
     have hxrem := Int.emod_nonneg (x + (H : ℤ)) (by omega : (Q : ℤ) ≠ 0)
@@ -2925,27 +2926,27 @@ theorem exists_short_integer_difference (D : Finset ℤ) {H Q : ℕ} (hQ : 0 < Q
     rw [abs_lt]
     constructor <;> omega
   rcases lt_or_gt_of_ne hxy with hxy | hxy
-  · exact ⟨x, hx, y, hy, hxy, by have := abs_lt.mp hdif; omega⟩
-  · exact ⟨y, hy, x, hx, hxy, by have := abs_lt.mp hdif; omega⟩
-end Erdos3
+  · exact ⟨x, hx, y, hy, hxy, by have := abs_lt.1 hdif; omega⟩
+  · exact ⟨y, hy, x, hx, hxy, by have := abs_lt.1 hdif; omega⟩
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 theorem short_difference_card_of_density {H Q : ℕ} {ρ : ℝ}
     (hQ : 0 < Q) (hρQ : 4 ≤ ρ * Q) (hρH : 4 ≤ ρ * H)
     (D : Finset ℤ) (hsize : ρ * H ≤ (D.card : ℝ)) :
     2 * H / Q + 1 < D.card := by
-  have hQ' : (0 : ℝ) < Q := Nat.cast_pos.mpr hQ
+  have hQ' : (0 : ℝ) < Q := Nat.cast_pos.2 hQ
   have hdiv : ((2 * H / Q : ℕ) : ℝ) ≤ (2 * H : ℝ) / Q := by
-    apply (le_div_iff₀ hQ').mpr
+    apply (le_div_iff₀ hQ').2
     exact_mod_cast Nat.div_mul_le_self (2 * H) Q
   have hquot : (2 * H : ℝ) / Q ≤ ρ * H / 2 := by
-    apply (div_le_iff₀ hQ').mpr
+    apply (div_le_iff₀ hQ').2
     have h := mul_le_mul_of_nonneg_right hρQ (Nat.cast_nonneg (α := ℝ) H)
     nlinarith only [h]
   have hreal : ((2 * H / Q + 1 : ℕ) : ℝ) < D.card := by
@@ -2970,11 +2971,11 @@ theorem many_multiples_rational_approximation (D : Finset ℤ) (n : ℤ → ℤ)
   have hq : 0 < q := by omega
   have hqQ : q ≤ Q := by omega
   have hq' : (1 : ℝ) ≤ q := by exact_mod_cast hq
-  have hqQ' : (q : ℝ) ≤ Q := Nat.cast_le.mpr hqQ
+  have hqQ' : (q : ℝ) ≤ Q := Nat.cast_le.2 hqQ
   have hqε : (q : ℝ) * ε ≤ Q * ε := mul_le_mul_of_nonneg_right hqQ' hε
   have hfirst : |(q : ℝ) * α - p| ≤ 2 * ε := by
-    have hxc := abs_le.mp (hclose x hx)
-    have hyc := abs_le.mp (hclose y hy)
+    have hxc := abs_le.1 (hclose x hx)
+    have hyc := abs_le.1 (hclose y hy)
     have hqr : (q : ℝ) = (y : ℝ) - x := by exact_mod_cast hqcast
     rw [hqr]
     simp only [p, Int.cast_sub]
@@ -2991,35 +2992,35 @@ theorem many_multiples_rational_approximation (D : Finset ℤ) (n : ℤ → ℤ)
     rw [hid, abs_mul, abs_of_nonneg (Nat.cast_nonneg q)]
     exact mul_le_mul_of_nonneg_left (hclose h hh) (Nat.cast_nonneg q)
   have happrox := small_linear_phase_of_many_near_integers D m
-    (Nat.cast_pos.mpr hH) hρ (mul_nonneg (Nat.cast_nonneg q) hε)
+    (Nat.cast_pos.2 hH) hρ (mul_nonneg (Nat.cast_nonneg q) hε)
     (hqε.trans hcap) (by nlinarith only [hsmall, hqε])
     (hfirst.trans (by nlinarith only [mul_le_mul_of_nonneg_right hq' hε]))
     hsize (fun h hh => by exact_mod_cast hD h hh) hphase
   refine ⟨q, hq, hqQ, p, happrox.trans ?_⟩
   apply div_le_div_of_nonneg_right _ (mul_nonneg hρ.le (Nat.cast_nonneg H))
   nlinarith only [hqε]
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 theorem exists_common_denominator_subset (D : Finset ℤ) (q : ℤ → ℕ) {K : ℕ}
     (hK : 0 < K) (hq : ∀ h ∈ D, 0 < q h ∧ q h ≤ K)
     {μ : ℝ} (hsize : (K : ℝ) * μ ≤ D.card) :
     ∃ q₀ : ℕ, 0 < q₀ ∧ q₀ ≤ K ∧ ∃ E : Finset ℤ,
       E ⊆ D ∧ μ ≤ E.card ∧ ∀ h ∈ E, q h = q₀ := by
-  have hmap : ∀ h ∈ D, q h ∈ Finset.Icc 1 K := by
+  have hmap : ∀ h ∈ D, q h ∈ Icc 1 K := by
     intro h hh
-    exact Finset.mem_Icc.mpr ⟨(hq h hh).1, (hq h hh).2⟩
-  have hnonempty : (Finset.Icc 1 K).Nonempty :=
-    ⟨1, Finset.mem_Icc.mpr ⟨le_rfl, hK⟩⟩
-  have hcard : (Finset.Icc 1 K).card = K := by simp
-  obtain ⟨q₀, hq₀, hlarge⟩ := Finset.exists_le_card_fiber_of_nsmul_le_card_of_maps_to
+    exact mem_Icc.2 ⟨(hq h hh).1, (hq h hh).2⟩
+  have hnonempty : (Icc 1 K).Nonempty :=
+    ⟨1, mem_Icc.2 ⟨le_rfl, hK⟩⟩
+  have hcard : (Icc 1 K).card = K := by simp
+  obtain ⟨q₀, hq₀, hlarge⟩ := exists_le_card_fiber_of_nsmul_le_card_of_maps_to
     hmap hnonempty (by simpa only [hcard, nsmul_eq_mul] using hsize)
-  refine ⟨q₀, (Finset.mem_Icc.mp hq₀).1, (Finset.mem_Icc.mp hq₀).2,
-    D.filter (fun h => q h = q₀), Finset.filter_subset _ _, hlarge, ?_⟩
+  refine ⟨q₀, (mem_Icc.1 hq₀).1, (mem_Icc.1 hq₀).2,
+    D.filter (fun h => q h = q₀), filter_subset _ _, hlarge, ?_⟩
   intro h hh
-  exact (Finset.mem_filter.mp hh).2
-theorem varying_denominator_multiples_approximation (D : Finset ℤ)
+  exact (mem_filter.1 hh).2
+theorem dy (D : Finset ℤ)
     (q : ℤ → ℕ) (p : ℤ → ℤ) {H K Q : ℕ} {α ε ρ : ℝ}
     (hH : 0 < H) (hK : 0 < K) (hQ : 0 < Q) (hρ : 0 < ρ) (hε : 0 ≤ ε)
     (hρQ : 4 ≤ ρ * Q) (hρH : 4 ≤ ρ * H)
@@ -3042,15 +3043,15 @@ theorem varying_denominator_multiples_approximation (D : Finset ℤ)
     hH hQ hρ hε hρQ hρH hsmall hcap hE (fun h hh => hD h (hED hh)) hclose'
   refine ⟨r * q₀, Nat.mul_pos hr hq₀, Nat.mul_le_mul hrQ hq₀K, m, ?_⟩
   simpa only [Nat.cast_mul, mul_assoc] using hm
-end Erdos3
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 theorem summable_weighted_unit_coefficients {ι : Type*} (w : ι → ℝ) (c : ι → ℂ)
     (hw : Summable w) (hwpos : ∀ i, 0 ≤ w i) (hc : ∀ i, ‖c i‖ ≤ 1) :
     Summable (fun i => (w i : ℂ) * c i) := by
@@ -3078,7 +3079,7 @@ theorem exists_large_allowed_coefficient {ι : Type*} (w : ι → ℝ) (c : ι �
   let f : ι → ℝ := fun i => ((w i : ℂ) * c i).re + δ * w i + tail i
   have hf : Summable f := (hr.add (hw.mul_left δ)).add ht
   have hnonneg (i : ι) : 0 ≤ f i := by
-    have hre : -‖c i‖ ≤ (c i).re := (abs_le.mp (Complex.abs_re_le_norm (c i))).1
+    have hre : -‖c i‖ ≤ (c i).re := (abs_le.1 (Complex.abs_re_le_norm (c i))).1
     by_cases hi : i = z
     · subst i
       simp only [f, hwz, hcz, Complex.ofReal_one, mul_one, Complex.one_re]
@@ -3108,15 +3109,15 @@ theorem exists_large_allowed_coefficient {ι : Type*} (w : ι → ℝ) (c : ι �
   have hweight := mul_le_mul_of_nonneg_left hA hδ
   change (∑' i, tail i) ≤ τ at htail
   linarith
-end Erdos3
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 variable {ι : Type*}
 noncomputable def integerPeriodicTorusLift (F : (ι → ℝ) → ℂ) (x : UnitAddTorus ι) : ℂ :=
   F (fun i => (AddCircle.equivIoc 1 0 (x i)).val)
@@ -3127,7 +3128,7 @@ theorem integerPeriodicTorusLift_coe (F : (ι → ℝ) → ℂ)
   let y : ι → ℝ := fun i => (AddCircle.equivIoc 1 0 (x i : UnitAddCircle)).val
   have hzero (i : ι) : (((y i - x i : ℝ) : UnitAddCircle)) = 0 := by
     simp [y]
-  choose n hn using fun i => (AddCircle.coe_eq_zero_iff (p := (1 : ℝ))).mp (hzero i)
+  choose n hn using fun i => (AddCircle.coe_eq_zero_iff (p := (1 : ℝ))).1 (hzero i)
   have hy : y = fun i => x i + (n i : ℝ) := by
     funext i
     have hi : (n i : ℝ) = y i - x i := by simpa only [zsmul_eq_mul, mul_one] using hn i
@@ -3139,19 +3140,19 @@ theorem continuous_integerPeriodicTorusLift (F : (ι → ℝ) → ℂ) (hc : Con
     Continuous (integerPeriodicTorusLift F) := by
   have hq : IsOpenQuotientMap (fun x : ι → ℝ => fun i => (x i : UnitAddCircle)) :=
     IsOpenQuotientMap.piMap (fun _ => QuotientAddGroup.isOpenQuotientMap_mk)
-  apply hq.isQuotientMap.continuous_iff.mpr
+  apply hq.isQuotientMap.continuous_iff.2
   convert hc using 1
   funext x
   exact integerPeriodicTorusLift_coe F hF x
-end Erdos3
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
 noncomputable def euclideanCharacter (ξ x : E) : ℂ :=
   CircleFourier.character ((inner ℝ ξ x : ℝ) : CircleFourier.Circle)
@@ -3167,32 +3168,32 @@ theorem euclideanCharacter_neg (ξ x : E) :
     euclideanCharacter ξ (-x) = star (euclideanCharacter ξ x) := by
   simp [euclideanCharacter]
 @[simp]
-theorem norm_euclideanCharacter (ξ x : E) : ‖euclideanCharacter ξ x‖ = 1 := by
+theorem dw (ξ x : E) : ‖euclideanCharacter ξ x‖ = 1 := by
   simp [euclideanCharacter]
 theorem continuous_euclideanCharacter (ξ : E) : Continuous (euclideanCharacter ξ) := by
   unfold euclideanCharacter CircleFourier.character
   fun_prop
-theorem euclideanCharacter_eq_exp (ξ x : E) :
+theorem cz (ξ x : E) :
     euclideanCharacter ξ x = Complex.exp (2 * Real.pi * Complex.I * (inner ℝ ξ x : ℝ)) := by
   simpa only [euclideanCharacter, CircleFourier.character, fourier_apply,
     one_zsmul, Int.cast_one, Complex.ofReal_one, mul_one, div_one] using
     (fourier_coe_apply (T := (1 : ℝ)) (n := 1) (x := inner ℝ ξ x))
 theorem euclideanCharacter_on_lattice (Λ : Submodule ℤ E) (ξ : E)
     (hξ : ξ ∈ euclideanDualLattice Λ) (m : Λ) : euclideanCharacter ξ m = 1 := by
-  obtain ⟨n, hn⟩ := (mem_euclideanDualLattice Λ ξ).mp hξ m m.property
+  obtain ⟨n, hn⟩ := (ba Λ ξ).1 hξ m m.property
   rw [euclideanCharacter, hn]
   have hnzero : (((n : ℝ) : CircleFourier.Circle)) = 0 := by
-    exact (AddCircle.coe_eq_zero_iff (p := (1 : ℝ))).mpr ⟨n, by simp⟩
+    exact (AddCircle.coe_eq_zero_iff (p := (1 : ℝ))).2 ⟨n, by simp⟩
   rw [hnzero, CircleFourier.character_zero]
 theorem euclideanCharacter_sub_lattice (Λ : Submodule ℤ E) (ξ : E)
     (hξ : ξ ∈ euclideanDualLattice Λ) (x : E) (m : Λ) :
     euclideanCharacter ξ (x - m) = euclideanCharacter ξ x := by
   rw [sub_eq_add_neg, euclideanCharacter_add, euclideanCharacter_neg,
     euclideanCharacter_on_lattice Λ ξ hξ m, star_one, mul_one]
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 open MeasureTheory Real
 open scoped FourierTransform
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
@@ -3205,7 +3206,7 @@ theorem gaussian_character_integrable {t : ℝ} (ht : 0 < t) (ξ : E) :
     (2 * Real.pi * Complex.I) ξ
   convert h using 1
   ext x
-  rw [euclideanCharacter_eq_exp, Complex.exp_add]
+  rw [cz, Complex.exp_add]
   push_cast
   rw [mul_comm]
   simp only [neg_mul]
@@ -3216,7 +3217,7 @@ theorem gaussian_fourier_prefactor {t : ℝ} (ht : 0 < t) (d : ℕ) :
     push_cast
     field_simp
   rw [he, ← Complex.ofReal_natCast, ← Complex.ofReal_ofNat, ← Complex.ofReal_div,
-    ← Complex.ofReal_cpow (inv_nonneg.mpr ht.le), Real.inv_rpow ht.le]
+    ← Complex.ofReal_cpow (inv_nonneg.2 ht.le), Real.inv_rpow ht.le]
   congr 2
   rw [show (d : ℝ) / 2 = (1 / 2 : ℝ) * d by ring,
     Real.rpow_mul_natCast ht.le, Real.sqrt_eq_rpow]
@@ -3229,7 +3230,7 @@ theorem gaussian_fourier_integral {t : ℝ} (ht : 0 < t) (ξ : E) :
   rw [gaussian_fourier_prefactor ht] at h
   calc
     _ = 𝓕 (fun v : E => Complex.exp (-((Real.pi * t : ℝ) : ℂ) * ‖v‖ ^ 2)) ξ := by
-      simp only [fourier_eq', smul_eq_mul, euclideanCharacter_eq_exp, inner_neg_left]
+      simp only [fourier_eq', smul_eq_mul, cz, inner_neg_left]
       congr 1
       ext x
       rw [real_inner_comm x ξ]
@@ -3241,54 +3242,54 @@ theorem gaussian_fourier_integral {t : ℝ} (ht : 0 < t) (ξ : E) :
       congr 1
       congr 1
       field_simp
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
 noncomputable def monomialCharacterMean (k : ℕ) (α : E) (N : ℕ) (ξ : E) : ℂ :=
-  (∑ n ∈ Finset.Icc (-(N : ℤ)) (N : ℤ), euclideanCharacter ξ ((n : ℝ) ^ k • α)) /
-    ((Finset.Icc (-(N : ℤ)) (N : ℤ)).card : ℂ)
+  (∑ n ∈ Icc (-(N : ℤ)) (N : ℤ), euclideanCharacter ξ ((n : ℝ) ^ k • α)) /
+    ((Icc (-(N : ℤ)) (N : ℤ)).card : ℂ)
 theorem monomialCharacterMean_norm_le_one (k : ℕ) (α : E) (N : ℕ) (ξ : E) :
     ‖monomialCharacterMean k α N ξ‖ ≤ 1 := by
-  have hne : (Finset.Icc (-(N : ℤ)) (N : ℤ)).Nonempty := ⟨0, by simp⟩
-  have hc : (0 : ℝ) < (Finset.Icc (-(N : ℤ)) (N : ℤ)).card := by
+  have hne : (Icc (-(N : ℤ)) (N : ℤ)).Nonempty := ⟨0, by simp⟩
+  have hc : (0 : ℝ) < (Icc (-(N : ℤ)) (N : ℤ)).card := by
     exact_mod_cast hne.card_pos
   rw [monomialCharacterMean, norm_div, Complex.norm_natCast]
-  apply (div_le_one hc).mpr
+  apply (div_le_one hc).2
   calc
-    _ ≤ ∑ n ∈ Finset.Icc (-(N : ℤ)) (N : ℤ), ‖euclideanCharacter ξ ((n : ℝ) ^ k • α)‖ :=
+    _ ≤ ∑ n ∈ Icc (-(N : ℤ)) (N : ℤ), ‖euclideanCharacter ξ ((n : ℝ) ^ k • α)‖ :=
       norm_sum_le _ _
     _ = _ := by simp
 @[simp]
 theorem monomialCharacterMean_zero (k : ℕ) (α : E) (N : ℕ) :
     monomialCharacterMean k α N 0 = 1 := by
-  have hne : (Finset.Icc (-(N : ℤ)) (N : ℤ)).Nonempty := ⟨0, by simp⟩
-  have hc : ((Finset.Icc (-(N : ℤ)) (N : ℤ)).card : ℂ) ≠ 0 := by
+  have hne : (Icc (-(N : ℤ)) (N : ℤ)).Nonempty := ⟨0, by simp⟩
+  have hc : ((Icc (-(N : ℤ)) (N : ℤ)).card : ℂ) ≠ 0 := by
     exact_mod_cast hne.card_ne_zero
   simp only [monomialCharacterMean, euclideanCharacter, inner_zero_left,
-    AddCircle.coe_zero, CircleFourier.character_zero, Finset.sum_const, nsmul_eq_mul,
+    AddCircle.coe_zero, CircleFourier.character_zero, sum_const, nsmul_eq_mul,
     mul_one, div_self hc]
-end Erdos3
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 open Module
 variable {ι E : Type*} [Fintype ι] [NormedAddCommGroup E] [InnerProductSpace ℝ E]
     [FiniteDimensional ℝ E] (Λ : Submodule ℤ E) [DiscreteTopology Λ] [IsZLattice ℝ Λ]
 noncomputable def latticeDualBasis (b : Basis ι ℤ Λ) : Basis ι ℝ E := by
   classical
-  exact LinearMap.BilinForm.dualBasis (innerₗ E) realInner_nondegenerate (b.ofZLatticeBasis ℝ Λ)
+  exact LinearMap.BilinForm.dualBasis (innerₗ E) ch (b.ofZLatticeBasis ℝ Λ)
 theorem euclideanDualLattice_eq_span (b : Basis ι ℤ Λ) :
     euclideanDualLattice Λ = Submodule.span ℤ (Set.range (latticeDualBasis Λ b)) := by
   classical
   have h := LinearMap.BilinForm.dualSubmodule_span_of_basis (R := ℤ) (innerₗ E)
-    realInner_nondegenerate (b.ofZLatticeBasis ℝ Λ)
+    ch (b.ofZLatticeBasis ℝ Λ)
   simpa only [euclideanDualLattice, latticeDualBasis, Basis.ofZLatticeBasis_span] using h
 noncomputable def latticeDualPoint (b : Basis ι ℤ Λ) (n : ι → ℤ) : E :=
   (latticeDualBasis Λ b).equivFun.symm (fun i => (n i : ℝ))
@@ -3319,7 +3320,7 @@ theorem latticeDualPoint_injective (b : Basis ι ℤ Λ) : Function.Injective (l
 theorem latticeDualPoint_surjective (b : Basis ι ℤ Λ) (ξ : euclideanDualLattice Λ) :
     ∃ n : ι → ℤ, latticeDualPoint Λ b n = ξ := by
   classical
-  have hmem := ((latticeDualBasis Λ b).mem_span_iff_repr_mem ℤ (ξ : E)).mp
+  have hmem := ((latticeDualBasis Λ b).mem_span_iff_repr_mem ℤ (ξ : E)).1
     ((euclideanDualLattice_eq_span Λ b).le ξ.property)
   choose n hn using hmem
   refine ⟨n, ?_⟩
@@ -3342,29 +3343,29 @@ theorem latticeDualPoint_inner_coordinates (b : Basis ι ℤ Λ) (n : ι → ℤ
     inner ℝ (latticeDualPoint Λ b n) ((b.ofZLatticeBasis ℝ Λ).equivFun.symm x) =
       ∑ i, (n i : ℝ) * x i := by
   rw [Basis.equivFun_symm_apply, inner_sum]
-  apply Finset.sum_congr rfl
+  apply sum_congr rfl
   intro i _
   rw [inner_smul_right, latticeDualPoint_inner_basis, mul_comm]
 theorem latticeDualPoint_character (b : Basis ι ℤ Λ) (n : ι → ℤ) (x : ι → ℝ) :
     euclideanCharacter (latticeDualPoint Λ b n) ((b.ofZLatticeBasis ℝ Λ).equivFun.symm x) =
       UnitAddTorus.mFourier n (fun i => (x i : UnitAddCircle)) := by
-  rw [euclideanCharacter_eq_exp, latticeDualPoint_inner_coordinates]
-  simp only [Complex.ofReal_sum, Finset.mul_sum, Complex.exp_sum,
+  rw [cz, latticeDualPoint_inner_coordinates]
+  simp only [Complex.ofReal_sum, mul_sum, Complex.exp_sum,
     UnitAddTorus.mFourier, ContinuousMap.coe_mk, fourier_coe_apply]
-  apply Finset.prod_congr rfl
+  apply prod_congr rfl
   intro i _
   push_cast
   congr 1
   ring
-end Erdos3
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 open MeasureTheory Filter
 theorem integral_tsum_of_uniform_domination {ι X V : Type*} [Countable ι]
     [MeasurableSpace X] [NormedAddCommGroup V] [NormedSpace ℝ V] [CompleteSpace V]
@@ -3377,17 +3378,17 @@ theorem integral_tsum_of_uniform_domination {ι X V : Type*} [Countable ι]
   apply hasSum_integral_of_dominated_convergence (fun i _ => C i) hf hbound
   · exact Eventually.of_forall (fun _ => hC)
   · exact integrable_const _
-  · filter_upwards [ae_all_iff.mpr hbound] with x hx
+  · filter_upwards [ae_all_iff.2 hbound] with x hx
     exact (hC.of_norm_bounded hx).hasSum
-end Erdos3
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 open MeasureTheory Filter
 variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
     [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
@@ -3408,10 +3409,10 @@ theorem lattice_periodization_integral (Λ : Submodule ℤ E) [DiscreteTopology 
     simpa only [Submodule.vadd_def, vadd_eq_add, Submodule.coe_neg, sub_eq_add_neg, add_comm] using h.symm
   · filter_upwards [ae_restrict_mem hS] with x hx
     exact hbound m x hx
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 open MeasureTheory
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
     [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
@@ -3427,10 +3428,10 @@ theorem latticeGaussian_integral_character (Λ : Submodule ℤ E) [DiscreteTopol
     (Real.exp (-Real.pi * t * ‖x‖ ^ 2) : ℂ)
   let C : Λ → ℝ := fun m => Real.exp (Real.pi * t * R ^ 2) *
     Real.exp (-Real.pi * (t / 2) * ‖(0 : E) - m‖ ^ 2)
-  have hC : Summable C := (lattice_gaussian_summable Λ (half_pos ht) 0).mul_left _
+  have hC : Summable C := (ae Λ (half_pos ht) 0).mul_left _
   have hf : Continuous f := (continuous_euclideanCharacter (-ξ)).mul (by fun_prop)
   have hbound (m : Λ) (x : E) (hx : x ∈ S) : ‖f (x - m)‖ ≤ C m := by
-    simp only [f, C, norm_mul, norm_euclideanCharacter, one_mul, Complex.norm_real,
+    simp only [f, C, norm_mul, dw, one_mul, Complex.norm_real,
       Real.norm_eq_abs, abs_of_pos (Real.exp_pos _), zero_sub, norm_neg]
     exact gaussian_translate_bound t R ht.le hR.le x m (hball x hx)
   have hperiod (x : E) : (∑' m : Λ, f (x - m)) =
@@ -3442,15 +3443,15 @@ theorem latticeGaussian_integral_character (Λ : Submodule ℤ E) [DiscreteTopol
     f hf (gaussian_character_integrable ht (-ξ)) C hC hbound
   simp only [hperiod] at h
   exact h.trans (gaussian_fourier_integral ht ξ)
-end Erdos3
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 variable {ι E : Type*} [Fintype ι] [NormedAddCommGroup E] [NormedSpace ℝ E]
     [FiniteDimensional ℝ E] (Λ : Submodule ℤ E) [DiscreteTopology Λ] [IsZLattice ℝ Λ]
 theorem latticeBasis_integerCoordinates (b : Module.Basis ι ℤ Λ) (n : ι → ℤ) :
@@ -3461,13 +3462,13 @@ theorem latticeBasis_integerCoordinates (b : Module.Basis ι ℤ Λ) (n : ι →
   change (n i : ℝ) = (b.ofZLatticeBasis ℝ Λ).repr (b.equivFun.symm n : E) i
   rw [Module.Basis.ofZLatticeBasis_repr_apply]
   exact (congrArg (fun z : ℤ => (z : ℝ)) (congrFun (b.equivFun.apply_symm_apply n) i)).symm
-theorem latticeGaussian_integer_periodic (b : Module.Basis ι ℤ Λ) (t : ℝ)
+theorem dc (b : Module.Basis ι ℤ Λ) (t : ℝ)
     (x : ι → ℝ) (n : ι → ℤ) :
     latticeGaussianMass Λ t ((b.ofZLatticeBasis ℝ Λ).equivFun.symm (fun i => x i + (n i : ℝ))) =
       latticeGaussianMass Λ t ((b.ofZLatticeBasis ℝ Λ).equivFun.symm x) := by
   change latticeGaussianMass Λ t ((b.ofZLatticeBasis ℝ Λ).equivFun.symm (x + (fun i => (n i : ℝ)))) = _
   rw [map_add, latticeBasis_integerCoordinates]
-  exact latticeGaussianMass_add_lattice Λ t _ _
+  exact dn Λ t _ _
 noncomputable def latticeGaussianTorus (b : Module.Basis ι ℤ Λ) {t : ℝ} (ht : 0 < t) :
     C(UnitAddTorus ι, ℂ) where
   toFun := integerPeriodicTorusLift (fun x =>
@@ -3475,18 +3476,18 @@ noncomputable def latticeGaussianTorus (b : Module.Basis ι ℤ Λ) {t : ℝ} (h
   continuous_toFun := continuous_integerPeriodicTorusLift _
     (Complex.continuous_ofReal.comp ((continuous_latticeGaussianMass Λ ht).comp
       (b.ofZLatticeBasis ℝ Λ).equivFunL.symm.continuous))
-    (fun x n => congrArg (fun z : ℝ => (z : ℂ)) (latticeGaussian_integer_periodic Λ b t x n))
+    (fun x n => congrArg (fun z : ℝ => (z : ℂ)) (dc Λ b t x n))
 theorem latticeGaussianTorus_coe (b : Module.Basis ι ℤ Λ) {t : ℝ} (ht : 0 < t)
     (x : ι → ℝ) :
     latticeGaussianTorus Λ b ht (fun i => (x i : UnitAddCircle)) =
       (latticeGaussianMass Λ t ((b.ofZLatticeBasis ℝ Λ).equivFun.symm x) : ℂ) :=
   integerPeriodicTorusLift_coe (fun y =>
     (latticeGaussianMass Λ t ((b.ofZLatticeBasis ℝ Λ).equivFun.symm y) : ℂ))
-    (fun y n => congrArg (fun z : ℝ => (z : ℂ)) (latticeGaussian_integer_periodic Λ b t y n)) x
-end Erdos3
+    (fun y n => congrArg (fun z : ℝ => (z : ℂ)) (dc Λ b t y n)) x
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 open MeasureTheory Module
 variable {ι E : Type*} [Fintype ι] [NormedAddCommGroup E] [InnerProductSpace ℝ E]
     [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
@@ -3517,50 +3518,50 @@ theorem latticeGaussianTorus_coefficient (b : Basis ι ℤ Λ) {t : ℝ} (ht : 0
   exact latticeGaussian_integral_character Λ (ZSpan.fundamentalDomain bR)
     (ZSpan.fundamentalDomain_measurableSet bR) (ZSpan.fundamentalDomain_isBounded bR)
     (ZLattice.isAddFundamentalDomain b volume) ht _ (latticeDualPoint_mem Λ b n)
-end Erdos3
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 open Module
 variable {ι E : Type*} [Fintype ι] [NormedAddCommGroup E] [InnerProductSpace ℝ E]
     [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
     (Λ : Submodule ℤ E) [DiscreteTopology Λ] [IsZLattice ℝ Λ]
-theorem latticeGaussianTorus_coefficient_eq (b : Basis ι ℤ Λ) {t : ℝ} (ht : 0 < t) (n : ι → ℤ) :
+theorem cp (b : Basis ι ℤ Λ) {t : ℝ} (ht : 0 < t) (n : ι → ℤ) :
     UnitAddTorus.mFourierCoeff (latticeGaussianTorus Λ b ht) n =
       ((latticeGaussianNormalizer Λ t)⁻¹ *
         Real.exp (-Real.pi / t * ‖latticeDualPoint Λ b n‖ ^ 2) : ℝ) := by
   have hc : (ZLattice.covolume Λ : ℂ) ≠ 0 := by
     exact_mod_cast (ZLattice.covolume_pos Λ MeasureTheory.volume).ne'
   have hs : (((Real.sqrt t) ^ Module.finrank ℝ E : ℝ) : ℂ) ≠ 0 := by
-    exact_mod_cast pow_ne_zero (Module.finrank ℝ E) (Real.sqrt_pos.mpr ht).ne'
+    exact_mod_cast pow_ne_zero (Module.finrank ℝ E) (Real.sqrt_pos.2 ht).ne'
   apply mul_left_cancel₀ hc
   rw [latticeGaussianTorus_coefficient, latticeGaussianNormalizer]
   push_cast
   field_simp
-theorem summable_latticeGaussianTorus_coefficients (b : Basis ι ℤ Λ) {t : ℝ} (ht : 0 < t) :
+theorem ed (b : Basis ι ℤ Λ) {t : ℝ} (ht : 0 < t) :
     Summable (UnitAddTorus.mFourierCoeff (latticeGaussianTorus Λ b ht)) := by
-  have hs := (lattice_gaussian_summable (euclideanDualLattice Λ) (inv_pos.mpr ht) 0).comp_injective
+  have hs := (ae (euclideanDualLattice Λ) (inv_pos.2 ht) 0).comp_injective
     (latticeDualEquiv Λ b).injective
   have hw : Summable (fun n : ι → ℤ => Real.exp (-Real.pi / t * ‖latticeDualPoint Λ b n‖ ^ 2)) := by
     simpa only [Function.comp_def, zero_sub, norm_neg, latticeDualEquiv_coe, div_eq_mul_inv] using hs
   change Summable (fun n : ι → ℤ => UnitAddTorus.mFourierCoeff (latticeGaussianTorus Λ b ht) n)
-  simp_rw [latticeGaussianTorus_coefficient_eq Λ b ht]
-  exact Complex.summable_ofReal.mpr (hw.mul_left _)
+  simp_rw [cp Λ b ht]
+  exact Complex.summable_ofReal.2 (hw.mul_left _)
 theorem normalizedLatticeGaussian_poisson_basis (b : Basis ι ℤ Λ) {t : ℝ} (ht : 0 < t) (x : E) :
     (normalizedLatticeGaussian Λ t x : ℂ) =
       ∑' ξ : euclideanDualLattice Λ,
         (Real.exp (-Real.pi / t * ‖(ξ : E)‖ ^ 2) : ℂ) * euclideanCharacter (ξ : E) x := by
   let bR := b.ofZLatticeBasis ℝ Λ
   have hseries := UnitAddTorus.hasSum_mFourier_series_apply_of_summable
-    (summable_latticeGaussianTorus_coefficients Λ b ht)
+    (ed Λ b ht)
     (fun i => (bR.equivFun x i : UnitAddCircle))
   have hn : (latticeGaussianNormalizer Λ t : ℂ) ≠ 0 := by
-    exact_mod_cast (latticeGaussianNormalizer_pos Λ ht).ne'
+    exact_mod_cast (ay Λ ht).ne'
   have hs : HasSum (fun n : ι → ℤ =>
       (Real.exp (-Real.pi / t * ‖latticeDualPoint Λ b n‖ ^ 2) : ℂ) *
         euclideanCharacter (latticeDualPoint Λ b n) x)
@@ -3568,7 +3569,7 @@ theorem normalizedLatticeGaussian_poisson_basis (b : Basis ι ℤ Λ) {t : ℝ} 
     convert! hseries.mul_left (latticeGaussianNormalizer Λ t : ℂ) using 1
     · funext n
       simp only [smul_eq_mul]
-      rw [latticeGaussianTorus_coefficient_eq Λ b ht,
+      rw [cp Λ b ht,
         ← latticeDualPoint_character Λ b n (bR.equivFun x)]
       change _ = (latticeGaussianNormalizer Λ t : ℂ) *
         (((latticeGaussianNormalizer Λ t)⁻¹ * Real.exp
@@ -3587,39 +3588,39 @@ theorem normalizedLatticeGaussian_poisson_basis (b : Basis ι ℤ Λ) {t : ℝ} 
     (fun ξ : euclideanDualLattice Λ =>
       (Real.exp (-Real.pi / t * ‖(ξ : E)‖ ^ 2) : ℂ) * euclideanCharacter (ξ : E) x)
 omit [Fintype ι] in
-theorem normalizedLatticeGaussian_poisson {t : ℝ} (ht : 0 < t) (x : E) :
+theorem bv {t : ℝ} (ht : 0 < t) (x : E) :
     (normalizedLatticeGaussian Λ t x : ℂ) =
       ∑' ξ : euclideanDualLattice Λ,
         (Real.exp (-Real.pi / t * ‖(ξ : E)‖ ^ 2) : ℂ) * euclideanCharacter (ξ : E) x :=
   normalizedLatticeGaussian_poisson_basis Λ (Module.Free.chooseBasis ℤ Λ) ht x
-end Erdos3
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
     [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
     (Λ : Submodule ℤ E) [DiscreteTopology Λ] [IsZLattice ℝ Λ]
 omit [MeasurableSpace E] [BorelSpace E] in
-theorem latticeGaussian_fourier_summable_norm {t : ℝ} (ht : 0 < t) (x : E) :
+theorem ci {t : ℝ} (ht : 0 < t) (x : E) :
     Summable (fun ξ : euclideanDualLattice Λ =>
       ‖(Real.exp (-Real.pi / t * ‖(ξ : E)‖ ^ 2) : ℂ) * euclideanCharacter (ξ : E) x‖) := by
-  simpa only [norm_mul, norm_euclideanCharacter, mul_one, Complex.norm_real,
+  simpa only [norm_mul, dw, mul_one, Complex.norm_real,
     Real.norm_eq_abs, abs_of_pos (Real.exp_pos _), zero_sub, norm_neg, div_eq_mul_inv] using
-    lattice_gaussian_summable (euclideanDualLattice Λ) (inv_pos.mpr ht) 0
+    ae (euclideanDualLattice Λ) (inv_pos.2 ht) 0
 omit [MeasurableSpace E] [BorelSpace E] in
 theorem latticeGaussian_fourier_summable {t : ℝ} (ht : 0 < t) (x : E) :
     Summable (fun ξ : euclideanDualLattice Λ =>
       (Real.exp (-Real.pi / t * ‖(ξ : E)‖ ^ 2) : ℂ) * euclideanCharacter (ξ : E) x) :=
-  (latticeGaussian_fourier_summable_norm Λ ht x).of_norm
-theorem normalizedLatticeGaussian_zero_eq_dual {t : ℝ} (ht : 0 < t) :
+  (ci Λ ht x).of_norm
+theorem af {t : ℝ} (ht : 0 < t) :
     normalizedLatticeGaussian Λ t 0 = latticeGaussianMass (euclideanDualLattice Λ) t⁻¹ 0 := by
   apply Complex.ofReal_injective
-  rw [normalizedLatticeGaussian_poisson Λ ht]
+  rw [bv Λ ht]
   simp only [euclideanCharacter_zero, mul_one, latticeGaussianMass, Complex.ofReal_tsum,
     zero_sub, norm_neg, div_eq_mul_inv]
 theorem normalizedLatticeGaussian_le_origin {t : ℝ} (ht : 0 < t) (x : E) :
@@ -3627,28 +3628,28 @@ theorem normalizedLatticeGaussian_le_origin {t : ℝ} (ht : 0 < t) (x : E) :
   calc
     _ = ‖(normalizedLatticeGaussian Λ t x : ℂ)‖ := by
       simp only [Complex.norm_real, Real.norm_eq_abs,
-        abs_of_nonneg (normalizedLatticeGaussian_nonneg Λ t x)]
+        abs_of_nonneg (ak Λ t x)]
     _ = ‖∑' ξ : euclideanDualLattice Λ,
         (Real.exp (-Real.pi / t * ‖(ξ : E)‖ ^ 2) : ℂ) * euclideanCharacter (ξ : E) x‖ := by
-      rw [normalizedLatticeGaussian_poisson Λ ht]
+      rw [bv Λ ht]
     _ ≤ ∑' ξ : euclideanDualLattice Λ,
         ‖(Real.exp (-Real.pi / t * ‖(ξ : E)‖ ^ 2) : ℂ) * euclideanCharacter (ξ : E) x‖ :=
-      norm_tsum_le_tsum_norm (latticeGaussian_fourier_summable_norm Λ ht x)
+      norm_tsum_le_tsum_norm (ci Λ ht x)
     _ = latticeGaussianMass (euclideanDualLattice Λ) t⁻¹ 0 := by
-      simp only [norm_mul, norm_euclideanCharacter, mul_one, Complex.norm_real,
+      simp only [norm_mul, dw, mul_one, Complex.norm_real,
         Real.norm_eq_abs, abs_of_pos (Real.exp_pos _), latticeGaussianMass,
         zero_sub, norm_neg, div_eq_mul_inv]
-    _ = _ := (normalizedLatticeGaussian_zero_eq_dual Λ ht).symm
+    _ = _ := (af Λ ht).symm
 theorem normalizedLatticeGaussian_origin_mono {s t : ℝ} (hs : 0 < s) (hst : s ≤ t) :
     normalizedLatticeGaussian Λ s 0 ≤ normalizedLatticeGaussian Λ t 0 := by
-  rw [normalizedLatticeGaussian_zero_eq_dual Λ hs,
-    normalizedLatticeGaussian_zero_eq_dual Λ (hs.trans_le hst)]
-  exact latticeGaussianMass_antitone (euclideanDualLattice Λ) (inv_pos.mpr (hs.trans_le hst))
-    (inv_le_inv₀ (hs.trans_le hst) hs |>.mpr hst) 0
-end Erdos3
+  rw [af Λ hs,
+    af Λ (hs.trans_le hst)]
+  exact el (euclideanDualLattice Λ) (inv_pos.2 (hs.trans_le hst))
+    (inv_le_inv₀ (hs.trans_le hst) hs |>.2 hst) 0
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
     [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
 theorem latticeGaussianMean_fourier (Λ : Submodule ℤ E) [DiscreteTopology Λ] [IsZLattice ℝ Λ]
@@ -3657,25 +3658,25 @@ theorem latticeGaussianMean_fourier (Λ : Submodule ℤ E) [DiscreteTopology Λ]
       ∑' ξ : euclideanDualLattice Λ,
         (Real.exp (-Real.pi / t * ‖(ξ : E)‖ ^ 2) : ℂ) * monomialCharacterMean k α N ξ := by
   unfold monomialCharacterMean
-  simp only [← mul_div_assoc, Finset.mul_sum]
+  simp only [← mul_div_assoc, mul_sum]
   rw [tsum_div_const]
-  rw [Summable.tsum_finsetSum (s := Finset.Icc (-(N : ℤ)) (N : ℤ))
+  rw [Summable.tsum_finsetSum (s := Icc (-(N : ℤ)) (N : ℤ))
     (fun (n : ℤ) _ => latticeGaussian_fourier_summable Λ ht ((n : ℝ) ^ k • α))]
-  simp only [← normalizedLatticeGaussian_poisson Λ ht]
+  simp only [← bv Λ ht]
   simp only [latticeGaussianMean, Complex.ofReal_div, Complex.ofReal_sum, Complex.ofReal_natCast]
-end Erdos3
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
     [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
     (Λ : Submodule ℤ E) [DiscreteTopology Λ] [IsZLattice ℝ Λ]
-theorem latticeGaussianMass_quarter_temperature {t : ℝ} (ht : 0 < t) :
+theorem cc {t : ℝ} (ht : 0 < t) :
     latticeGaussianMass Λ (t / 4) 0 ≤
       (2 : ℝ) ^ Module.finrank ℝ E * latticeGaussianMass Λ t 0 := by
   have hmono := normalizedLatticeGaussian_origin_mono Λ (show 0 < t / 4 by positivity)
@@ -3683,7 +3684,7 @@ theorem latticeGaussianMass_quarter_temperature {t : ℝ} (ht : 0 < t) :
   have hsqrt : Real.sqrt (t / 4) = Real.sqrt t / 2 := by
     rw [Real.sqrt_div ht.le]
     norm_num
-  have hn := latticeGaussianNormalizer_pos Λ ht
+  have hn := ay Λ ht
   have htwo : (0 : ℝ) < 2 ^ Module.finrank ℝ E := by positivity
   have hnorm : latticeGaussianNormalizer Λ (t / 4) =
       latticeGaussianNormalizer Λ t / (2 : ℝ) ^ Module.finrank ℝ E := by
@@ -3693,7 +3694,7 @@ theorem latticeGaussianMass_quarter_temperature {t : ℝ} (ht : 0 < t) :
   change latticeGaussianNormalizer Λ (t / 4) * latticeGaussianMass Λ (t / 4) 0 ≤
     latticeGaussianNormalizer Λ t * latticeGaussianMass Λ t 0 at hmono
   rw [hnorm, div_mul_eq_mul_div] at hmono
-  have h := (div_le_iff₀ htwo).mp hmono
+  have h := (div_le_iff₀ htwo).1 hmono
   nlinarith
 noncomputable def latticeGaussianTail (t R : ℝ) : ℝ :=
   ∑' m : Λ, if R < ‖(m : E)‖ then Real.exp (-Real.pi * t * ‖(m : E)‖ ^ 2) else 0
@@ -3701,7 +3702,7 @@ omit [MeasurableSpace E] [BorelSpace E] [IsZLattice ℝ Λ] in
 theorem latticeGaussianTail_summable {t : ℝ} (ht : 0 < t) (R : ℝ) :
     Summable (fun m : Λ => if R < ‖(m : E)‖ then Real.exp (-Real.pi * t * ‖(m : E)‖ ^ 2) else 0) := by
   classical
-  convert! (lattice_gaussian_summable Λ ht 0).indicator {m : Λ | R < ‖(m : E)‖} using 1
+  convert! (ae Λ ht 0).indicator {m : Λ | R < ‖(m : E)‖} using 1
   funext m
   simp only [Set.indicator_apply, Set.mem_ofPred_eq, zero_sub, norm_neg]
 theorem latticeGaussianTail_bound {t R : ℝ} (ht : 0 < t) (hR : 0 ≤ R) :
@@ -3713,12 +3714,12 @@ theorem latticeGaussianTail_bound {t R : ℝ} (ht : 0 < t) (hR : 0 ≤ R) :
         Real.exp (-Real.pi * t * R ^ 2 / 2) * Real.exp (-Real.pi * (t / 4) * ‖(m : E)‖ ^ 2) := by
     split_ifs with hm
     · rw [← Real.exp_add]
-      apply Real.exp_le_exp.mpr
+      apply Real.exp_le_exp.2
       have hsq : R ^ 2 ≤ ‖(m : E)‖ ^ 2 := pow_le_pow_left₀ hR hm.le 2
-      nlinarith [mul_nonneg (mul_nonneg Real.pi_pos.le ht.le) (sub_nonneg.mpr hsq),
+      nlinarith [mul_nonneg (mul_nonneg Real.pi_pos.le ht.le) (sub_nonneg.2 hsq),
         mul_nonneg (mul_nonneg Real.pi_pos.le ht.le) (sq_nonneg ‖(m : E)‖)]
     · positivity
-  have hs := (lattice_gaussian_summable Λ (show 0 < t / 4 by positivity) 0).mul_left
+  have hs := (ae Λ (show 0 < t / 4 by positivity) 0).mul_left
     (Real.exp (-Real.pi * t * R ^ 2 / 2))
   simp only [zero_sub, norm_neg] at hs
   have h := (latticeGaussianTail_summable Λ ht R).tsum_le_tsum hpoint hs
@@ -3728,18 +3729,18 @@ theorem latticeGaussianTail_bound {t R : ℝ} (ht : 0 < t) (hR : 0 ≤ R) :
     simpa only [latticeGaussianTail, latticeGaussianMass, zero_sub, norm_neg] using h
   exact h'.trans (by
     simpa only [mul_assoc] using mul_le_mul_of_nonneg_left
-      (latticeGaussianMass_quarter_temperature Λ ht) (Real.exp_pos _).le)
-end Erdos3
+      (cc Λ ht) (Real.exp_pos _).le)
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
     [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
     (Λ : Submodule ℤ E) [DiscreteTopology Λ] [IsZLattice ℝ Λ]
 theorem latticeGaussianMass_le_origin {t : ℝ} (ht : 0 < t) (x : E) :
     latticeGaussianMass Λ t x ≤ latticeGaussianMass Λ t 0 := by
   have h := normalizedLatticeGaussian_le_origin Λ ht x
-  exact (mul_le_mul_iff_right₀ (latticeGaussianNormalizer_pos Λ ht)).mp h
+  exact (mul_le_mul_iff_right₀ (ay Λ ht)).1 h
 theorem normalizedLatticeGaussian_le_of_far {t R : ℝ} (ht : 0 < t) (hR : 0 ≤ R)
     (x : E) (hfar : ∀ m : Λ, R ≤ ‖x - (m : E)‖) :
     normalizedLatticeGaussian Λ t x ≤ Real.exp (-Real.pi * t * R ^ 2 / 2) *
@@ -3747,41 +3748,41 @@ theorem normalizedLatticeGaussian_le_of_far {t R : ℝ} (ht : 0 < t) (hR : 0 ≤
   have hpoint (m : Λ) : Real.exp (-Real.pi * t * ‖x - (m : E)‖ ^ 2) ≤
       Real.exp (-Real.pi * t * R ^ 2 / 2) * Real.exp (-Real.pi * (t / 4) * ‖x - (m : E)‖ ^ 2) := by
     rw [← Real.exp_add]
-    apply Real.exp_le_exp.mpr
+    apply Real.exp_le_exp.2
     have hsq := pow_le_pow_left₀ hR (hfar m) 2
-    nlinarith [mul_nonneg (mul_nonneg Real.pi_pos.le ht.le) (sub_nonneg.mpr hsq),
+    nlinarith [mul_nonneg (mul_nonneg Real.pi_pos.le ht.le) (sub_nonneg.2 hsq),
       mul_nonneg (mul_nonneg Real.pi_pos.le ht.le) (sq_nonneg ‖x - (m : E)‖)]
-  have hs := (lattice_gaussian_summable Λ (show 0 < t / 4 by positivity) x).mul_left
+  have hs := (ae Λ (show 0 < t / 4 by positivity) x).mul_left
     (Real.exp (-Real.pi * t * R ^ 2 / 2))
-  have hsum := (lattice_gaussian_summable Λ ht x).tsum_le_tsum hpoint hs
+  have hsum := (ae Λ ht x).tsum_le_tsum hpoint hs
   rw [tsum_mul_left] at hsum
   have hmass : latticeGaussianMass Λ t x ≤ Real.exp (-Real.pi * t * R ^ 2 / 2) *
       ((2 : ℝ) ^ Module.finrank ℝ E * latticeGaussianMass Λ t 0) := by
     exact hsum.trans (mul_le_mul_of_nonneg_left
       ((latticeGaussianMass_le_origin Λ (by positivity : 0 < t / 4) x).trans
-        (latticeGaussianMass_quarter_temperature Λ ht)) (Real.exp_pos _).le)
-  have hnorm := mul_le_mul_of_nonneg_left hmass (latticeGaussianNormalizer_pos Λ ht).le
+        (cc Λ ht)) (Real.exp_pos _).le)
+  have hnorm := mul_le_mul_of_nonneg_left hmass (ay Λ ht).le
   change latticeGaussianNormalizer Λ t * latticeGaussianMass Λ t x ≤ _
   calc
     _ ≤ latticeGaussianNormalizer Λ t * (Real.exp (-Real.pi * t * R ^ 2 / 2) *
         ((2 : ℝ) ^ Module.finrank ℝ E * latticeGaussianMass Λ t 0)) := hnorm
     _ = _ := by change _ = _ * _ * (latticeGaussianNormalizer Λ t * latticeGaussianMass Λ t 0); ring
-end Erdos3
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
     [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
     (Λ : Submodule ℤ E) [DiscreteTopology Λ] [IsZLattice ℝ Λ]
-theorem normalizedLatticeGaussian_origin_ge_one {t : ℝ} (ht : 0 < t) :
+theorem ah {t : ℝ} (ht : 0 < t) :
     1 ≤ normalizedLatticeGaussian Λ t 0 := by
-  rw [normalizedLatticeGaussian_zero_eq_dual Λ ht]
-  have h := (lattice_gaussian_summable (euclideanDualLattice Λ) (inv_pos.mpr ht) 0).le_tsum
+  rw [af Λ ht]
+  have h := (ae (euclideanDualLattice Λ) (inv_pos.2 ht) 0).le_tsum
     (0 : euclideanDualLattice Λ) (fun _ _ => (Real.exp_pos _).le)
   simpa only [latticeGaussianMass, Submodule.coe_zero, sub_zero, norm_zero, zero_pow (by decide : (2 : ℕ) ≠ 0),
     mul_zero, Real.exp_zero] using h
@@ -3799,14 +3800,14 @@ theorem exists_short_dual_correlation {t R : ℝ} (ht : 0 < t) (hR : 0 ≤ R)
   have hA : 0 < A := normalizedLatticeGaussian_pos Λ ht 0
   have hw : Summable w := by
     simpa only [w, zero_sub, norm_neg, div_eq_mul_inv] using
-      lattice_gaussian_summable (euclideanDualLattice Λ) (inv_pos.mpr ht) 0
+      ae (euclideanDualLattice Λ) (inv_pos.2 ht) 0
   have hwA : (∑' ξ, w ξ) = A := by
     rw [show A = latticeGaussianMass (euclideanDualLattice Λ) t⁻¹ 0 from
-      normalizedLatticeGaussian_zero_eq_dual Λ ht]
+      af Λ ht]
     simp only [w, latticeGaussianMass, zero_sub, norm_neg, div_eq_mul_inv]
   have htailsum : (∑' ξ : euclideanDualLattice Λ, if ‖(ξ : E)‖ ≤ R then 0 else w ξ) ≤ (1 / 4 : ℝ) := by
-    have h := latticeGaussianTail_bound (euclideanDualLattice Λ) (inv_pos.mpr ht) hR
-    rw [← normalizedLatticeGaussian_zero_eq_dual Λ ht] at h
+    have h := latticeGaussianTail_bound (euclideanDualLattice Λ) (inv_pos.2 ht) hR
+    rw [← af Λ ht] at h
     have he : (∑' ξ : euclideanDualLattice Λ, if ‖(ξ : E)‖ ≤ R then 0 else w ξ) =
         latticeGaussianTail (euclideanDualLattice Λ) t⁻¹ R := by
       apply tsum_congr
@@ -3826,13 +3827,13 @@ theorem exists_short_dual_correlation {t R : ℝ} (ht : 0 < t) (hR : 0 ≤ R)
   refine ⟨ξ, ξ.property, ?_, hξR, hlarge⟩
   intro he
   exact hξ (Subtype.ext he)
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 noncomputable def schmidtRadiusFactor (d : ℕ) (A : ℝ) : ℝ :=
   4 * ((d : ℝ) + Real.log A + 1)
-theorem schmidtRadiusFactor_pos (d : ℕ) {A : ℝ} (hA : 1 ≤ A) :
+theorem br (d : ℕ) {A : ℝ} (hA : 1 ≤ A) :
     0 < schmidtRadiusFactor d A := by
   have hlog := Real.log_nonneg hA
   unfold schmidtRadiusFactor
@@ -3848,31 +3849,31 @@ theorem gaussian_tail_radius_bound (d : ℕ) {A : ℝ} (hA : 1 ≤ A) :
     simpa only [← Real.exp_nat_mul, mul_one] using h
   have hexponent : -Real.pi * (schmidtRadiusFactor d A) ^ 2 / 2 + d + Real.log A ≤ -4 := by
     have hp : 1 ≤ Real.pi := by linarith [Real.pi_gt_three]
-    have hsq := mul_nonneg (sub_nonneg.mpr hp) (sq_nonneg (schmidtRadiusFactor d A))
+    have hsq := mul_nonneg (sub_nonneg.2 hp) (sq_nonneg (schmidtRadiusFactor d A))
     unfold schmidtRadiusFactor at *
     nlinarith [sq_nonneg ((d : ℝ) + Real.log A)]
   have hsmall : Real.exp (-4 : ℝ) ≤ 1 / 4 := by
     rw [Real.exp_neg]
     rw [inv_eq_one_div]
-    apply (div_le_iff₀ (Real.exp_pos 4)).mpr
+    apply (div_le_iff₀ (Real.exp_pos 4)).2
     nlinarith [Real.add_one_le_exp (4 : ℝ)]
   calc
     _ ≤ Real.exp (-Real.pi * (schmidtRadiusFactor d A) ^ 2 / 2) * Real.exp (d : ℝ) * A :=
       mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left htwo (Real.exp_pos _).le) hApos.le
     _ = Real.exp (-Real.pi * (schmidtRadiusFactor d A) ^ 2 / 2 + d + Real.log A) := by
       rw [Real.exp_add, Real.exp_add, Real.exp_log hApos]
-    _ ≤ Real.exp (-4 : ℝ) := Real.exp_le_exp.mpr hexponent
+    _ ≤ Real.exp (-4 : ℝ) := Real.exp_le_exp.2 hexponent
     _ ≤ _ := hsmall
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
     [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
-theorem exists_logarithmically_short_dual_correlation (Λ : Submodule ℤ E) [DiscreteTopology Λ]
+theorem dq (Λ : Submodule ℤ E) [DiscreteTopology Λ]
     [IsZLattice ℝ Λ] {t : ℝ} (ht : 0 < t) (k : ℕ) (α : E) (N : ℕ)
     (hsmall : latticeGaussianMean Λ t k α N < 1 / 2) :
     ∃ ξ : E, ξ ∈ euclideanDualLattice Λ ∧ ξ ≠ 0 ∧
       ‖ξ‖ ≤ Real.sqrt t * schmidtRadiusFactor (Module.finrank ℝ E) (normalizedLatticeGaussian Λ t 0) ∧
       (8 * normalizedLatticeGaussian Λ t 0)⁻¹ < ‖monomialCharacterMean k α N ξ‖ := by
-  have hA := normalizedLatticeGaussian_origin_ge_one Λ ht
-  have hfactor := schmidtRadiusFactor_pos (Module.finrank ℝ E) hA
+  have hA := ah Λ ht
+  have hfactor := br (Module.finrank ℝ E) hA
   apply exists_short_dual_correlation Λ ht (mul_nonneg (Real.sqrt_nonneg _) hfactor.le) k α N _ hsmall
   have h := gaussian_tail_radius_bound (Module.finrank ℝ E) hA
   have he : -Real.pi / t *
@@ -3881,38 +3882,38 @@ theorem exists_logarithmically_short_dual_correlation (Λ : Submodule ℤ E) [Di
     rw [mul_pow, Real.sq_sqrt ht.le]
     field_simp
   rwa [he]
-end Erdos3
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 open scoped BigOperators
 variable {Ω ι : Type*} [Fintype Ω] [Fintype ι]
 noncomputable def partitionCell (cell : Ω → ι) (i : ι) : Finset Ω := by
   classical
-  exact Finset.univ.filter (fun x => cell x = i)
+  exact univ.filter (fun x => cell x = i)
 omit [Fintype ι] in
-theorem mem_partitionCell (cell : Ω → ι) (i : ι) (x : Ω) :
+theorem da (cell : Ω → ι) (i : ι) (x : Ω) :
     x ∈ partitionCell cell i ↔ cell x = i := by
   classical
   simp [partitionCell]
 theorem sum_partitionCell (cell : Ω → ι) (f : Ω → ℝ) :
     (∑ i, ∑ x ∈ partitionCell cell i, f x) = ∑ x, f x := by
   classical
-  simp only [partitionCell, Finset.sum_filter]
-  rw [Finset.sum_comm]
+  simp only [partitionCell, sum_filter]
+  rw [sum_comm]
   simp
 theorem card_partitionCell_sum (cell : Ω → ι) :
     (∑ i, ((partitionCell cell i).card : ℝ)) = (Fintype.card Ω : ℝ) := by
   simpa using sum_partitionCell cell (fun _ => 1)
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 open scoped BigOperators
 theorem exists_large_cell_score {Ω ι : Type*} [Fintype Ω] [Nonempty Ω] [Fintype ι]
     (cell : Ω → ι) (g : Ω → ℝ) {σ τ L : ℝ} (hL : 0 ≤ L) (hτ : 0 ≤ τ)
@@ -3924,19 +3925,19 @@ theorem exists_large_cell_score {Ω ι : Type*} [Fintype Ω] [Nonempty Ω] [Fint
   have hcell (i : ι) : (∑ x ∈ partitionCell cell i, g x) ≤ L + τ * (partitionCell cell i).card := by
     by_cases hlarge : L ≤ ((partitionCell cell i).card : ℝ)
     · have h := mul_le_mul_of_nonneg_left (hnone i hlarge) (Nat.cast_nonneg (partitionCell cell i).card : (0 : ℝ) ≤ _)
-      rw [Finset.card_mul_expect] at h
+      rw [card_mul_expect] at h
       nlinarith
     · have hsum : (∑ x ∈ partitionCell cell i, g x) ≤ ((partitionCell cell i).card : ℝ) := by
         calc
-          _ ≤ ∑ x ∈ partitionCell cell i, (1 : ℝ) := Finset.sum_le_sum fun x _ => hg x
+          _ ≤ ∑ x ∈ partitionCell cell i, (1 : ℝ) := sum_le_sum fun x _ => hg x
           _ = _ := by simp
       have hnonneg := mul_nonneg hτ (Nat.cast_nonneg (partitionCell cell i).card : (0 : ℝ) ≤ _)
       linarith
-  have htotal := Finset.sum_le_sum (fun i (_ : i ∈ (Finset.univ : Finset ι)) => hcell i)
-  rw [sum_partitionCell, Finset.sum_add_distrib, ← Finset.mul_sum, card_partitionCell_sum] at htotal
-  simp only [Finset.sum_const, Finset.card_univ, nsmul_eq_mul] at htotal
+  have htotal := sum_le_sum (fun i (_ : i ∈ (univ : Finset ι)) => hcell i)
+  rw [sum_partitionCell, sum_add_distrib, ← mul_sum, card_partitionCell_sum] at htotal
+  simp only [sum_const, card_univ, nsmul_eq_mul] at htotal
   have hN : (0 : ℝ) < Fintype.card Ω := by exact_mod_cast Fintype.card_pos
-  have hscore' := (le_div_iff₀ hN).mp (show σ ≤ (∑ x, g x) / Fintype.card Ω by
+  have hscore' := (le_div_iff₀ hN).1 (show σ ≤ (∑ x, g x) / Fintype.card Ω by
     simpa only [Fintype.expect_eq_sum_div_card] using hscore)
   have hbudget' := mul_lt_mul_of_pos_right hbudget hN
   rw [add_mul, div_mul_cancel₀ _ hN.ne'] at hbudget'
@@ -3944,7 +3945,7 @@ theorem exists_large_cell_score {Ω ι : Type*} [Fintype Ω] [Nonempty Ω] [Fint
 theorem weighted_score_le_of_close {f b B C ε : ℝ}
     (hf : f ∈ Set.Icc (0 : ℝ) 1) (hb : b ∈ Set.Icc (0 : ℝ) 1)
     (hclose : dist B C ≤ ε) : (f - b) * B ≤ (f - b) * C + ε := by
-  have hf' : |f - b| ≤ 1 := abs_le.mpr ⟨by linarith [hf.1, hb.2], by linarith [hf.2, hb.1]⟩
+  have hf' : |f - b| ≤ 1 := abs_le.2 ⟨by linarith [hf.1, hb.2], by linarith [hf.2, hb.1]⟩
   have hdiff : (f - b) * (B - C) ≤ ε := by
     calc
       _ ≤ |(f - b) * (B - C)| := le_abs_self _
@@ -3952,47 +3953,47 @@ theorem weighted_score_le_of_close {f b B C ε : ℝ}
       _ ≤ 1 * ε := mul_le_mul hf' (by simpa only [Real.dist_eq] using hclose) (abs_nonneg _) (by norm_num)
       _ = ε := one_mul _
   nlinarith
-end Erdos3
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 open scoped BigOperators
-def truncatedProgressionLength (N a q H : ℕ) : ℕ :=
+def aj (N a q H : ℕ) : ℕ :=
   if a < N then min H ((N - 1 - a) / q + 1) else 0
-theorem lt_truncatedProgressionLength_iff {N a q H j : ℕ} (hq : 0 < q) :
-    j < truncatedProgressionLength N a q H ↔ j < H ∧ a + q * j < N := by
+theorem am {N a q H j : ℕ} (hq : 0 < q) :
+    j < aj N a q H ↔ j < H ∧ a + q * j < N := by
   by_cases ha : a < N
-  · simp only [truncatedProgressionLength, if_pos ha, lt_min_iff]
+  · simp only [aj, if_pos ha, lt_min_iff]
     rw [Nat.lt_succ_iff, Nat.le_div_iff_mul_le hq, Nat.mul_comm j q]
     omega
-  · simp only [truncatedProgressionLength, if_neg ha, Nat.not_lt_zero, false_iff,
+  · simp only [aj, if_neg ha, Nat.not_lt_zero, false_iff,
       not_and]
     omega
-def progressionBlockLabel {N : ℕ} (q H : ℕ) (hq : 0 < q) (n : Fin N) :
+def aq {N : ℕ} (q H : ℕ) (hq : 0 < q) (n : Fin N) :
     Fin q × Fin (N / q / H + 1) :=
   (⟨n.val % q, Nat.mod_lt _ hq⟩,
     ⟨n.val / q / H, Nat.lt_succ_of_le
       (Nat.div_le_div_right (Nat.div_le_div_right (Nat.le_of_lt n.isLt)))⟩)
-def progressionBlockStart {N q H : ℕ} (i : Fin q × Fin (N / q / H + 1)) : ℕ :=
+def ag {N q H : ℕ} (i : Fin q × Fin (N / q / H + 1)) : ℕ :=
   i.1.val + q * (H * i.2.val)
 theorem progressionBlock_reconstruct {N q H : ℕ} (hq : 0 < q) (n : Fin N) :
-    progressionBlockStart (progressionBlockLabel q H hq n) + q * (n.val / q % H) =
+    ag (aq q H hq n) + q * (n.val / q % H) =
       n.val := by
-  dsimp [progressionBlockStart, progressionBlockLabel]
+  dsimp [ag, aq]
   calc
     _ = n.val % q + q * (n.val / q % H + H * (n.val / q / H)) := by ring
     _ = n.val := by rw [Nat.mod_add_div, Nat.mod_add_div]
-theorem progressionBlockLabel_of_point {N q H : ℕ} (hq : 0 < q) (hH : 0 < H)
+theorem dt {N q H : ℕ} (hq : 0 < q) (hH : 0 < H)
     (i : Fin q × Fin (N / q / H + 1)) {j : ℕ} (hj : j < H)
-    (hpoint : progressionBlockStart i + q * j < N) :
-    progressionBlockLabel q H hq ⟨progressionBlockStart i + q * j, hpoint⟩ = i := by
+    (hpoint : ag i + q * j < N) :
+    aq q H hq ⟨ag i + q * j, hpoint⟩ = i := by
   apply Prod.ext <;> apply Fin.ext
-  · simp [progressionBlockLabel, progressionBlockStart, Nat.add_mod,
+  · simp [aq, ag, Nat.add_mod,
       Nat.mod_eq_of_lt i.1.isLt]
   · change (i.1.val + q * (H * i.2.val) + q * j) / q / H = i.2.val
     rw [show i.1.val + q * (H * i.2.val) + q * j =
@@ -4001,43 +4002,43 @@ theorem progressionBlockLabel_of_point {N q H : ℕ} (hq : 0 < q) (hH : 0 < H)
     rw [Nat.add_comm, Nat.add_mul_div_left _ _ hH, Nat.div_eq_of_lt hj, zero_add]
 theorem progressionBlockLabel_eq_iff {N q H : ℕ} (hq : 0 < q) (hH : 0 < H)
     (i : Fin q × Fin (N / q / H + 1)) (n : Fin N) :
-    progressionBlockLabel q H hq n = i ↔
-      ∃ j < truncatedProgressionLength N (progressionBlockStart i) q H,
-        n.val = progressionBlockStart i + q * j := by
+    aq q H hq n = i ↔
+      ∃ j < aj N (ag i) q H,
+        n.val = ag i + q * j := by
   constructor
   · intro hi
     have heq := progressionBlock_reconstruct (H := H) hq n
     rw [hi] at heq
     exact ⟨n.val / q % H,
-      (lt_truncatedProgressionLength_iff hq).mpr
+      (am hq).2
         ⟨Nat.mod_lt _ hH, lt_of_eq_of_lt heq n.isLt⟩,
       heq.symm⟩
   · rintro ⟨j, hj, hn⟩
-    have hj' := (lt_truncatedProgressionLength_iff hq).mp hj
-    have heq := progressionBlockLabel_of_point hq hH i hj'.1 hj'.2
-    have hfin : n = ⟨progressionBlockStart i + q * j, hj'.2⟩ := Fin.ext hn
+    have hj' := (am hq).1 hj
+    have heq := dt hq hH i hj'.1 hj'.2
+    have hfin : n = ⟨ag i + q * j, hj'.2⟩ := Fin.ext hn
     rwa [← hfin] at heq
 noncomputable def progressionBlockEquiv {N q H : ℕ} (hq : 0 < q) (hH : 0 < H)
     (i : Fin q × Fin (N / q / H + 1)) :
-    Fin (truncatedProgressionLength N (progressionBlockStart i) q H) ≃
-      ↥(partitionCell (progressionBlockLabel q H hq) i) := by
-  let point (j : Fin (truncatedProgressionLength N (progressionBlockStart i) q H)) :
-      ↥(partitionCell (progressionBlockLabel q H hq) i) :=
-    ⟨⟨progressionBlockStart i + q * j.val,
-        ((lt_truncatedProgressionLength_iff hq).mp j.isLt).2⟩,
-      (mem_partitionCell _ _ _).mpr
-        (progressionBlockLabel_of_point hq hH i
-          ((lt_truncatedProgressionLength_iff hq).mp j.isLt).1 _)⟩
+    Fin (aj N (ag i) q H) ≃
+      ↥(partitionCell (aq q H hq) i) := by
+  let point (j : Fin (aj N (ag i) q H)) :
+      ↥(partitionCell (aq q H hq) i) :=
+    ⟨⟨ag i + q * j.val,
+        ((am hq).1 j.isLt).2⟩,
+      (da _ _ _).2
+        (dt hq hH i
+          ((am hq).1 j.isLt).1 _)⟩
   apply Equiv.ofBijective point
   constructor
   · intro j k hjk
     apply Fin.ext
-    have heq : progressionBlockStart i + q * j.val =
-        progressionBlockStart i + q * k.val := congrArg (fun n => n.val.val) hjk
+    have heq : ag i + q * j.val =
+        ag i + q * k.val := congrArg (fun n => n.val.val) hjk
     exact mul_left_cancel₀ hq.ne' (Nat.add_left_cancel heq)
   · intro n
-    obtain ⟨j, hj, hn⟩ := (progressionBlockLabel_eq_iff hq hH i n.val).mp
-      ((mem_partitionCell _ _ _).mp n.property)
+    obtain ⟨j, hj, hn⟩ := (progressionBlockLabel_eq_iff hq hH i n.val).1
+      ((da _ _ _).1 n.property)
     exact ⟨⟨j, hj⟩, Subtype.ext (Fin.ext hn.symm)⟩
 theorem progressionBlock_label_count (N q H : ℕ) :
     Fintype.card (Fin q × Fin (N / q / H + 1)) ≤ N / H + q := by
@@ -4051,16 +4052,16 @@ theorem progressionBlock_label_count_mul (N q H : ℕ) :
     _ ≤ (N / H + q) * H := Nat.mul_le_mul_right H (progressionBlock_label_count N q H)
     _ = N / H * H + q * H := Nat.add_mul _ _ _
     _ ≤ N + q * H := Nat.add_le_add_right (Nat.div_mul_le_self _ _) _
-theorem progressionBlock_label_count_mul_le_twice {N q H : ℕ} (hfit : q * H ≤ N) :
+theorem ei {N q H : ℕ} (hfit : q * H ≤ N) :
     Fintype.card (Fin q × Fin (N / q / H + 1)) * H ≤ 2 * N := by
   have h := progressionBlock_label_count_mul N q H
   omega
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 open scoped BigOperators
-structure FiniteProgressionPartition (N : ℕ) where
+structure Uu (N : ℕ) where
   Label : Type
   labelFintype : Fintype Label
   start : Label → ℕ
@@ -4069,10 +4070,10 @@ structure FiniteProgressionPartition (N : ℕ) where
   step_pos : ∀ i, 0 < step i
   equiv : (Σ i : Label, Fin (length i)) ≃ Fin N
   equiv_val : ∀ i (j : Fin (length i)), (equiv ⟨i, j⟩).val = start i + step i * j.val
-instance {N : ℕ} (P : FiniteProgressionPartition N) : Fintype P.Label := P.labelFintype
+instance {N : ℕ} (P : Uu N) : Fintype P.Label := P.labelFintype
 
-namespace FiniteProgressionPartition
-variable {N : ℕ} (P : FiniteProgressionPartition N)
+namespace Uu
+variable {N : ℕ} (P : Uu N)
 def point (i : P.Label) (j : Fin (P.length i)) : Fin N := P.equiv ⟨i, j⟩
 @[simp] theorem point_val (i : P.Label) (j : Fin (P.length i)) :
     (P.point i j).val = P.start i + P.step i * j.val := P.equiv_val i j
@@ -4085,14 +4086,14 @@ def cell (n : Fin N) : P.Label := (P.equiv.symm n).1
 noncomputable def pointEquiv (i : P.Label) :
     Fin (P.length i) ≃ ↥(partitionCell P.cell i) := by
   let f (j : Fin (P.length i)) : ↥(partitionCell P.cell i) :=
-    ⟨P.point i j, (mem_partitionCell P.cell i _).mpr (P.cell_point i j)⟩
+    ⟨P.point i j, (da P.cell i _).2 (P.cell_point i j)⟩
   apply Equiv.ofBijective f
   constructor
   · intro j k h
     have he : P.equiv ⟨i, j⟩ = P.equiv ⟨i, k⟩ := congrArg Subtype.val h
     exact sigma_mk_injective (β := fun i : P.Label => Fin (P.length i)) (P.equiv.injective he)
   · intro n
-    have hi : P.cell n.val = i := (mem_partitionCell P.cell i n.val).mp n.property
+    have hi : P.cell n.val = i := (da P.cell i n.val).1 n.property
     rcases hx : P.equiv.symm n.val with ⟨k, j⟩
     have hki : k = i := by simpa only [cell, hx] using hi
     subst k
@@ -4110,10 +4111,10 @@ theorem expect_cell (i : P.Label) (f : ℕ → ℝ) :
     (fun j => by simp [pointEquiv, point, P.equiv_val])
   have hcoe : (𝔼 n : ↥(partitionCell P.cell i), f n.val.val) =
       𝔼 n ∈ partitionCell P.cell i, f n.val := by
-    rw [Fintype.expect_eq_sum_div_card, Finset.expect_eq_sum_div_card, Fintype.card_coe]
-    rw [Finset.sum_coe_sort (partitionCell P.cell i) (fun n : Fin N => f n.val)]
+    rw [Fintype.expect_eq_sum_div_card, expect_eq_sum_div_card, Fintype.card_coe]
+    rw [sum_coe_sort (partitionCell P.cell i) (fun n : Fin N => f n.val)]
   exact hcoe.symm.trans he.symm
-def whole (N : ℕ) : FiniteProgressionPartition N where
+def whole (N : ℕ) : Uu N where
   Label := Unit
   labelFintype := inferInstance
   start := fun _ => 0
@@ -4127,33 +4128,33 @@ def whole (N : ℕ) : FiniteProgressionPartition N where
     right_inv := fun _ => rfl }
   equiv_val := fun _ _ => by simp
 noncomputable def blocks (N q H : ℕ) (hq : 0 < q) (hH : 0 < H) :
-    FiniteProgressionPartition N where
+    Uu N where
   Label := Fin q × Fin (N / q / H + 1)
   labelFintype := inferInstance
-  start := progressionBlockStart
+  start := ag
   step := fun _ => q
-  length := fun i => truncatedProgressionLength N (progressionBlockStart i) q H
+  length := fun i => aj N (ag i) q H
   step_pos := fun _ => hq
   equiv := (Equiv.sigmaCongrRight (fun i => (progressionBlockEquiv hq hH i).trans
-    (Equiv.subtypeEquivRight (fun n => mem_partitionCell (progressionBlockLabel q H hq) i n)))).trans
-    (Equiv.sigmaFiberEquiv (progressionBlockLabel q H hq))
+    (Equiv.subtypeEquivRight (fun n => da (aq q H hq) i n)))).trans
+    (Equiv.sigmaFiberEquiv (aq q H hq))
   equiv_val := fun _ _ => rfl
-end FiniteProgressionPartition
-end Erdos3
+end Uu
+end Zz
 end
 section
-namespace Erdos3
-theorem truncatedProgressionLength_le (N a q H : ℕ) :
-    truncatedProgressionLength N a q H ≤ H := by
-  unfold truncatedProgressionLength
+namespace Zz
+theorem cd (N a q H : ℕ) :
+    aj N a q H ≤ H := by
+  unfold aj
   split_ifs
   · exact min_le_left _ _
   · exact Nat.zero_le _
-namespace FiniteProgressionPartition
-variable {N : ℕ} (P : FiniteProgressionPartition N)
-noncomputable def restrict (M : ℕ) (hMN : M ≤ N) : FiniteProgressionPartition M := by
-  let len (i : P.Label) := truncatedProgressionLength M (P.start i) (P.step i) (P.length i)
-  have hlen (i : P.Label) : len i ≤ P.length i := truncatedProgressionLength_le _ _ _ _
+namespace Uu
+variable {N : ℕ} (P : Uu N)
+noncomputable def restrict (M : ℕ) (hMN : M ≤ N) : Uu M := by
+  let len (i : P.Label) := aj M (P.start i) (P.step i) (P.length i)
+  have hlen (i : P.Label) : len i ≤ P.length i := cd _ _ _ _
   let emb : (Σ i : P.Label, Fin (len i)) → Σ i : P.Label, Fin (P.length i) :=
     Sigma.map id (fun i j => ⟨j.val, j.isLt.trans_le (hlen i)⟩)
   have hemb : Function.Injective emb := by
@@ -4163,7 +4164,7 @@ noncomputable def restrict (M : ℕ) (hMN : M ≤ N) : FiniteProgressionPartitio
     exact congrArg (fun z : Fin (P.length i) => z.val) h
   let f (x : Σ i : P.Label, Fin (len i)) : Fin M :=
     ⟨P.start x.1 + P.step x.1 * x.2.val,
-      ((lt_truncatedProgressionLength_iff (P.step_pos x.1)).mp x.2.isLt).2⟩
+      ((am (P.step_pos x.1)).1 x.2.isLt).2⟩
   have hrel (x : Σ i : P.Label, Fin (len i)) : (P.equiv (emb x)).val = (f x).val :=
     P.equiv_val x.1 _
   have hf : Function.Bijective f := by
@@ -4179,7 +4180,7 @@ noncomputable def restrict (M : ℕ) (hMN : M ≤ N) : FiniteProgressionPartitio
         rw [← P.equiv_val]
         exact congrArg Fin.val (P.equiv.apply_symm_apply _)
       have hj : y.2.val < len y.1 :=
-        (lt_truncatedProgressionLength_iff (P.step_pos y.1)).mpr ⟨y.2.isLt, by rw [hy]; exact n.isLt⟩
+        (am (P.step_pos y.1)).2 ⟨y.2.isLt, by rw [hy]; exact n.isLt⟩
       exact ⟨⟨y.1, ⟨y.2.val, hj⟩⟩, Fin.ext hy⟩
   exact {
     Label := P.Label
@@ -4191,15 +4192,15 @@ noncomputable def restrict (M : ℕ) (hMN : M ≤ N) : FiniteProgressionPartitio
     equiv := Equiv.ofBijective f hf
     equiv_val := fun _ _ => rfl }
 theorem restrict_length_le (M : ℕ) (hMN : M ≤ N) (i : P.Label) :
-    (P.restrict M hMN).length i ≤ P.length i := truncatedProgressionLength_le _ _ _ _
-end FiniteProgressionPartition
-end Erdos3
+    (P.restrict M hMN).length i ≤ P.length i := cd _ _ _ _
+end Uu
+end Zz
 end
 section
-namespace Erdos3.FiniteProgressionPartition
-variable {N : ℕ} (P : FiniteProgressionPartition N)
-noncomputable def bind (Q : ∀ i : P.Label, FiniteProgressionPartition (P.length i)) :
-    FiniteProgressionPartition N where
+namespace Zz.Uu
+variable {N : ℕ} (P : Uu N)
+noncomputable def bind (Q : ∀ i : P.Label, Uu (P.length i)) :
+    Uu N where
   Label := Σ i : P.Label, (Q i).Label
   labelFintype := inferInstance
   start := fun x => P.start x.1 + P.step x.1 * (Q x.1).start x.2
@@ -4213,53 +4214,53 @@ noncomputable def bind (Q : ∀ i : P.Label, FiniteProgressionPartition (P.lengt
     change (P.equiv ⟨x.1, (Q x.1).equiv ⟨x.2, j⟩⟩).val = _
     rw [P.equiv_val, (Q x.1).equiv_val]
     ring
-theorem bind_card (Q : ∀ i : P.Label, FiniteProgressionPartition (P.length i)) :
+theorem bind_card (Q : ∀ i : P.Label, Uu (P.length i)) :
     Fintype.card (P.bind Q).Label = ∑ i : P.Label, Fintype.card (Q i).Label := Fintype.card_sigma
-theorem bind_card_mul_le (Q : ∀ i : P.Label, FiniteProgressionPartition (P.length i))
+theorem bind_card_mul_le (Q : ∀ i : P.Label, Uu (P.length i))
     (H B : ℕ) (hQ : ∀ i, Fintype.card (Q i).Label * H ≤ B) :
     Fintype.card (P.bind Q).Label * H ≤ Fintype.card P.Label * B := by
   classical
-  rw [P.bind_card, Finset.sum_mul]
-  simpa using Finset.sum_le_sum (fun i (_ : i ∈ (Finset.univ : Finset P.Label)) => hQ i)
-end Erdos3.FiniteProgressionPartition
+  rw [P.bind_card, sum_mul]
+  simpa using sum_le_sum (fun i (_ : i ∈ (univ : Finset P.Label)) => hQ i)
+end Zz.Uu
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 open scoped BigOperators
-theorem sum_integerInterval_eq_range {M : Type*} [AddCommMonoid M]
+theorem cj {M : Type*} [AddCommMonoid M]
     (f : ℤ → M) (u v : ℤ) :
-    (∑ x ∈ Finset.Ico u v, f x) =
-      ∑ n ∈ Finset.range (v - u).toNat, f (u + (n : ℤ)) := by
+    (∑ x ∈ Ico u v, f x) =
+      ∑ n ∈ range (v - u).toNat, f (u + (n : ℤ)) := by
   symm
-  apply Finset.sum_bij (fun (n : ℕ) _ => u + (n : ℤ))
+  apply sum_bij (fun (n : ℕ) _ => u + (n : ℤ))
   · intro n hn
-    simp only [Finset.mem_range] at hn
-    simp only [Finset.mem_Ico]
+    simp only [mem_range] at hn
+    simp only [mem_Ico]
     omega
   · intro n hn m hm heq
     omega
   · intro x hx
-    simp only [Finset.mem_Ico] at hx
+    simp only [mem_Ico] at hx
     refine ⟨(x - u).toNat, ?_, ?_⟩
-    · simp only [Finset.mem_range]
+    · simp only [mem_range]
       omega
     · omega
   · intro n hn
     rfl
-end Erdos3
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 open scoped BigOperators
 variable {G : Type*} [AddCommGroup G] [DecidableEq G]
 theorem finite_support_shift_sum {V : Type*} [AddCommMonoid V]
@@ -4269,18 +4270,18 @@ theorem finite_support_shift_sum {V : Type*} [AddCommMonoid V]
     (∑ x ∈ T, f (x - s)) = ∑ x ∈ Q, f x := by
   have hsub : Q.image (fun x => x + s) ⊆ T := by
     intro x hx
-    obtain ⟨y, hy, rfl⟩ := Finset.mem_image.mp hx
+    obtain ⟨y, hy, rfl⟩ := mem_image.1 hx
     exact hcover y hy
   calc
     _ = ∑ x ∈ Q.image (fun x => x + s), f (x - s) := by
       symm
-      apply Finset.sum_subset hsub
+      apply sum_subset hsub
       intro x _ hx
       apply hsupport
       intro hq
-      exact hx (Finset.mem_image.mpr ⟨x - s, hq, sub_add_cancel x s⟩)
+      exact hx (mem_image.2 ⟨x - s, hq, sub_add_cancel x s⟩)
     _ = ∑ x ∈ Q, f x := by
-      rw [Finset.sum_image (fun _ _ _ _ h => add_right_cancel h)]
+      rw [sum_image (fun _ _ _ _ h => add_right_cancel h)]
       simp
 noncomputable def shiftCorrelation (Q : Finset G) (f : G → ℂ) (h : G) : ℂ :=
   ∑ x ∈ Q, f x * star (f (x + h))
@@ -4295,8 +4296,8 @@ theorem finite_support_shift_pair (Q T : Finset G) (f : G → ℂ) (s t : G)
 theorem norm_sum_sq_le_card_mul_sum_norm_sq {ι : Type*} (S : Finset ι) (f : ι → ℂ) :
     ‖∑ x ∈ S, f x‖ ^ 2 ≤ (S.card : ℝ) * ∑ x ∈ S, ‖f x‖ ^ 2 := by
   have hnorm := norm_sum_le S f
-  have hcs := Finset.sum_mul_sq_le_sq_mul_sq S (fun x => ‖f x‖) (fun _ => (1 : ℝ))
-  simp only [mul_one, one_pow, Finset.sum_const, nsmul_eq_mul, mul_one] at hcs
+  have hcs := sum_mul_sq_le_sq_mul_sq S (fun x => ‖f x‖) (fun _ => (1 : ℝ))
+  simp only [mul_one, one_pow, sum_const, nsmul_eq_mul, mul_one] at hcs
   exact (pow_le_pow_left₀ (norm_nonneg _) hnorm 2).trans (by simpa only [mul_comm] using hcs)
 theorem finite_shift_energy (Q T S : Finset G) (f : G → ℂ)
     (hsupport : ∀ x, x ∉ Q → f x = 0)
@@ -4305,13 +4306,13 @@ theorem finite_shift_energy (Q T S : Finset G) (f : G → ℂ)
       ∑ s ∈ S, ∑ t ∈ S, (shiftCorrelation Q f (s - t)).re := by
   have heq : (∑ x ∈ T, (∑ s ∈ S, f (x - s)) * star (∑ t ∈ S, f (x - t))) =
       ∑ s ∈ S, ∑ t ∈ S, shiftCorrelation Q f (s - t) := by
-    conv_rhs => rw [Finset.sum_comm]
-    simp only [star_sum, Finset.sum_mul, Finset.mul_sum]
-    rw [Finset.sum_comm]
-    apply Finset.sum_congr rfl
+    conv_rhs => rw [sum_comm]
+    simp only [star_sum, sum_mul, mul_sum]
+    rw [sum_comm]
+    apply sum_congr rfl
     intro s hs
-    rw [Finset.sum_comm]
-    apply Finset.sum_congr rfl
+    rw [sum_comm]
+    apply sum_congr rfl
     intro t ht
     exact finite_support_shift_pair Q T f t s hsupport (hcover t ht)
   simpa only [Complex.re_sum, mul_star_re_eq_norm_sq] using congrArg Complex.re heq
@@ -4321,10 +4322,10 @@ theorem finite_shift_cauchy (Q T S : Finset G) (f : G → ℂ)
     (S.card : ℝ) ^ 2 * ‖∑ x ∈ Q, f x‖ ^ 2 ≤
       (T.card : ℝ) * ∑ s ∈ S, ∑ t ∈ S, (shiftCorrelation Q f (s - t)).re := by
   have hsum : (∑ x ∈ T, ∑ s ∈ S, f (x - s)) = (S.card : ℂ) * ∑ x ∈ Q, f x := by
-    rw [Finset.sum_comm]
+    rw [sum_comm]
     have hshift : ∀ s ∈ S, (∑ x ∈ T, f (x - s)) = ∑ x ∈ Q, f x :=
       fun s hs => finite_support_shift_sum Q T f s hsupport (hcover s hs)
-    rw [Finset.sum_congr rfl hshift]
+    rw [sum_congr rfl hshift]
     simp
   have hcs := norm_sum_sq_le_card_mul_sum_norm_sq T (fun x => ∑ s ∈ S, f (x - s))
   rw [hsum, norm_mul, Complex.norm_natCast, mul_pow,
@@ -4337,13 +4338,13 @@ theorem finite_shift_cauchy_norm (Q T S : Finset G) (f : G → ℂ)
       (T.card : ℝ) * ∑ s ∈ S, ∑ t ∈ S, ‖shiftCorrelation Q f (s - t)‖ := by
   apply (finite_shift_cauchy Q T S f hsupport hcover).trans
   apply mul_le_mul_of_nonneg_left _ (Nat.cast_nonneg _)
-  apply Finset.sum_le_sum
+  apply sum_le_sum
   intro s _
-  exact Finset.sum_le_sum (fun t _ => Complex.re_le_norm _)
-end Erdos3
+  exact sum_le_sum (fun t _ => Complex.re_le_norm _)
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 open scoped BigOperators
 variable {G : Type*} [AddCommGroup G] [DecidableEq G]
 theorem shiftCorrelation_norm_le (Q : Finset G) (f : G → ℂ)
@@ -4357,7 +4358,7 @@ theorem shiftCorrelation_norm_le (Q : Finset G) (f : G → ℂ)
   calc
     _ ≤ ∑ x ∈ Q, ‖f x * star (f (x + h))‖ := norm_sum_le _ _
     _ ≤ ∑ _x ∈ Q, (1 : ℝ) := by
-      apply Finset.sum_le_sum
+      apply sum_le_sum
       intro x hx
       rw [norm_mul, norm_star]
       exact (mul_le_mul (hf x hx) (hall (x + h)) (norm_nonneg _) zero_le_one).trans_eq (one_mul _)
@@ -4377,7 +4378,7 @@ theorem many_large_shift_pairs (Q T S : Finset G) (f : G → ℂ)
   have hN : (0 : ℝ) < Q.card := by exact_mod_cast hQ.card_pos
   have hS : S.Nonempty := by
     by_contra hs
-    rw [Finset.not_nonempty_iff_eq_empty.mp hs] at hshift
+    rw [not_nonempty_iff_eq_empty.1 hs] at hshift
     norm_num at hshift
   have hH : (0 : ℝ) < S.card := by exact_mod_cast hS.card_pos
   have hTR : (T.card : ℝ) ≤ 2 * Q.card := by exact_mod_cast hT
@@ -4400,20 +4401,20 @@ theorem many_large_shift_pairs (Q T S : Finset G) (f : G → ℂ)
   have hgood : (∑ p ∈ S ×ˢ S,
       if p.1 ≠ p.2 ∧ δ ^ 2 * Q.card / 8 ≤ ‖shiftCorrelation Q f (p.1 - p.2)‖
         then (Q.card : ℝ) else 0) = good.card * (Q.card : ℝ) := by
-    rw [← Finset.sum_filter]
-    simp only [Finset.sum_const, nsmul_eq_mul, good]
+    rw [← sum_filter]
+    simp only [sum_const, nsmul_eq_mul, good]
   have hdiag : (∑ p ∈ S ×ˢ S, if p.1 = p.2 then (Q.card : ℝ) else 0) =
       (S.card : ℝ) * Q.card := by
-    rw [Finset.sum_product]
-    simp only [Finset.sum_ite_eq]
-    rw [Finset.sum_congr rfl (fun s hs => by rw [if_pos hs])]
+    rw [sum_product]
+    simp only [sum_ite_eq]
+    rw [sum_congr rfl (fun s hs => by rw [if_pos hs])]
     simp
   have hsum : (∑ s ∈ S, ∑ t ∈ S, ‖shiftCorrelation Q f (s - t)‖) ≤
       (S.card : ℝ) ^ 2 * (δ ^ 2 * Q.card / 8) + good.card * (Q.card : ℝ) + S.card * Q.card := by
-    rw [← Finset.sum_product S S (fun p : G × G => ‖shiftCorrelation Q f (p.1 - p.2)‖)]
-    apply (Finset.sum_le_sum (fun p (_ : p ∈ S ×ˢ S) => hterm p)).trans_eq
-    rw [Finset.sum_add_distrib, Finset.sum_add_distrib, hgood, hdiag]
-    simp only [Finset.sum_const, Finset.card_product, Nat.cast_mul, nsmul_eq_mul]
+    rw [← sum_product S S (fun p : G × G => ‖shiftCorrelation Q f (p.1 - p.2)‖)]
+    apply (sum_le_sum (fun p (_ : p ∈ S ×ˢ S) => hterm p)).trans_eq
+    rw [sum_add_distrib, sum_add_distrib, hgood, hdiag]
+    simp only [sum_const, card_product, Nat.cast_mul, nsmul_eq_mul]
     ring
   have hupper := (finite_shift_cauchy_norm Q T S f hsupport hcover).trans
     (mul_le_mul_of_nonneg_left hsum (Nat.cast_nonneg _))
@@ -4430,10 +4431,10 @@ theorem many_large_shift_pairs (Q T S : Finset G) (f : G → ℂ)
   have hsmall := mul_lt_mul_of_pos_right (lt_of_not_ge hnone) (sq_pos_of_pos hN)
   have hpos : 0 < (S.card : ℝ) * (Q.card : ℝ) ^ 2 := mul_pos hH (sq_pos_of_pos hN)
   nlinarith
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 open scoped BigOperators
 variable {G : Type*} [AddCommGroup G] [DecidableEq G]
 theorem card_pairs_le_card_differences_mul (S : Finset G) (A : Finset (G × G))
@@ -4453,13 +4454,13 @@ theorem card_pairs_le_card_differences_mul (S : Finset G) (A : Finset (G × G))
     · exact hsecond
   have hsub : A.image f ⊆ (A.image (fun p => p.1 - p.2)) ×ˢ S := by
     intro p hp
-    obtain ⟨q, hq, rfl⟩ := Finset.mem_image.mp hp
-    exact Finset.mem_product.mpr
-      ⟨Finset.mem_image.mpr ⟨q, hq, rfl⟩, (Finset.mem_product.mp (hA hq)).2⟩
+    obtain ⟨q, hq, rfl⟩ := mem_image.1 hp
+    exact mem_product.2
+      ⟨mem_image.2 ⟨q, hq, rfl⟩, (mem_product.1 (hA hq)).2⟩
   calc
-    _ = (A.image f).card := (Finset.card_image_of_injective A hf).symm
-    _ ≤ ((A.image (fun p => p.1 - p.2)) ×ˢ S).card := Finset.card_le_card hsub
-    _ = _ := Finset.card_product _ _
+    _ = (A.image f).card := (card_image_of_injective A hf).symm
+    _ ≤ ((A.image (fun p => p.1 - p.2)) ×ˢ S).card := card_le_card hsub
+    _ = _ := card_product _ _
 theorem many_large_shift_differences (Q T S : Finset G) (f : G → ℂ)
     (hQ : Q.Nonempty) (hsupport : ∀ x, x ∉ Q → f x = 0)
     (hf : ∀ x ∈ Q, ‖f x‖ ≤ 1)
@@ -4475,49 +4476,49 @@ theorem many_large_shift_differences (Q T S : Finset G) (f : G → ℂ)
   let D := good.image (fun p => p.1 - p.2)
   have hS : S.Nonempty := by
     by_contra hs
-    rw [Finset.not_nonempty_iff_eq_empty.mp hs] at hshift
+    rw [not_nonempty_iff_eq_empty.1 hs] at hshift
     norm_num at hshift
   have hH : (0 : ℝ) < S.card := by exact_mod_cast hS.card_pos
   have hpairs : δ ^ 2 * (S.card : ℝ) ^ 2 / 8 ≤ (good.card : ℝ) :=
     many_large_shift_pairs Q T S f hQ hsupport hf hcover hT hδ hshift hscore
   have hcount : (good.card : ℝ) ≤ (D.card : ℝ) * S.card := by
-    exact_mod_cast card_pairs_le_card_differences_mul S good (Finset.filter_subset _ _)
+    exact_mod_cast card_pairs_le_card_differences_mul S good (filter_subset _ _)
   refine ⟨D, ?_, ?_⟩
-  · apply (mul_le_mul_iff_left₀ hH).mp
+  · apply (mul_le_mul_iff_left₀ hH).1
     calc
       _ = δ ^ 2 * (S.card : ℝ) ^ 2 / 8 := by ring
       _ ≤ (D.card : ℝ) * S.card := hpairs.trans hcount
   · intro h hh
-    obtain ⟨p, hp, rfl⟩ := Finset.mem_image.mp hh
-    obtain ⟨hpS, hpne, hpbound⟩ := Finset.mem_filter.mp hp
-    obtain ⟨hps, hpt⟩ := Finset.mem_product.mp hpS
-    exact ⟨sub_ne_zero.mpr hpne, ⟨p.1, hps, p.2, hpt, rfl⟩, hpbound⟩
-end Erdos3
+    obtain ⟨p, hp, rfl⟩ := mem_image.1 hh
+    obtain ⟨hpS, hpne, hpbound⟩ := mem_filter.1 hp
+    obtain ⟨hps, hpt⟩ := mem_product.1 hpS
+    exact ⟨sub_ne_zero.2 hpne, ⟨p.1, hps, p.2, hpt, rfl⟩, hpbound⟩
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 open scoped BigOperators
 theorem many_large_interval_shifts (f : ℤ → ℂ) {N H : ℕ}
     (hN : 0 < N) (hH : H ≤ N)
-    (hsupport : ∀ x, x ∉ Finset.Ico (0 : ℤ) (N : ℤ) → f x = 0)
-    (hf : ∀ x ∈ Finset.Ico (0 : ℤ) (N : ℤ), ‖f x‖ ≤ 1)
+    (hsupport : ∀ x, x ∉ Ico (0 : ℤ) (N : ℤ) → f x = 0)
+    (hf : ∀ x ∈ Ico (0 : ℤ) (N : ℤ), ‖f x‖ ≤ 1)
     {δ : ℝ} (hδ : 0 < δ) (hshift : 8 ≤ δ ^ 2 * H)
-    (hscore : δ * N ≤ ‖∑ x ∈ Finset.Ico (0 : ℤ) (N : ℤ), f x‖) :
+    (hscore : δ * N ≤ ‖∑ x ∈ Ico (0 : ℤ) (N : ℤ), f x‖) :
     ∃ D : Finset ℤ, δ ^ 2 * H / 8 ≤ (D.card : ℝ) ∧
       ∀ h ∈ D, h ≠ 0 ∧ |h| < (H : ℤ) ∧
-        δ ^ 2 * N / 8 ≤ ‖shiftCorrelation (Finset.Ico (0 : ℤ) (N : ℤ)) f h‖ := by
-  let Q := Finset.Ico (0 : ℤ) (N : ℤ)
-  let S := Finset.Ico (0 : ℤ) (H : ℤ)
-  let T := Finset.Ico (0 : ℤ) ((N + H : ℕ) : ℤ)
-  have hQ : Q.Nonempty := Finset.nonempty_Ico.mpr (by exact_mod_cast hN)
+        δ ^ 2 * N / 8 ≤ ‖shiftCorrelation (Ico (0 : ℤ) (N : ℤ)) f h‖ := by
+  let Q := Ico (0 : ℤ) (N : ℤ)
+  let S := Ico (0 : ℤ) (H : ℤ)
+  let T := Ico (0 : ℤ) ((N + H : ℕ) : ℤ)
+  have hQ : Q.Nonempty := nonempty_Ico.2 (by exact_mod_cast hN)
   have hcover : ∀ s ∈ S, ∀ x ∈ Q, x + s ∈ T := by
     intro s hs x hx
-    simp only [S, Q, T, Finset.mem_Ico, Nat.cast_add] at *
+    simp only [S, Q, T, mem_Ico, Nat.cast_add] at *
     omega
   have hT : T.card ≤ 2 * Q.card := by
     simp only [T, Q, Int.card_Ico, sub_zero, Int.toNat_natCast]
@@ -4530,45 +4531,45 @@ theorem many_large_interval_shifts (f : ℤ → ℂ) {N H : ℕ}
   · intro h hh
     obtain ⟨hne, ⟨s, hs, t, ht, rfl⟩, hcorr⟩ := hgood h hh
     refine ⟨hne, ?_, ?_⟩
-    · simp only [S, Finset.mem_Ico] at hs ht
+    · simp only [S, mem_Ico] at hs ht
       rw [abs_lt]
       omega
     · simpa only [Q, Int.card_Ico, sub_zero, Int.toNat_natCast] using hcorr
-end Erdos3
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
-def weylNextBudget (k B K : ℕ) : ℕ :=
+namespace Zz
+def bm (k B K : ℕ) : ℕ :=
   2 * K + 32 * B ^ 2 + 128 * B ^ 2 * K +
     65536 * 2 ^ k * B ^ 4 * K ^ 3 +
     128 * (k + 1) * B ^ 2 * K ^ 2 + 98304 * 2 ^ k * B ^ 4 * K ^ 3
 theorem weylNextBudget_bounds (k B K : ℕ) :
-    2 * K ≤ weylNextBudget k B K ∧
-    32 * B ^ 2 ≤ weylNextBudget k B K ∧
-    128 * B ^ 2 * K ≤ weylNextBudget k B K ∧
-    65536 * 2 ^ k * B ^ 4 * K ^ 3 ≤ weylNextBudget k B K ∧
-    128 * (k + 1) * B ^ 2 * K ^ 2 ≤ weylNextBudget k B K ∧
-    98304 * 2 ^ k * B ^ 4 * K ^ 3 ≤ weylNextBudget k B K := by
-  unfold weylNextBudget
+    2 * K ≤ bm k B K ∧
+    32 * B ^ 2 ≤ bm k B K ∧
+    128 * B ^ 2 * K ≤ bm k B K ∧
+    65536 * 2 ^ k * B ^ 4 * K ^ 3 ≤ bm k B K ∧
+    128 * (k + 1) * B ^ 2 * K ^ 2 ≤ bm k B K ∧
+    98304 * 2 ^ k * B ^ 4 * K ^ 3 ≤ bm k B K := by
+  unfold bm
   omega
-def weylBudget : ℕ → ℕ → ℕ
+def bw : ℕ → ℕ → ℕ
   | 0, B => B
-  | j + 1, B => weylNextBudget (j + 1) B (weylBudget j (8 * B ^ 2))
-theorem weylBudget_pos (j : ℕ) {B : ℕ} (hB : 0 < B) : 0 < weylBudget j B := by
+  | j + 1, B => bm (j + 1) B (bw j (8 * B ^ 2))
+theorem weylBudget_pos (j : ℕ) {B : ℕ} (hB : 0 < B) : 0 < bw j B := by
   cases j with
   | zero => exact hB
   | succ j =>
     have hb : 0 < 32 * B ^ 2 := by positivity
     exact lt_of_lt_of_le hb (weylNextBudget_bounds _ _ _).2.1
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 open Polynomial
 open scoped BigOperators
 noncomputable def weylBudgetPolynomial : ℕ → Polynomial ℕ
@@ -4579,22 +4580,22 @@ noncomputable def weylBudgetPolynomial : ℕ → Polynomial ℕ
       C (65536 * 2 ^ (j + 1)) * X ^ 4 * R ^ 3 +
       C (128 * (j + 2)) * X ^ 2 * R ^ 2 + C (98304 * 2 ^ (j + 1)) * X ^ 4 * R ^ 3
 theorem weylBudgetPolynomial_eval (j B : ℕ) :
-    (weylBudgetPolynomial j).eval B = weylBudget j B := by
+    (weylBudgetPolynomial j).eval B = bw j B := by
   induction j generalizing B with
-  | zero => simp only [weylBudgetPolynomial, eval_X, weylBudget]
+  | zero => simp only [weylBudgetPolynomial, eval_X, bw]
   | succ j ih =>
     simp only [weylBudgetPolynomial, eval_add, eval_mul, eval_pow, eval_C, eval_X,
-      eval_comp, ih, weylBudget, weylNextBudget]
+      eval_comp, ih, bw, bm]
 theorem natPolynomial_eval_le_one_mul_pow (P : Polynomial ℕ) {B : ℕ} (hB : 1 ≤ B) :
     P.eval B ≤ P.eval 1 * B ^ P.natDegree := by
   rw [eval_eq_sum_range, eval_eq_sum_range]
-  simp only [one_pow, mul_one, Finset.sum_mul]
-  apply Finset.sum_le_sum
+  simp only [one_pow, mul_one, sum_mul]
+  apply sum_le_sum
   intro i hi
-  exact Nat.mul_le_mul_left _ (pow_le_pow_right' hB (by simpa only [Finset.mem_range,
+  exact Nat.mul_le_mul_left _ (pow_le_pow_right' hB (by simpa only [mem_range,
     Nat.lt_succ_iff] using hi))
 theorem weylBudget_polynomial_bound (j : ℕ) :
-    ∃ A d : ℕ, 0 < A ∧ 0 < d ∧ ∀ B : ℕ, 1 ≤ B → weylBudget j B ≤ A * B ^ d := by
+    ∃ A d : ℕ, 0 < A ∧ 0 < d ∧ ∀ B : ℕ, 1 ≤ B → bw j B ≤ A * B ^ d := by
   let P := weylBudgetPolynomial j
   refine ⟨P.eval 1, P.natDegree + 1, ?_, by omega, ?_⟩
   · change 0 < (weylBudgetPolynomial j).eval 1
@@ -4604,15 +4605,15 @@ theorem weylBudget_polynomial_bound (j : ℕ) :
     rw [← weylBudgetPolynomial_eval]
     exact (natPolynomial_eval_le_one_mul_pow P hB).trans
       (Nat.mul_le_mul_left _ (pow_le_pow_right' hB (by omega)))
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
-def weylShiftDenom (B K : ℕ) : ℕ := 128 * B ^ 2 * K
+namespace Zz
+def bf (B K : ℕ) : ℕ := 128 * B ^ 2 * K
 noncomputable def weylShiftDensity (B K : ℕ) : ℝ := 1 / (32 * (B : ℝ) ^ 2 * K)
 noncomputable def weylShiftError (k N K : ℕ) : ℝ := (2 : ℝ) ^ k * K / (N : ℝ) ^ k
 theorem weylShiftDenom_pos {B K : ℕ} (hB : 0 < B) (hK : 0 < K) :
-    0 < weylShiftDenom B K := by unfold weylShiftDenom; positivity
+    0 < bf B K := by unfold bf; positivity
 theorem weylShiftDensity_pos {B K : ℕ} (hB : 0 < B) (hK : 0 < K) :
     0 < weylShiftDensity B K := by unfold weylShiftDensity; positivity
 theorem weylShiftDensity_le_one {B K : ℕ} (hB : 0 < B) (hK : 0 < K) :
@@ -4620,12 +4621,12 @@ theorem weylShiftDensity_le_one {B K : ℕ} (hB : 0 < B) (hK : 0 < K) :
   have hBR : (1 : ℝ) ≤ B := by exact_mod_cast hB
   have hKR : (1 : ℝ) ≤ K := by exact_mod_cast hK
   unfold weylShiftDensity
-  apply (div_le_one (by positivity : 0 < 32 * (B : ℝ) ^ 2 * K)).mpr
+  apply (div_le_one (by positivity : 0 < 32 * (B : ℝ) ^ 2 * K)).2
   have hsq : (1 : ℝ) ≤ (B : ℝ) ^ 2 := one_le_pow₀ hBR
   nlinarith only [mul_le_mul hsq hKR (by norm_num : (0 : ℝ) ≤ 1) (sq_nonneg (B : ℝ))]
 theorem weylShiftDensity_mul_denom {B K : ℕ} (hB : 0 < B) (hK : 0 < K) :
-    weylShiftDensity B K * weylShiftDenom B K = 4 := by
-  unfold weylShiftDensity weylShiftDenom
+    weylShiftDensity B K * bf B K = 4 := by
+  unfold weylShiftDensity bf
   push_cast
   have hb : (B : ℝ) ≠ 0 := by positivity
   have hk : (K : ℝ) ≠ 0 := by positivity
@@ -4647,7 +4648,7 @@ theorem weylShiftDensity_card_bound {N B K : ℕ} (hB : 0 < B) (hK : 0 < K)
 theorem weylShiftError_small {k N B K : ℕ} (hk : 0 < k) (hB : 0 < B)
     (hK : 0 < K) (hN : 0 < N)
     (hlarge : 65536 * 2 ^ k * B ^ 4 * K ^ 3 ≤ N) :
-    16 * ((weylShiftDenom B K : ℝ) * weylShiftError k N K) ≤ weylShiftDensity B K := by
+    16 * ((bf B K : ℝ) * weylShiftError k N K) ≤ weylShiftDensity B K := by
   have hBR : (B : ℝ) ≠ 0 := by positivity
   have hKR : (K : ℝ) ≠ 0 := by positivity
   have hNR : (1 : ℝ) ≤ N := by exact_mod_cast hN
@@ -4655,15 +4656,15 @@ theorem weylShiftError_small {k N B K : ℕ} (hk : 0 < k) (hB : 0 < B)
   have hl : (65536 : ℝ) * 2 ^ k * (B : ℝ) ^ 4 * (K : ℝ) ^ 3 ≤ (N : ℝ) ^ k :=
     (by exact_mod_cast hlarge : (65536 : ℝ) * 2 ^ k * (B : ℝ) ^ 4 * (K : ℝ) ^ 3 ≤ N).trans hpower
   unfold weylShiftDensity
-  apply (le_div_iff₀ (by positivity : 0 < 32 * (B : ℝ) ^ 2 * K)).mpr
-  have hid : 16 * ((weylShiftDenom B K : ℝ) * weylShiftError k N K) *
+  apply (le_div_iff₀ (by positivity : 0 < 32 * (B : ℝ) ^ 2 * K)).2
+  have hid : 16 * ((bf B K : ℝ) * weylShiftError k N K) *
       (32 * (B : ℝ) ^ 2 * K) =
       (65536 * (2 : ℝ) ^ k * (B : ℝ) ^ 4 * (K : ℝ) ^ 3) / (N : ℝ) ^ k := by
-    unfold weylShiftDenom weylShiftError
+    unfold bf weylShiftError
     push_cast
     ring
   rw [hid]
-  exact (div_le_one (by positivity : 0 < (N : ℝ) ^ k)).mpr hl
+  exact (div_le_one (by positivity : 0 < (N : ℝ) ^ k)).2 hl
 theorem weylShiftError_of_half_length {k N M K : ℕ} (hM : 0 < M) (hN : 0 < N)
     (hhalf : N ≤ 2 * M) :
     (K : ℝ) / (M : ℝ) ^ k ≤ weylShiftError k N K := by
@@ -4673,33 +4674,33 @@ theorem weylShiftError_of_half_length {k N M K : ℕ} (hM : 0 < M) (hN : 0 < N)
   have hp := pow_le_pow_left₀ hNR.le hh k
   rw [mul_pow] at hp
   unfold weylShiftError
-  apply (div_le_div_iff₀ (by positivity : 0 < (M : ℝ) ^ k) (by positivity : 0 < (N : ℝ) ^ k)).mpr
+  apply (div_le_div_iff₀ (by positivity : 0 < (M : ℝ) ^ k) (by positivity : 0 < (N : ℝ) ^ k)).2
   have hm := mul_le_mul_of_nonneg_left hp (Nat.cast_nonneg (α := ℝ) K)
   nlinarith only [hm]
 theorem weylShiftError_output (k N B K : ℕ) :
-    24 * weylShiftDenom B K * weylShiftError k N K / (weylShiftDensity B K * N) =
+    24 * bf B K * weylShiftError k N K / (weylShiftDensity B K * N) =
       (98304 * (2 : ℝ) ^ k * (B : ℝ) ^ 4 * (K : ℝ) ^ 3) / (N : ℝ) ^ (k + 1) := by
-  unfold weylShiftDenom weylShiftError weylShiftDensity
+  unfold bf weylShiftError weylShiftDensity
   push_cast
   rw [pow_succ]
   field_simp
   ring
-end Erdos3
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 open scoped BigOperators
 open CircleFourier
 theorem norm_linear_interval_sum (u v : ℤ) (a b : ℝ) :
-    ‖∑ x ∈ Finset.Ico u v,
+    ‖∑ x ∈ Ico u v,
       character (((x : ℝ) * a + b : ℝ) : CircleFourier.Circle)‖ =
-      ‖geometricCharacterSum (v - u).toNat (a : CircleFourier.Circle)‖ := by
-  rw [sum_integerInterval_eq_range]
+      ‖bl (v - u).toNat (a : CircleFourier.Circle)‖ := by
+  rw [cj]
   have heq (n : ℕ) :
       character ((((u + (n : ℤ) : ℤ) : ℝ) * a + b : ℝ) : CircleFourier.Circle) =
         character (((u : ℝ) * a + b : ℝ) : CircleFourier.Circle) *
@@ -4709,19 +4710,19 @@ theorem norm_linear_interval_sum (u v : ℤ) (a b : ℝ) :
       ring
     rw [hr, AddCircle.coe_add, AddCircle.coe_nsmul, character_add]
   simp_rw [heq]
-  rw [← Finset.mul_sum, norm_mul, norm_character, one_mul]
+  rw [← mul_sum, norm_mul, norm_character, one_mul]
   rfl
 theorem linear_interval_inverse (u v : ℤ) (a b : ℝ) {S : ℝ} (hS : 0 < S)
-    (hlarge : S ≤ ‖∑ x ∈ Finset.Ico u v,
+    (hlarge : S ≤ ‖∑ x ∈ Ico u v,
       character (((x : ℝ) * a + b : ℝ) : CircleFourier.Circle)‖) :
-    integerDistance (a : CircleFourier.Circle) ≤ 1 / (2 * S) := by
+    al (a : CircleFourier.Circle) ≤ 1 / (2 * S) := by
   rw [norm_linear_interval_sum] at hlarge
-  have h := two_mul_integerDistance_mul_norm_geometricCharacterSum_le_one
+  have h := bz
     (v - u).toNat (a : CircleFourier.Circle)
   have hmul := mul_le_mul_of_nonneg_left hlarge
     (mul_nonneg (by norm_num : (0 : ℝ) ≤ 2)
       (integerDistance_nonneg (a : CircleFourier.Circle)))
-  apply (le_div_iff₀ (by positivity : 0 < 2 * S)).mpr
+  apply (le_div_iff₀ (by positivity : 0 < 2 * S)).2
   nlinarith only [h, hmul]
 theorem polynomial_linear_eval (P : Polynomial ℝ) (hP : P.natDegree ≤ 1) (x : ℝ) :
     P.eval x = x * P.coeff 1 + P.coeff 0 := by
@@ -4730,15 +4731,15 @@ theorem polynomial_linear_eval (P : Polynomial ℝ) (hP : P.natDegree ≤ 1) (x 
   ring
 theorem linear_polynomial_interval_inverse (P : Polynomial ℝ) (hP : P.natDegree ≤ 1)
     (u v : ℤ) {S : ℝ} (hS : 0 < S)
-    (hlarge : S ≤ ‖∑ x ∈ Finset.Ico u v,
+    (hlarge : S ≤ ‖∑ x ∈ Ico u v,
       character ((P.eval (x : ℝ) : ℝ) : CircleFourier.Circle)‖) :
-    integerDistance (P.coeff 1 : CircleFourier.Circle) ≤ 1 / (2 * S) := by
+    al (P.coeff 1 : CircleFourier.Circle) ≤ 1 / (2 * S) := by
   simp_rw [polynomial_linear_eval P hP] at hlarge
   exact linear_interval_inverse u v (P.coeff 1) (P.coeff 0) hS hlarge
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 open Polynomial
 open scoped NNReal
 theorem affine_comp_top_coeff (P : Polynomial ℝ) {k : ℕ} (hP : P.natDegree ≤ k)
@@ -4759,7 +4760,7 @@ noncomputable def affinePhaseRemainder (P : Polynomial ℝ) (k : ℕ) (a q : ℝ
 theorem affinePhaseRemainder_degree (P : Polynomial ℝ) {k : ℕ}
     (hP : P.natDegree ≤ k + 1) (a q : ℝ) (hq : q ≠ 0) :
     (affinePhaseRemainder P (k + 1) a q).natDegree ≤ k := by
-  apply natDegree_le_iff_coeff_eq_zero.mpr
+  apply natDegree_le_iff_coeff_eq_zero.2
   intro n hn
   by_cases heq : n = k + 1
   · simp [affinePhaseRemainder, heq]
@@ -4795,10 +4796,10 @@ theorem affinePhaseRemainder_error (P : Polynomial ℝ) {k H : ℕ}
     _ ≤ τ * (H : ℝ) ^ k :=
       mul_le_mul happrox (pow_le_pow_left₀ (Nat.cast_nonneg _) hjR k)
         (pow_nonneg (Nat.cast_nonneg _) _) hτ
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 open Polynomial
 noncomputable def polynomialShiftDifference (P : Polynomial ℝ) (h : ℝ) : Polynomial ℝ :=
   P - P.comp (X + C h)
@@ -4813,7 +4814,7 @@ theorem polynomialShiftDifference_degree (P : Polynomial ℝ) {k : ℕ}
       affine_comp_top_coeff P hP h 1 one_ne_zero
   have hdeg : (P.comp (X + C h)).natDegree = P.natDegree := by
     rw [natDegree_comp, natDegree_X_add_C, mul_one]
-  apply natDegree_le_iff_coeff_eq_zero.mpr
+  apply natDegree_le_iff_coeff_eq_zero.2
   intro n hn
   rw [polynomialShiftDifference, coeff_sub]
   by_cases heq : n = k + 1
@@ -4839,42 +4840,42 @@ theorem polynomialShiftDifference_top_coeff (P : Polynomial ℝ) {k : ℕ}
     (polynomialShiftDifference P h).coeff k = -(k + 1 : ℝ) * h * P.coeff (k + 1) := by
   rw [polynomialShiftDifference, coeff_sub, affine_shift_next_coeff P hP h]
   ring
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 open scoped BigOperators
 open CircleFourier
 noncomputable def intervalPolynomialPhase (N : ℕ) (P : Polynomial ℝ) (x : ℤ) : ℂ :=
-  if x ∈ Finset.Ico (0 : ℤ) (N : ℤ) then character ((P.eval (x : ℝ) : ℝ) : CircleFourier.Circle) else 0
+  if x ∈ Ico (0 : ℤ) (N : ℤ) then character ((P.eval (x : ℝ) : ℝ) : CircleFourier.Circle) else 0
 theorem intervalPolynomialPhase_support (N : ℕ) (P : Polynomial ℝ) (x : ℤ)
-    (hx : x ∉ Finset.Ico (0 : ℤ) (N : ℤ)) : intervalPolynomialPhase N P x = 0 := by
+    (hx : x ∉ Ico (0 : ℤ) (N : ℤ)) : intervalPolynomialPhase N P x = 0 := by
   simp only [intervalPolynomialPhase, if_neg hx]
 theorem intervalPolynomialPhase_norm_le (N : ℕ) (P : Polynomial ℝ) (x : ℤ) :
     ‖intervalPolynomialPhase N P x‖ ≤ 1 := by
   unfold intervalPolynomialPhase
   split_ifs <;> simp only [norm_character, norm_zero, le_refl, zero_le_one]
 theorem intervalPolynomialPhase_sum (N : ℕ) (P : Polynomial ℝ) :
-    (∑ x ∈ Finset.Ico (0 : ℤ) (N : ℤ), intervalPolynomialPhase N P x) =
-      ∑ x ∈ Finset.Ico (0 : ℤ) (N : ℤ), character ((P.eval (x : ℝ) : ℝ) : CircleFourier.Circle) := by
-  apply Finset.sum_congr rfl
+    (∑ x ∈ Ico (0 : ℤ) (N : ℤ), intervalPolynomialPhase N P x) =
+      ∑ x ∈ Ico (0 : ℤ) (N : ℤ), character ((P.eval (x : ℝ) : ℝ) : CircleFourier.Circle) := by
+  apply sum_congr rfl
   intro x hx
   simp only [intervalPolynomialPhase, if_pos hx]
 theorem integerInterval_overlap (N : ℕ) (h : ℤ) :
-    (Finset.Ico (0 : ℤ) (N : ℤ)).filter (fun x => x + h ∈ Finset.Ico (0 : ℤ) (N : ℤ)) =
-      Finset.Ico (max 0 (-h)) (min (N : ℤ) ((N : ℤ) - h)) := by
+    (Ico (0 : ℤ) (N : ℤ)).filter (fun x => x + h ∈ Ico (0 : ℤ) (N : ℤ)) =
+      Ico (max 0 (-h)) (min (N : ℤ) ((N : ℤ) - h)) := by
   ext x
-  simp only [Finset.mem_filter, Finset.mem_Ico, max_le_iff, lt_min_iff]
+  simp only [mem_filter, mem_Ico, max_le_iff, lt_min_iff]
   omega
 theorem intervalPolynomialPhase_correlation (N : ℕ) (P : Polynomial ℝ) (h : ℤ) :
-    shiftCorrelation (Finset.Ico (0 : ℤ) (N : ℤ)) (intervalPolynomialPhase N P) h =
-      ∑ x ∈ Finset.Ico (max 0 (-h)) (min (N : ℤ) ((N : ℤ) - h)),
+    shiftCorrelation (Ico (0 : ℤ) (N : ℤ)) (intervalPolynomialPhase N P) h =
+      ∑ x ∈ Ico (max 0 (-h)) (min (N : ℤ) ((N : ℤ) - h)),
         character (((polynomialShiftDifference P (h : ℝ)).eval (x : ℝ) : ℝ) : CircleFourier.Circle) := by
-  rw [← integerInterval_overlap, Finset.sum_filter]
+  rw [← integerInterval_overlap, sum_filter]
   unfold shiftCorrelation
-  apply Finset.sum_congr rfl
+  apply sum_congr rfl
   intro x hx
-  by_cases hxh : x + h ∈ Finset.Ico (0 : ℤ) (N : ℤ)
+  by_cases hxh : x + h ∈ Ico (0 : ℤ) (N : ℤ)
   · simp only [intervalPolynomialPhase, if_pos hx, if_pos hxh,
       polynomialShiftDifference_eval, Int.cast_add]
     rw [AddCircle.coe_sub, sub_eq_add_neg, character_add, character_neg]
@@ -4882,21 +4883,21 @@ theorem intervalPolynomialPhase_correlation (N : ℕ) (P : Polynomial ℝ) (h : 
       star_zero, mul_zero]
 theorem integerInterval_overlap_card_lower (N H : ℕ) (h : ℤ)
     (hh : |h| < (H : ℤ)) :
-    N - H ≤ (Finset.Ico (max 0 (-h)) (min (N : ℤ) ((N : ℤ) - h))).card := by
+    N - H ≤ (Ico (max 0 (-h)) (min (N : ℤ) ((N : ℤ) - h))).card := by
   simp only [Int.card_Ico]
-  have hbounds := abs_lt.mp hh
+  have hbounds := abs_lt.1 hh
   omega
 theorem many_polynomial_weyl_shifts (P : Polynomial ℝ) {k N H : ℕ}
     (hP : P.natDegree ≤ k + 1) (hN : 0 < N) (hH : H ≤ N)
     {δ : ℝ} (hδ : 0 < δ) (hshift : 8 ≤ δ ^ 2 * H)
-    (hscore : δ * N ≤ ‖∑ x ∈ Finset.Ico (0 : ℤ) (N : ℤ),
+    (hscore : δ * N ≤ ‖∑ x ∈ Ico (0 : ℤ) (N : ℤ),
       character ((P.eval (x : ℝ) : ℝ) : CircleFourier.Circle)‖) :
     ∃ D : Finset ℤ, δ ^ 2 * H / 8 ≤ (D.card : ℝ) ∧
       ∀ h ∈ D, h ≠ 0 ∧ |h| < (H : ℤ) ∧
         ∃ R : Polynomial ℝ, R.natDegree ≤ k ∧
           R.coeff k = -(k + 1 : ℝ) * (h : ℝ) * P.coeff (k + 1) ∧
-          N - H ≤ (Finset.Ico (max 0 (-h)) (min (N : ℤ) ((N : ℤ) - h))).card ∧
-          δ ^ 2 * N / 8 ≤ ‖∑ x ∈ Finset.Ico (max 0 (-h)) (min (N : ℤ) ((N : ℤ) - h)),
+          N - H ≤ (Ico (max 0 (-h)) (min (N : ℤ) ((N : ℤ) - h))).card ∧
+          δ ^ 2 * N / 8 ≤ ‖∑ x ∈ Ico (max 0 (-h)) (min (N : ℤ) ((N : ℤ) - h)),
             character ((R.eval (x : ℝ) : ℝ) : CircleFourier.Circle)‖ := by
   obtain ⟨D, hD, hgood⟩ := many_large_interval_shifts (intervalPolynomialPhase N P)
     hN hH (intervalPolynomialPhase_support N P)
@@ -4910,81 +4911,81 @@ theorem many_polynomial_weyl_shifts (P : Polynomial ℝ) {k N H : ℕ}
     polynomialShiftDifference_top_coeff P hP (h : ℝ),
     integerInterval_overlap_card_lower N H h hbound, ?_⟩
   rwa [intervalPolynomialPhase_correlation] at hcorr
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 open scoped BigOperators
 open Polynomial CircleFourier
 theorem polynomial_translate_degree (P : Polynomial ℝ) (u : ℝ) :
     (P.comp (X + C u)).natDegree = P.natDegree := by
   rw [natDegree_comp, natDegree_X_add_C, mul_one]
-theorem polynomial_translate_top_coeff (P : Polynomial ℝ) {k : ℕ}
+theorem du (P : Polynomial ℝ) {k : ℕ}
     (hP : P.natDegree ≤ k) (u : ℝ) :
     (P.comp (X + C u)).coeff k = P.coeff k := by
   simpa only [C_1, one_mul, one_pow, mul_one] using affine_comp_top_coeff P hP u 1 one_ne_zero
-theorem polynomial_interval_sum_translate (P : Polynomial ℝ) (u v : ℤ) :
-    (∑ x ∈ Finset.Ico u v, character ((P.eval (x : ℝ) : ℝ) : CircleFourier.Circle)) =
-      ∑ x ∈ Finset.Ico (0 : ℤ) ((v - u).toNat : ℤ),
+theorem cv (P : Polynomial ℝ) (u v : ℤ) :
+    (∑ x ∈ Ico u v, character ((P.eval (x : ℝ) : ℝ) : CircleFourier.Circle)) =
+      ∑ x ∈ Ico (0 : ℤ) ((v - u).toNat : ℤ),
         character (((P.comp (X + C (u : ℝ))).eval (x : ℝ) : ℝ) : CircleFourier.Circle) := by
-  rw [sum_integerInterval_eq_range, sum_integerInterval_eq_range]
+  rw [cj, cj]
   simp only [sub_zero, Int.toNat_natCast, zero_add]
-  apply Finset.sum_congr rfl
+  apply sum_congr rfl
   intro n hn
   simp only [Int.cast_add, Int.cast_natCast, eval_comp, eval_add, eval_X, eval_C]
   rw [add_comm (n : ℝ) (u : ℝ)]
 theorem integerInterval_overlap_card_le (N : ℕ) (h : ℤ) :
-    (Finset.Ico (max 0 (-h)) (min (N : ℤ) ((N : ℤ) - h))).card ≤ N := by
+    (Ico (max 0 (-h)) (min (N : ℤ) ((N : ℤ) - h))).card ≤ N := by
   rw [← integerInterval_overlap]
-  have hh := Finset.card_filter_le (Finset.Ico (0 : ℤ) (N : ℤ))
-    (fun x => x + h ∈ Finset.Ico (0 : ℤ) (N : ℤ))
+  have hh := card_filter_le (Ico (0 : ℤ) (N : ℤ))
+    (fun x => x + h ∈ Ico (0 : ℤ) (N : ℤ))
   simpa only [Int.card_Ico, sub_zero, Int.toNat_natCast] using hh
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 open scoped BigOperators
 open CircleFourier
 noncomputable def polynomialExponentialSum (P : Polynomial ℝ) (N : ℕ) : ℂ :=
-  ∑ x ∈ Finset.Ico (0 : ℤ) (N : ℤ), character ((P.eval (x : ℝ) : ℝ) : CircleFourier.Circle)
-def LeadingWeylBound (k B K : ℕ) : Prop :=
+  ∑ x ∈ Ico (0 : ℤ) (N : ℤ), character ((P.eval (x : ℝ) : ℝ) : CircleFourier.Circle)
+def bs (k B K : ℕ) : Prop :=
   ∀ (P : Polynomial ℝ), P.natDegree ≤ k → ∀ N : ℕ, 0 < N → K ≤ N →
     (N : ℝ) / B ≤ ‖polynomialExponentialSum P N‖ →
     ∃ q : ℕ, 0 < q ∧ q ≤ K ∧ ∃ p : ℤ,
       |(q : ℝ) * P.coeff k - p| ≤ (K : ℝ) / (N : ℝ) ^ k
-theorem leadingWeylBound_one {B : ℕ} (hB : 1 ≤ B) : LeadingWeylBound 1 B B := by
+theorem leadingWeylBound_one {B : ℕ} (hB : 1 ≤ B) : bs 1 B B := by
   intro P hP N hN hBN hscore
   have hBR : (0 : ℝ) < B := by exact_mod_cast hB
-  have hNR : (0 : ℝ) < N := Nat.cast_pos.mpr hN
+  have hNR : (0 : ℝ) < N := Nat.cast_pos.2 hN
   have h := linear_polynomial_interval_inverse P hP 0 N (div_pos hNR hBR) hscore
-  rw [integerDistance_coe] at h
+  rw [dr] at h
   refine ⟨1, by decide, hB, round (P.coeff 1), ?_⟩
   simp only [Nat.cast_one, one_mul, pow_one]
   calc
     _ ≤ 1 / (2 * ((N : ℝ) / B)) := h
     _ = (B : ℝ) / (2 * N) := by field_simp
     _ ≤ (B : ℝ) / N := div_le_div_of_nonneg_left hBR.le hNR (by linarith)
-theorem LeadingWeylBound.on_integer_interval {k B K : ℕ} (hbound : LeadingWeylBound k B K)
+theorem bs.on_integer_interval {k B K : ℕ} (hbound : bs k B K)
     (P : Polynomial ℝ) (hP : P.natDegree ≤ k) (u v : ℤ)
     (hM : 0 < (v - u).toNat) (hKM : K ≤ (v - u).toNat)
     (hscore : ((v - u).toNat : ℝ) / B ≤
-      ‖∑ x ∈ Finset.Ico u v, character ((P.eval (x : ℝ) : ℝ) : CircleFourier.Circle)‖) :
+      ‖∑ x ∈ Ico u v, character ((P.eval (x : ℝ) : ℝ) : CircleFourier.Circle)‖) :
     ∃ q : ℕ, 0 < q ∧ q ≤ K ∧ ∃ p : ℤ,
       |(q : ℝ) * P.coeff k - p| ≤ (K : ℝ) / ((v - u).toNat : ℝ) ^ k := by
-  rw [polynomial_interval_sum_translate] at hscore
+  rw [cv] at hscore
   obtain ⟨q, hq, hqK, p, hp⟩ := hbound (P.comp (Polynomial.X + Polynomial.C (u : ℝ)))
     (by rwa [polynomial_translate_degree]) (v - u).toNat hM hKM hscore
-  rw [polynomial_translate_top_coeff P hP] at hp
+  rw [du P hP] at hp
   exact ⟨q, hq, hqK, p, hp⟩
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 open scoped BigOperators
 open CircleFourier
-theorem LeadingWeylBound.step {k B K : ℕ} (hk : 0 < k) (hB : 2 ≤ B) (hK : 0 < K)
-    (ih : LeadingWeylBound k (8 * B ^ 2) K) :
-    LeadingWeylBound (k + 1) B (weylNextBudget k B K) := by
+theorem bs.step {k B K : ℕ} (hk : 0 < k) (hB : 2 ≤ B) (hK : 0 < K)
+    (ih : bs k (8 * B ^ 2) K) :
+    bs (k + 1) B (bm k B K) := by
   classical
   intro P hP N hN hbudget hscore
   obtain ⟨hb₁, hb₂, hb₃, hb₄, hb₅, hb₆⟩ := weylNextBudget_bounds k B K
@@ -4995,15 +4996,15 @@ theorem LeadingWeylBound.step {k B K : ℕ} (hk : 0 < k) (hB : 2 ≤ B) (hK : 0 
   have hBpos : 0 < B := by omega
   have hBsq : 0 < B ^ 2 := pow_pos hBpos 2
   have hN₂ : 2 ≤ N := by omega
-  have hBR : (0 : ℝ) < B := Nat.cast_pos.mpr hBpos
-  have hKR : (0 : ℝ) < K := Nat.cast_pos.mpr hK
-  have hNR : (0 : ℝ) < N := Nat.cast_pos.mpr hN
-  have hδ : 0 < 1 / (B : ℝ) := one_div_pos.mpr hBR
+  have hBR : (0 : ℝ) < B := Nat.cast_pos.2 hBpos
+  have hKR : (0 : ℝ) < K := Nat.cast_pos.2 hK
+  have hNR : (0 : ℝ) < N := Nat.cast_pos.2 hN
+  have hδ : 0 < 1 / (B : ℝ) := one_div_pos.2 hBR
   have hshift : 8 ≤ (1 / (B : ℝ)) ^ 2 * (N / 2 : ℕ) := by
     have hh : 8 * B ^ 2 ≤ N / 2 := by omega
     have hhR : (8 : ℝ) * (B : ℝ) ^ 2 ≤ (N / 2 : ℕ) := by exact_mod_cast hh
     calc
-      8 ≤ (N / 2 : ℕ) / (B : ℝ) ^ 2 := (le_div_iff₀ (by positivity)).mpr hhR
+      8 ≤ (N / 2 : ℕ) / (B : ℝ) ^ 2 := (le_div_iff₀ (by positivity)).2 hhR
       _ = (1 / (B : ℝ)) ^ 2 * (N / 2 : ℕ) := by field_simp
   have hscore' : (1 / (B : ℝ)) * N ≤ ‖polynomialExponentialSum P N‖ := by
     have hid : (1 / (B : ℝ)) * N = (N : ℝ) / B := by ring
@@ -5026,10 +5027,10 @@ theorem LeadingWeylBound.step {k B K : ℕ} (hk : 0 < k) (hB : 2 ≤ B) (hK : 0 
       have hMN : M ≤ N := by
         simpa only [Int.card_Ico] using integerInterval_overlap_card_le N h
       have hMbias : (M : ℝ) / (8 * B ^ 2 : ℕ) ≤
-          ‖∑ x ∈ Finset.Ico u v, character ((R.eval (x : ℝ) : ℝ) : CircleFourier.Circle)‖ := by
+          ‖∑ x ∈ Ico u v, character ((R.eval (x : ℝ) : ℝ) : CircleFourier.Circle)‖ := by
         calc
           _ ≤ (N : ℝ) / (8 * B ^ 2 : ℕ) :=
-            div_le_div_of_nonneg_right (Nat.cast_le.mpr hMN) (by positivity)
+            div_le_div_of_nonneg_right (Nat.cast_le.2 hMN) (by positivity)
           _ = (1 / (B : ℝ)) ^ 2 * N / 8 := by push_cast; field_simp
           _ ≤ _ := hlarge
       obtain ⟨q, hq, hqK, p, hp⟩ := ih.on_integer_interval R hR u v hM hKM hMbias
@@ -5046,7 +5047,7 @@ theorem LeadingWeylBound.step {k B K : ℕ} (hk : 0 < k) (hB : 2 ≤ B) (hK : 0 
   have hρN : 4 ≤ weylShiftDensity B K * N := by
     rw [← hρQ]
     exact mul_le_mul_of_nonneg_left (by exact_mod_cast hQbound) hρ.le
-  obtain ⟨r, hr, hrQK, m, hm⟩ := varying_denominator_multiples_approximation D q p
+  obtain ⟨r, hr, hrQK, m, hm⟩ := dy D q p
     hN hK (weylShiftDenom_pos hBpos hK) hρ
     (by unfold weylShiftError; positivity) hρQ.ge hρN hsmall
     (by linarith only [hsmall, hρone])
@@ -5055,8 +5056,8 @@ theorem LeadingWeylBound.step {k B K : ℕ} (hk : 0 < k) (hB : 2 ≤ B) (hK : 0 
     (fun h _ => hq h) hp
   refine ⟨(k + 1) * r, Nat.mul_pos (by omega) hr, ?_, -m, ?_⟩
   · calc
-      (k + 1) * r ≤ (k + 1) * (weylShiftDenom B K * K) := Nat.mul_le_mul_left _ hrQK
-      _ = 128 * (k + 1) * B ^ 2 * K ^ 2 := by unfold weylShiftDenom; ring
+      (k + 1) * r ≤ (k + 1) * (bf B K * K) := Nat.mul_le_mul_left _ hrQK
+      _ = 128 * (k + 1) * B ^ 2 * K ^ 2 := by unfold bf; ring
       _ ≤ _ := hb₅
   · have hid : (((k + 1) * r : ℕ) : ℝ) * P.coeff (k + 1) - ((-m : ℤ) : ℝ) =
         -((r : ℝ) * α - m) := by dsimp [α]; push_cast; ring
@@ -5065,43 +5066,43 @@ theorem LeadingWeylBound.step {k B K : ℕ} (hk : 0 < k) (hB : 2 ≤ B) (hK : 0 
     rw [weylShiftError_output]
     apply div_le_div_of_nonneg_right _ (by positivity)
     exact_mod_cast hb₆
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 theorem leadingWeylBound_all_degrees (j : ℕ) {B : ℕ} (hB : 2 ≤ B) :
-    LeadingWeylBound (j + 1) B (weylBudget j B) := by
+    bs (j + 1) B (bw j B) := by
   induction j generalizing B with
   | zero => exact leadingWeylBound_one (by omega)
   | succ j ih =>
     have hB' : 2 ≤ 8 * B ^ 2 := by
       have : 0 < B ^ 2 := pow_pos (by omega) 2
       omega
-    exact LeadingWeylBound.step (by omega) hB (weylBudget_pos j (by omega)) (ih hB')
+    exact bs.step (by omega) hB (weylBudget_pos j (by omega)) (ih hB')
 theorem polynomial_weyl_inverse (j : ℕ) (P : Polynomial ℝ) {B N : ℕ}
     (hB : 2 ≤ B) (hP : P.natDegree ≤ j + 1) (hN : 0 < N)
-    (hsize : weylBudget j B ≤ N)
+    (hsize : bw j B ≤ N)
     (hscore : (N : ℝ) / B ≤ ‖polynomialExponentialSum P N‖) :
-    ∃ q : ℕ, 0 < q ∧ q ≤ weylBudget j B ∧ ∃ p : ℤ,
-      |(q : ℝ) * P.coeff (j + 1) - p| ≤ (weylBudget j B : ℝ) / (N : ℝ) ^ (j + 1) :=
+    ∃ q : ℕ, 0 < q ∧ q ≤ bw j B ∧ ∃ p : ℤ,
+      |(q : ℝ) * P.coeff (j + 1) - p| ≤ (bw j B : ℝ) / (N : ℝ) ^ (j + 1) :=
   leadingWeylBound_all_degrees j hB P hP N hN hsize hscore
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 theorem exists_reciprocal_bias_integer {δ : ℝ} (hδ : 0 < δ) (hδone : δ ≤ 1) :
     ∃ B : ℕ, 2 ≤ B ∧ (B : ℝ) ≤ 3 / δ ∧ 1 ≤ δ * B := by
   let B := ⌈2 / δ⌉₊
   have hlo : 2 / δ ≤ (B : ℝ) := Nat.le_ceil _
   have hhi : (B : ℝ) < 2 / δ + 1 := Nat.ceil_lt_add_one (by positivity)
-  have htwo : (2 : ℝ) ≤ 2 / δ := (le_div_iff₀ hδ).mpr (by linarith)
+  have htwo : (2 : ℝ) ≤ 2 / δ := (le_div_iff₀ hδ).2 (by linarith)
   refine ⟨B, by exact_mod_cast htwo.trans hlo, ?_, ?_⟩
   · have hb := mul_lt_mul_of_pos_right hhi hδ
     have hid : (2 / δ + 1) * δ = 2 + δ := by field_simp
     rw [hid] at hb
-    apply (le_div_iff₀ hδ).mpr
+    apply (le_div_iff₀ hδ).2
     linarith
-  · have hb := (div_le_iff₀ hδ).mp hlo
+  · have hb := (div_le_iff₀ hδ).1 hlo
     nlinarith only [hb]
 theorem polynomial_weyl_inverse_power_bound (j : ℕ) :
     ∃ C d : ℕ, 0 < C ∧ 0 < d ∧
@@ -5116,61 +5117,61 @@ theorem polynomial_weyl_inverse_power_bound (j : ℕ) :
   intro P N δ hP hN hδ hδone hsize hscore
   obtain ⟨B, hB, hBupper, hBlower⟩ := exists_reciprocal_bias_integer hδ hδone
   have hBR : (0 : ℝ) < B := by exact_mod_cast (show 0 < B by omega)
-  have hNR : (0 : ℝ) < N := Nat.cast_pos.mpr hN
+  have hNR : (0 : ℝ) < N := Nat.cast_pos.2 hN
   have hδd : 0 < δ ^ d := pow_pos hδ d
-  have hbudgetR : (weylBudget j B : ℝ) ≤ (A * 3 ^ d : ℕ) / δ ^ d := by
+  have hbudgetR : (bw j B : ℝ) ≤ (A * 3 ^ d : ℕ) / δ ^ d := by
     have hp := pow_le_pow_left₀ (Nat.cast_nonneg B : (0 : ℝ) ≤ B) hBupper d
-    have hbp : (weylBudget j B : ℝ) ≤ (A : ℝ) * (B : ℝ) ^ d := by
+    have hbp : (bw j B : ℝ) ≤ (A : ℝ) * (B : ℝ) ^ d := by
       exact_mod_cast hbudget B (by omega)
     apply hbp.trans
     have hm := mul_le_mul_of_nonneg_left hp (Nat.cast_nonneg (α := ℝ) A)
     simpa only [div_pow, mul_div_assoc, Nat.cast_mul, Nat.cast_pow, Nat.cast_ofNat] using hm
-  have hsizeB : weylBudget j B ≤ N := by
-    have hs : ((A * 3 ^ d : ℕ) : ℝ) / δ ^ d ≤ N := (div_le_iff₀ hδd).mpr (by nlinarith only [hsize])
+  have hsizeB : bw j B ≤ N := by
+    have hs : ((A * 3 ^ d : ℕ) : ℝ) / δ ^ d ≤ N := (div_le_iff₀ hδd).2 (by nlinarith only [hsize])
     exact_mod_cast hbudgetR.trans hs
   have hscoreB : (N : ℝ) / B ≤ ‖polynomialExponentialSum P N‖ := by
     apply le_trans _ hscore
-    apply (div_le_iff₀ hBR).mpr
+    apply (div_le_iff₀ hBR).2
     have hm := mul_le_mul_of_nonneg_right hBlower hNR.le
     nlinarith only [hm]
   obtain ⟨q, hq, hqbound, p, hp⟩ := polynomial_weyl_inverse j P hB hP hN hsizeB hscoreB
-  refine ⟨q, hq, (Nat.cast_le.mpr hqbound).trans hbudgetR, p, hp.trans ?_⟩
+  refine ⟨q, hq, (Nat.cast_le.2 hqbound).trans hbudgetR, p, hp.trans ?_⟩
   calc
-    (weylBudget j B : ℝ) / (N : ℝ) ^ (j + 1) ≤
+    (bw j B : ℝ) / (N : ℝ) ^ (j + 1) ≤
         (((A * 3 ^ d : ℕ) : ℝ) / δ ^ d) / (N : ℝ) ^ (j + 1) :=
       div_le_div_of_nonneg_right hbudgetR (by positivity)
     _ = _ := by rw [div_div]
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 open Polynomial CircleFourier
-def PolynomialIntervalPowerBound (k C d : ℕ) : Prop :=
+def ab (k C d : ℕ) : Prop :=
       ∀ (P : Polynomial ℝ) (u v : ℤ) (δ : ℝ),
         P.natDegree ≤ k → 0 < (v - u).toNat → 0 < δ → δ ≤ 1 →
         (C : ℝ) ≤ δ ^ d * (v - u).toNat →
         δ * (v - u).toNat ≤
-          ‖∑ n ∈ Finset.Ico u v, character ((P.eval (n : ℝ) : ℝ) : CircleFourier.Circle)‖ →
+          ‖∑ n ∈ Ico u v, character ((P.eval (n : ℝ) : ℝ) : CircleFourier.Circle)‖ →
         ∃ q : ℕ, 0 < q ∧ (q : ℝ) ≤ C / δ ^ d ∧ ∃ p : ℤ,
           |(q : ℝ) * P.coeff k - p| ≤ C / (δ ^ d * ((v - u).toNat : ℝ) ^ k)
 theorem polynomial_weyl_inverse_power_interval (j : ℕ) :
-    ∃ C d : ℕ, 0 < C ∧ 0 < d ∧ PolynomialIntervalPowerBound (j + 1) C d := by
+    ∃ C d : ℕ, 0 < C ∧ 0 < d ∧ ab (j + 1) C d := by
   obtain ⟨C, d, hC, hd, hW⟩ := polynomial_weyl_inverse_power_bound j
   refine ⟨C, d, hC, hd, ?_⟩
   intro P u v δ hP hN hδ hδone hsize hscore
-  rw [polynomial_interval_sum_translate] at hscore
+  rw [cv] at hscore
   obtain ⟨q, hq, hqbound, p, hp⟩ := hW (P.comp (X + Polynomial.C (u : ℝ)))
     (v - u).toNat δ (by rwa [polynomial_translate_degree]) hN hδ hδone hsize hscore
-  rw [polynomial_translate_top_coeff P hP] at hp
+  rw [du P hP] at hp
   exact ⟨q, hq, hqbound, p, hp⟩
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 open Polynomial CircleFourier
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
-theorem PolynomialIntervalPowerBound.monomial_character_mean {k C d : ℕ}
-    (hW : PolynomialIntervalPowerBound k C d) (α ξ : E) (N : ℕ) {δ : ℝ}
+theorem ab.monomial_character_mean {k C d : ℕ}
+    (hW : ab k C d) (α ξ : E) (N : ℕ) {δ : ℝ}
     (hδ : 0 < δ) (hδone : δ ≤ 1) (hsize : (C : ℝ) ≤ δ ^ d * (2 * N + 1))
     (hscore : δ ≤ ‖monomialCharacterMean k α N ξ‖) :
     ∃ q : ℕ, 0 < q ∧ (q : ℝ) ≤ C / δ ^ d ∧ ∃ p : ℤ,
@@ -5178,38 +5179,38 @@ theorem PolynomialIntervalPowerBound.monomial_character_mean {k C d : ℕ}
   let P : Polynomial ℝ := Polynomial.C (inner ℝ ξ α) * X ^ k
   have hP : P.natDegree ≤ k := natDegree_C_mul_X_pow_le _ _
   have hlength : (((N : ℤ) + 1 - -(N : ℤ)).toNat) = 2 * N + 1 := by omega
-  have hset : Finset.Ico (-(N : ℤ)) ((N : ℤ) + 1) = Finset.Icc (-(N : ℤ)) (N : ℤ) := by
+  have hset : Ico (-(N : ℤ)) ((N : ℤ) + 1) = Icc (-(N : ℤ)) (N : ℤ) := by
     ext n
-    simp only [Finset.mem_Ico, Finset.mem_Icc]
+    simp only [mem_Ico, mem_Icc]
     omega
-  have hcard : (Finset.Icc (-(N : ℤ)) (N : ℤ)).card = 2 * N + 1 := by
+  have hcard : (Icc (-(N : ℤ)) (N : ℤ)).card = 2 * N + 1 := by
     rw [← hset, Int.card_Ico, hlength]
-  have hsum : (∑ n ∈ Finset.Ico (-(N : ℤ)) ((N : ℤ) + 1), character ((P.eval (n : ℝ) : ℝ) : CircleFourier.Circle)) =
-      ∑ n ∈ Finset.Icc (-(N : ℤ)) (N : ℤ), euclideanCharacter ξ ((n : ℝ) ^ k • α) := by
+  have hsum : (∑ n ∈ Ico (-(N : ℤ)) ((N : ℤ) + 1), character ((P.eval (n : ℝ) : ℝ) : CircleFourier.Circle)) =
+      ∑ n ∈ Icc (-(N : ℤ)) (N : ℤ), euclideanCharacter ξ ((n : ℝ) ^ k • α) := by
     rw [hset]
-    apply Finset.sum_congr rfl
+    apply sum_congr rfl
     intro n _
     simp only [P, eval_mul, eval_C, eval_pow, eval_X, euclideanCharacter, inner_smul_right]
     rw [mul_comm (inner ℝ ξ α)]
   have hscore' : δ * ((N : ℤ) + 1 - -(N : ℤ)).toNat ≤
-      ‖∑ n ∈ Finset.Ico (-(N : ℤ)) ((N : ℤ) + 1), character ((P.eval (n : ℝ) : ℝ) : CircleFourier.Circle)‖ := by
+      ‖∑ n ∈ Ico (-(N : ℤ)) ((N : ℤ) + 1), character ((P.eval (n : ℝ) : ℝ) : CircleFourier.Circle)‖ := by
     rw [monomialCharacterMean, norm_div, Complex.norm_natCast, hcard] at hscore
     rw [hsum, hlength]
-    exact (le_div_iff₀ (by positivity : (0 : ℝ) < (2 * N + 1 : ℕ))).mp hscore
+    exact (le_div_iff₀ (by positivity : (0 : ℝ) < (2 * N + 1 : ℕ))).1 hscore
   obtain ⟨q, hq, hqbound, p, hp⟩ := hW P (-(N : ℤ)) ((N : ℤ) + 1) δ hP
     (by rw [hlength]; omega) hδ hδone (by simpa only [hlength, Nat.cast_add, Nat.cast_mul,
       Nat.cast_ofNat, Nat.cast_one] using hsize) hscore'
   refine ⟨q, hq, hqbound, p, ?_⟩
   simpa only [P, coeff_C_mul_X_pow, ite_true, hlength, Nat.cast_add, Nat.cast_mul,
     Nat.cast_ofNat, Nat.cast_one] using hp
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
     [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
-theorem PolynomialIntervalPowerBound.short_dual_vector {k C d : ℕ}
-    (hW : PolynomialIntervalPowerBound k C d)
+theorem ab.short_dual_vector {k C d : ℕ}
+    (hW : ab k C d)
     (Λ : Submodule ℤ E) [DiscreteTopology Λ] [IsZLattice ℝ Λ]
     {t : ℝ} (ht : 0 < t) (α : E) (N : ℕ)
     (hsize : (C : ℝ) * (8 * normalizedLatticeGaussian Λ t 0) ^ d ≤ 2 * N + 1)
@@ -5220,32 +5221,32 @@ theorem PolynomialIntervalPowerBound.short_dual_vector {k C d : ℕ}
         ∃ p : ℤ, |(q : ℝ) * inner ℝ ξ α - p| ≤
           C * (8 * normalizedLatticeGaussian Λ t 0) ^ d / (2 * (N : ℝ) + 1) ^ k := by
   obtain ⟨ξ, hξΛ, hξ, hnorm, hscore⟩ :=
-    exists_logarithmically_short_dual_correlation Λ ht k α N hsmall
-  have hA := normalizedLatticeGaussian_origin_ge_one Λ ht
+    dq Λ ht k α N hsmall
+  have hA := ah Λ ht
   let B := 8 * normalizedLatticeGaussian Λ t 0
   have hB : 0 < B := by dsimp [B]; linarith
   have hBone : 1 ≤ B := by dsimp [B]; linarith
   have hδone : B⁻¹ ≤ 1 := inv_le_one_of_one_le₀ hBone
   have hsize' : (C : ℝ) ≤ (B⁻¹) ^ d * (2 * N + 1) := by
     rw [inv_pow, inv_mul_eq_div]
-    exact (le_div_iff₀ (pow_pos hB d)).mpr hsize
-  obtain ⟨q, hq, hqbound, p, hp⟩ := hW.monomial_character_mean α ξ N (inv_pos.mpr hB) hδone
+    exact (le_div_iff₀ (pow_pos hB d)).2 hsize
+  obtain ⟨q, hq, hqbound, p, hp⟩ := hW.monomial_character_mean α ξ N (inv_pos.2 hB) hδone
     hsize' hscore.le
   refine ⟨ξ, hξΛ, hξ, hnorm, q, hq, ?_, p, ?_⟩
   · simpa only [B, inv_pow, div_inv_eq_mul] using hqbound
   · simpa only [B, div_mul_eq_div_div, inv_pow, div_inv_eq_mul] using hp
-end Erdos3
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 theorem integerDistance_le_abs_sub_integer (x : ℝ) (p : ℤ) :
-    CircleFourier.integerDistance (x : CircleFourier.Circle) ≤ |x - p| := by
-  rw [CircleFourier.integerDistance_coe]
+    CircleFourier.al (x : CircleFourier.Circle) ≤ |x - p| := by
+  rw [CircleFourier.dr]
   exact round_le x p
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
 theorem primitiveNormal_dilation_identity (α ξ ζ : E) (m p : ℤ) (q j : ℕ)
@@ -5259,7 +5260,7 @@ theorem primitiveNormal_dilation_identity (α ξ ζ : E) (m p : ℤ) (q j : ℕ)
 theorem primitiveNormal_dilation_error (α ξ ζ : E) (m p : ℤ) (q j : ℕ)
     (hξ : ξ = (m : ℝ) • ζ) {η : ℝ}
     (happrox : |(q : ℝ) * inner ℝ ξ α - p| ≤ η) :
-    CircleFourier.integerDistance
+    CircleFourier.al
         ((inner ℝ ζ ((((q : ℤ) * m : ℤ) : ℝ) ^ (j + 1) • α) : ℝ) : CircleFourier.Circle) ≤
       |(((q : ℤ) * m : ℤ) : ℝ)| ^ j * η := by
   calc
@@ -5269,15 +5270,15 @@ theorem primitiveNormal_dilation_error (α ξ ζ : E) (m p : ℤ) (q j : ℕ)
       rw [primitiveNormal_dilation_identity α ξ ζ m p q j hξ, abs_mul, abs_pow]
     _ ≤ _ := mul_le_mul_of_nonneg_left happrox (pow_nonneg (abs_nonneg _) _)
 variable [FiniteDimensional ℝ E]
-end Erdos3
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
     [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
 theorem dualLattice_sqrt_temperature_le (Λ : Submodule ℤ E) [DiscreteTopology Λ]
@@ -5285,9 +5286,9 @@ theorem dualLattice_sqrt_temperature_le (Λ : Submodule ℤ E) [DiscreteTopology
     {t : ℝ} (ht : 0 < t) :
     Real.sqrt t ≤ ‖ζ‖ * (Real.exp Real.pi * normalizedLatticeGaussian Λ t 0) := by
   have h := latticeGaussianMass_mul_scaled_norm_ge (euclideanDualLattice Λ)
-    ζ hζdual hζ (inv_pos.mpr ht)
-  rw [← normalizedLatticeGaussian_zero_eq_dual Λ ht, Real.sqrt_inv] at h
-  have hs : 0 < Real.sqrt t := Real.sqrt_pos.mpr ht
+    ζ hζdual hζ (inv_pos.2 ht)
+  rw [← af Λ ht, Real.sqrt_inv] at h
+  have hs : 0 < Real.sqrt t := Real.sqrt_pos.2 ht
   have hmul := mul_le_mul_of_nonneg_left h hs.le
   have hid : Real.sqrt t *
       (Real.sqrt t⁻¹ * ‖ζ‖ * normalizedLatticeGaussian Λ t 0) =
@@ -5303,7 +5304,7 @@ theorem dualLattice_sqrt_temperature_le (Λ : Submodule ℤ E) [DiscreteTopology
     _ = Real.exp Real.pi * (Real.sqrt t * Real.exp (-Real.pi)) := by rw [mul_left_comm, he, mul_one]
     _ ≤ Real.exp Real.pi * (‖ζ‖ * normalizedLatticeGaussian Λ t 0) := hh
     _ = _ := by ring
-theorem exists_temperature_bounded_primitive_normal
+theorem ea
     (Λ : Submodule ℤ E) [DiscreteTopology Λ] [IsZLattice ℝ Λ]
     (ξ : E) (hξ : ξ ≠ 0) (hξdual : ξ ∈ euclideanDualLattice Λ)
     {t L : ℝ} (ht : 0 < t) (hL : 0 ≤ L) (hnorm : ‖ξ‖ ≤ Real.sqrt t * L) :
@@ -5314,8 +5315,8 @@ theorem exists_temperature_bounded_primitive_normal
       |(m : ℝ)| ≤ L * (Real.exp Real.pi * normalizedLatticeGaussian Λ t 0) := by
   obtain ⟨m, ζ, w, hm, hsplit, hζ, hζnorm, hint, hwΛ, hw⟩ :=
     exists_primitive_lattice_normal Λ (IsZLattice.span_top (K := ℝ)) ξ hξ
-      ((mem_euclideanDualLattice Λ ξ).mp hξdual)
-  have hζdual := (mem_euclideanDualLattice Λ ζ).mpr hint
+      ((ba Λ ξ).1 hξdual)
+  have hζdual := (ba Λ ζ).2 hint
   have hs := dualLattice_sqrt_temperature_le Λ ζ hζ hζdual ht
   refine ⟨m, ζ, w, hm, hsplit, hζ, hζnorm.trans hnorm, hζdual, hwΛ, hw, hs, ?_⟩
   have hbound : |(m : ℝ)| * ‖ζ‖ ≤
@@ -5326,16 +5327,16 @@ theorem exists_temperature_bounded_primitive_normal
       _ ≤ (‖ζ‖ * (Real.exp Real.pi * normalizedLatticeGaussian Λ t 0)) * L :=
         mul_le_mul_of_nonneg_right hs hL
       _ = _ := by ring
-  nlinarith [norm_pos_iff.mpr hζ]
-end Erdos3
+  nlinarith [norm_pos_iff.2 hζ]
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 theorem hasSum_geometric_natAbs {r : ℝ} (hr : 0 ≤ r) (hr1 : r < 1) :
     HasSum (fun n : ℤ => r ^ n.natAbs) ((1 - r)⁻¹ + r * (1 - r)⁻¹) := by
   have h := hasSum_geometric_of_lt_one hr hr1
@@ -5351,7 +5352,7 @@ theorem integer_geometric_sum_bound {t : ℝ} (ht : 0 < t) :
     (∑' n : ℤ, (Real.exp (-1 / t)) ^ n.natAbs) ≤ 1 + 2 * t := by
   let r := Real.exp (-1 / t)
   have hr : 0 < r := Real.exp_pos _
-  have hr1 : r < 1 := Real.exp_lt_one_iff.mpr (div_neg_of_neg_of_pos (by norm_num) ht)
+  have hr1 : r < 1 := Real.exp_lt_one_iff.2 (div_neg_of_neg_of_pos (by norm_num) ht)
   rw [(hasSum_geometric_natAbs hr.le hr1).tsum_eq]
   have hs : 0 < 1 - r := by linarith
   have he : r * Real.exp (1 / t) = 1 := by
@@ -5364,19 +5365,19 @@ theorem integer_geometric_sum_bound {t : ℝ} (ht : 0 < t) :
     rwa [hl, hu] at h
   have hid : (1 - r)⁻¹ + r * (1 - r)⁻¹ = (1 + r) / (1 - r) := by ring
   rw [hid]
-  apply (div_le_iff₀ hs).mpr
+  apply (div_le_iff₀ hs).2
   nlinarith
 theorem integer_gaussian_le_geometric (n : ℤ) {t : ℝ} (ht : 0 < t) :
     Real.exp (-Real.pi / t * (n : ℝ) ^ 2) ≤ (Real.exp (-1 / t)) ^ n.natAbs := by
   rw [← Real.exp_nat_mul]
-  apply Real.exp_le_exp.mpr
+  apply Real.exp_le_exp.2
   have hn : (n.natAbs : ℝ) ≤ (n.natAbs : ℝ) ^ 2 := by
     exact_mod_cast (show n.natAbs ≤ n.natAbs ^ 2 by simpa only [pow_two] using Nat.le_mul_self n.natAbs)
   have habs : (n.natAbs : ℝ) = |(n : ℝ)| := by simp
   rw [habs, sq_abs] at hn
   have hpi : |(n : ℝ)| ≤ Real.pi * (n : ℝ) ^ 2 := by
     nlinarith [mul_nonneg (show 0 ≤ Real.pi - 1 by linarith [Real.pi_gt_three]) (sq_nonneg (n : ℝ))]
-  have hmul := mul_le_mul_of_nonneg_right hpi (inv_nonneg.mpr ht.le)
+  have hmul := mul_le_mul_of_nonneg_right hpi (inv_nonneg.2 ht.le)
   rw [habs]
   simp only [div_eq_mul_inv] at hmul ⊢
   nlinarith
@@ -5384,49 +5385,49 @@ theorem integer_gaussian_sum_bound {t : ℝ} (ht : 0 < t) (s : Finset ℤ) :
     (∑ n ∈ s, Real.exp (-Real.pi / t * (n : ℝ) ^ 2)) ≤ 1 + 2 * t := by
   have hr0 : 0 ≤ Real.exp (-1 / t) := (Real.exp_pos _).le
   have hr1 : Real.exp (-1 / t) < 1 :=
-    Real.exp_lt_one_iff.mpr (div_neg_of_neg_of_pos (by norm_num) ht)
+    Real.exp_lt_one_iff.2 (div_neg_of_neg_of_pos (by norm_num) ht)
   calc
     _ ≤ ∑ n ∈ s, (Real.exp (-1 / t)) ^ n.natAbs :=
-      Finset.sum_le_sum fun n _ => integer_gaussian_le_geometric n ht
+      sum_le_sum fun n _ => integer_gaussian_le_geometric n ht
     _ ≤ ∑' n : ℤ, (Real.exp (-1 / t)) ^ n.natAbs :=
       (hasSum_geometric_natAbs hr0 hr1).summable.sum_le_tsum s (fun n _ => by positivity)
     _ ≤ _ := integer_geometric_sum_bound ht
-end Erdos3
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 theorem finite_product_mass_bound {ι κ : Type*} [Fintype ι]
     (f : κ → ℝ) (hf : ∀ x, 0 ≤ f x) {B : ℝ}
     (hB : ∀ s : Finset κ, ∑ x ∈ s, f x ≤ B) (s : Finset (ι → κ)) :
     (∑ z ∈ s, ∏ i, f (z i)) ≤ B ^ Fintype.card ι := by
   classical
-  let T := s.biUnion (fun z => Finset.univ.image z)
+  let T := s.biUnion (fun z => univ.image z)
   have hsub : s ⊆ Fintype.piFinset (fun _ : ι => T) := by
     intro z hz
-    apply Fintype.mem_piFinset.mpr
+    apply Fintype.mem_piFinset.2
     intro i
-    exact Finset.mem_biUnion.mpr ⟨z, hz, Finset.mem_image.mpr ⟨i, Finset.mem_univ i, rfl⟩⟩
+    exact mem_biUnion.2 ⟨z, hz, mem_image.2 ⟨i, mem_univ i, rfl⟩⟩
   calc
     _ ≤ ∑ z ∈ Fintype.piFinset (fun _ : ι => T), ∏ i, f (z i) :=
-      Finset.sum_le_sum_of_subset_of_nonneg hsub (fun z _ _ => Finset.prod_nonneg fun i _ => hf (z i))
+      sum_le_sum_of_subset_of_nonneg hsub (fun z _ _ => prod_nonneg fun i _ => hf (z i))
     _ = (∑ x ∈ T, f x) ^ Fintype.card ι := by
-      rw [Finset.sum_prod_piFinset]
-      simp only [Finset.prod_const, Finset.card_univ]
-    _ ≤ _ := pow_le_pow_left₀ (Finset.sum_nonneg fun x _ => hf x) (hB T) _
-end Erdos3
+      rw [sum_prod_piFinset]
+      simp only [prod_const, card_univ]
+    _ ≤ _ := pow_le_pow_left₀ (sum_nonneg fun x _ => hf x) (hB T) _
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 variable (ι : Type*) [Fintype ι]
 theorem standardLatticeGaussian_mass_bound {t : ℝ} (ht : 0 < t) :
     latticeGaussianMass (standardEuclideanLattice ι) t⁻¹ 0 ≤ (1 + 2 * t) ^ Fintype.card ι := by
@@ -5437,30 +5438,30 @@ theorem standardLatticeGaussian_mass_bound {t : ℝ} (ht : 0 < t) :
         ∏ i, Real.exp (-Real.pi / t * (z i : ℝ) ^ 2) := by
     change Real.exp (-Real.pi * t⁻¹ * ‖(0 : EuclideanSpace ℝ ι) -
       (standardEuclideanPoint ι z : EuclideanSpace ℝ ι)‖ ^ 2) = _
-    rw [zero_sub, norm_neg, EuclideanSpace.real_norm_sq_eq, Finset.mul_sum, Real.exp_sum]
+    rw [zero_sub, norm_neg, EuclideanSpace.real_norm_sq_eq, mul_sum, Real.exp_sum]
     simp only [standardEuclideanPoint_apply, div_eq_mul_inv]
   unfold latticeGaussianMass
   rw [← (standardEuclideanEquiv ι).tsum_eq]
   simp_rw [hpoint]
   apply Real.tsum_le_of_sum_le
   · intro z
-    exact Finset.prod_nonneg fun i _ => (Real.exp_pos _).le
+    exact prod_nonneg fun i _ => (Real.exp_pos _).le
   · intro s
     exact finite_product_mass_bound (fun n : ℤ => Real.exp (-Real.pi / t * (n : ℝ) ^ 2))
       (fun _ => (Real.exp_pos _).le) (integer_gaussian_sum_bound ht) s
 theorem standardLatticeGaussian_origin_bound {t : ℝ} (ht : 0 < t) :
     normalizedLatticeGaussian (standardEuclideanLattice ι) t 0 ≤ (1 + 2 * t) ^ Fintype.card ι := by
-  rw [normalizedLatticeGaussian_zero_eq_dual _ ht, standardEuclideanLattice_self_dual]
+  rw [af _ ht, standardEuclideanLattice_self_dual]
   exact standardLatticeGaussian_mass_bound ι ht
-end Erdos3
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
 theorem exists_positive_monomial_index (Λ : Submodule ℤ E) (α : E) (k N : ℕ)
     (n : ℤ) (hn : n ≠ 0) (hnN : |n| ≤ (N : ℤ))
@@ -5485,15 +5486,15 @@ theorem exists_positive_monomial_index (Λ : Submodule ℤ E) (α : E) (k N : �
       omega
     · rw [hqR, neg_eq_neg_one_mul, mul_pow, mul_smul, ← smul_sub, norm_smul]
       simpa only [norm_pow, norm_neg, norm_one, one_pow, one_mul] using happrox
-end Erdos3
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 theorem polynomial_partition_exponent_step (k p w d : ℕ) :
     (p * (d + 1) ^ (2 * k)) * ((k + 3) * w * (d + 1) ^ 2 + 1) ≤
       (p * ((k + 3) * w + 1)) * (d + 1) ^ (2 * (k + 1)) := by
@@ -5515,26 +5516,26 @@ theorem polynomial_partition_error_step (k : ℕ) {L : ℝ} (hL : 0 ≤ L)
   calc
     _ ≤ L / H + (k : ℝ) * L / H := add_le_add h le_rfl
     _ = _ := by push_cast; ring
-end Erdos3
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 theorem exists_schmidt_shorter_interval {K : ℝ} (hK : 0 < K) (N : ℕ)
     (hN : 2 * K ≤ N) :
     ∃ H : ℕ, 0 < H ∧ K * H ≤ N ∧ (N : ℝ) ≤ 2 * K * H := by
   let H := ⌊(N : ℝ) / K⌋₊
-  have hquot : 2 ≤ (N : ℝ) / K := (le_div_iff₀ hK).mpr (by nlinarith)
-  have hH : 1 ≤ H := (Nat.le_floor_iff (by positivity)).mpr (by norm_num; linarith)
+  have hquot : 2 ≤ (N : ℝ) / K := (le_div_iff₀ hK).2 (by nlinarith)
+  have hH : 1 ≤ H := (Nat.le_floor_iff (by positivity)).2 (by norm_num; linarith)
   have hupper : K * (H : ℝ) ≤ N := by
     have h := Nat.floor_le (show 0 ≤ (N : ℝ) / K by positivity)
-    simpa only [mul_comm] using (le_div_iff₀ hK).mp h
+    simpa only [mul_comm] using (le_div_iff₀ hK).1 h
   have hlower : (N : ℝ) < K * ((H : ℝ) + 1) := by
-    exact (div_lt_iff₀ hK).mp (Nat.lt_floor_add_one ((N : ℝ) / K)) |>.trans_eq (by ring)
+    exact (div_lt_iff₀ hK).1 (Nat.lt_floor_add_one ((N : ℝ) / K)) |>.trans_eq (by ring)
   refine ⟨H, by omega, hupper, ?_⟩
   have hHR : (1 : ℝ) ≤ H := by exact_mod_cast hH
   nlinarith
@@ -5550,23 +5551,23 @@ theorem schmidt_monomial_interval_budget (j : ℕ) {H N Q B S ε : ℝ}
     rw [mul_pow, pow_succ H]
     ring
   rw [hid]
-  apply (div_le_iff₀ (pow_pos hN _)).mpr
+  apply (div_le_iff₀ (pow_pos hN _)).2
   calc
     _ ≤ N ^ j * (ε * N) := hmul
     _ = ε * N ^ (j + 1) := by rw [pow_succ]; ring
-end Erdos3
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 noncomputable def schmidtStepFactor (C e d : ℕ) (A : ℝ) : ℝ :=
   1 + (C : ℝ) * (8 * A) ^ e * (Real.exp Real.pi * A) *
     (schmidtRadiusFactor d A + (d : ℝ) + 1)
-theorem schmidtStepFactor_bounds (C e d : ℕ) {A : ℝ} (hA : 1 ≤ A) :
+theorem di (C e d : ℕ) {A : ℝ} (hA : 1 ≤ A) :
     1 ≤ schmidtStepFactor C e d A ∧
     (C : ℝ) * (8 * A) ^ e ≤ schmidtStepFactor C e d A ∧
     (C : ℝ) * (8 * A) ^ e * (schmidtRadiusFactor d A * (Real.exp Real.pi * A)) ≤
@@ -5597,23 +5598,23 @@ theorem schmidtStepFactor_bounds (C e d : ℕ) {A : ℝ} (hA : 1 ≤ A) :
         le_mul_of_one_le_right hBS hL
       _ ≤ schmidtStepFactor C e d A := by nlinarith [hQ]
   · rw [inv_mul_eq_div]
-    apply (le_div_iff₀ hR).mpr
+    apply (le_div_iff₀ hR).2
     unfold schmidtStepFactor
     nlinarith [mul_nonneg hBS (by linarith : 0 ≤ schmidtRadiusFactor d A)]
 theorem schmidt_step_epsilon_bounds (d : ℕ) :
     0 < ((d : ℝ) + 1)⁻¹ ∧ ((d : ℝ) + 1)⁻¹ ≤ 1 := by
   have hd : (1 : ℝ) ≤ (d : ℝ) + 1 := by have := Nat.cast_nonneg (α := ℝ) d; linarith
-  exact ⟨inv_pos.mpr (by positivity), inv_le_one_of_one_le₀ hd⟩
+  exact ⟨inv_pos.2 (by positivity), inv_le_one_of_one_le₀ hd⟩
 theorem schmidt_step_epsilon_budget {r d : ℕ} (hr : r ≤ d) :
     (r : ℝ) * ((d : ℝ) + 1)⁻¹ ≤ 1 := by
   rw [← div_eq_mul_inv]
-  apply (div_le_iff₀ (by positivity : 0 < (d : ℝ) + 1)).mpr
+  apply (div_le_iff₀ (by positivity : 0 < (d : ℝ) + 1)).2
   have hr' : (r : ℝ) ≤ d := by exact_mod_cast hr
   linarith
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 theorem schmidtRadiusFactor_mono {d D : ℕ} {A U : ℝ} (hd : d ≤ D)
     (hA : 0 < A) (hAU : A ≤ U) :
     schmidtRadiusFactor d A ≤ schmidtRadiusFactor D U := by
@@ -5626,7 +5627,7 @@ theorem schmidtStepFactor_mono (C e : ℕ) {d D : ℕ} {A U : ℝ} (hd : d ≤ D
     schmidtStepFactor C e d A ≤ schmidtStepFactor C e D U := by
   have hA0 : 0 ≤ A := by linarith
   have hU0 : 0 ≤ U := hA0.trans hAU
-  have hL0 := (schmidtRadiusFactor_pos d hA).le
+  have hL0 := (br d hA).le
   have hL := schmidtRadiusFactor_mono hd (by linarith : 0 < A) hAU
   have hd' : (d : ℝ) ≤ D := by exact_mod_cast hd
   have hB := pow_le_pow_left₀ (by positivity : 0 ≤ 8 * A)
@@ -5638,15 +5639,15 @@ theorem schmidtStepFactor_mono (C e : ℕ) {d D : ℕ} {A U : ℝ} (hd : d ≤ D
       schmidtRadiusFactor D U + (D : ℝ) + 1 := by linarith
   unfold schmidtStepFactor
   exact add_le_add_right (mul_le_mul hBS hlast (by positivity) (by positivity)) 1
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 noncomputable def schmidtMassMultiplier (d : ℕ) (A : ℝ) : ℝ :=
   Real.exp 10 * ((d : ℝ) + Real.log A + 1) ^ 2
 noncomputable def schmidtMassCeiling (d : ℕ) (A : ℝ) : ℝ :=
   A * (schmidtMassMultiplier d A) ^ d
-theorem schmidtMassMultiplier_ge_one (d : ℕ) {A : ℝ} (hA : 1 ≤ A) :
+theorem bn (d : ℕ) {A : ℝ} (hA : 1 ≤ A) :
     1 ≤ schmidtMassMultiplier d A := by
   have hZ : 1 ≤ (d : ℝ) + Real.log A + 1 := by
     have := Real.log_nonneg hA
@@ -5658,7 +5659,7 @@ theorem schmidtMassMultiplier_ge_one (d : ℕ) {A : ℝ} (hA : 1 ≤ A) :
   nlinarith
 theorem schmidtMassCeiling_ge (d : ℕ) {A : ℝ} (hA : 1 ≤ A) :
     A ≤ schmidtMassCeiling d A :=
-  le_mul_of_one_le_right (by linarith) (one_le_pow₀ (schmidtMassMultiplier_ge_one d hA))
+  le_mul_of_one_le_right (by linarith) (one_le_pow₀ (bn d hA))
 theorem schmidtMassBudget_closes (d : ℕ) {A : ℝ} (hA : 1 ≤ A) :
     Real.exp 1 * schmidtRadiusFactor d (schmidtMassCeiling d A) ≤
       schmidtMassMultiplier d A := by
@@ -5677,7 +5678,7 @@ theorem schmidtMassBudget_closes (d : ℕ) {A : ℝ} (hA : 1 ≤ A) :
     have h := mul_le_mul hDZ (Real.log_le_self hZpos.le) (Real.log_nonneg hZ) hZpos.le
     nlinarith
   have hMpos : 0 < schmidtMassMultiplier d A := by
-    have := schmidtMassMultiplier_ge_one d hA
+    have := bn d hA
     linarith
   have hlogM : Real.log (schmidtMassMultiplier d A) = 10 + 2 * Real.log Z := by
     change Real.log (Real.exp 10 * Z ^ 2) = _
@@ -5703,10 +5704,10 @@ theorem schmidtMassBudget_closes (d : ℕ) {A : ℝ} (hA : 1 ≤ A) :
     _ ≤ Real.exp 1 * (52 * Z ^ 2) := mul_le_mul_of_nonneg_left hLU (Real.exp_pos _).le
     _ ≤ Real.exp 10 * Z ^ 2 := by nlinarith [mul_le_mul_of_nonneg_right he (sq_nonneg Z)]
     _ = _ := rfl
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 noncomputable def schmidtDegreeConstant (C e : ℕ) : ℝ :=
   (10 + 8 * Real.exp (4 * Real.pi + 1)) *
     (1 + 2 * Real.exp Real.pi * (C : ℝ) * (8 : ℝ) ^ e)
@@ -5720,7 +5721,7 @@ theorem schmidt_uniform_cost_bounds (C e d : ℕ) {U M : ℝ}
   have hb : 0 ≤ b := by dsimp [b]; positivity
   have hU0 : 0 ≤ U := by linarith
   have hM0 : 0 ≤ M := by linarith
-  have hL0 := (schmidtRadiusFactor_pos d hU).le
+  have hL0 := (br d hU).le
   have he1 : 1 ≤ Real.exp (1 : ℝ) := by linarith [Real.add_one_le_exp (1 : ℝ)]
   have hL : schmidtRadiusFactor d U ≤ M := by nlinarith
   have hd : (d : ℝ) + 1 ≤ schmidtRadiusFactor d U := by
@@ -5751,15 +5752,15 @@ theorem schmidt_uniform_cost_bounds (C e d : ℕ) {U M : ℝ}
   have hVlarge : 5 * X ≤ (10 + 8 * Real.exp (4 * Real.pi + 1)) * (X * M) := by
     nlinarith [mul_nonneg (Real.exp_pos (4 * Real.pi + 1)).le hXM0]
   refine ⟨by linarith, by linarith, ?_⟩
-  have hK0 := (schmidtStepFactor_bounds C e d hU).1.trans' (by norm_num : (0 : ℝ) ≤ 1)
+  have hK0 := (di C e d hU).1.trans' (by norm_num : (0 : ℝ) ≤ 1)
   have hLK := mul_le_mul hL hK hK0 hM0
   have hscaled := mul_le_mul_of_nonneg_left hLK
     (show 0 ≤ 2 * Real.exp (4 * Real.pi + 1) by positivity)
   nlinarith [mul_nonneg (Real.exp_pos (4 * Real.pi + 1)).le hXM0]
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
 theorem schmidt_primitive_dilation_room (α ξ ζ : E) (m p : ℤ) (q j H N : ℕ)
     (hξ : ξ = (m : ℝ) • ζ) (hζ : ζ ≠ 0) (hN : 0 < N)
@@ -5769,20 +5770,20 @@ theorem schmidt_primitive_dilation_room (α ξ ζ : E) (m p : ℤ) (q j H N : �
     (happrox : |(q : ℝ) * inner ℝ ξ α - p| ≤ B / (2 * (N : ℝ) + 1) ^ (j + 1))
     (hHQ : (H : ℝ) * Q ≤ N) (hHBS : (H : ℝ) * B * S ≤ ε * N) :
     Real.sqrt t * ((H : ℝ) ^ (j + 1) *
-      (CircleFourier.integerDistance
+      (CircleFourier.al
         ((inner ℝ ζ ((((q : ℤ) * m : ℤ) : ℝ) ^ (j + 1) • α) : ℝ) : CircleFourier.Circle) /
         ‖ζ‖)) ≤ ε := by
   have hNR : (0 : ℝ) < N := by exact_mod_cast hN
-  have hnorm : 0 < ‖ζ‖ := norm_pos_iff.mpr hζ
+  have hnorm : 0 < ‖ζ‖ := norm_pos_iff.2 hζ
   have happrox' : |(q : ℝ) * inner ℝ ξ α - p| ≤ B / (N : ℝ) ^ (j + 1) := by
     apply happrox.trans
     exact div_le_div_of_nonneg_left hB (pow_pos hNR _) (pow_le_pow_left₀ hNR.le (by linarith) _)
   have herr := primitiveNormal_dilation_error α ξ ζ m p q j hξ happrox'
-  have hs' : Real.sqrt t / ‖ζ‖ ≤ S := (div_le_iff₀ hnorm).mpr (by nlinarith [hs])
+  have hs' : Real.sqrt t / ‖ζ‖ ≤ S := (div_le_iff₀ hnorm).2 (by nlinarith [hs])
   have hpow := pow_le_pow_left₀ (abs_nonneg (((q : ℤ) * m : ℤ) : ℝ)) ha j
   have herr' := herr.trans (mul_le_mul_of_nonneg_right hpow (div_nonneg hB (pow_nonneg hNR.le _)))
   calc
-    _ = ((H : ℝ) ^ (j + 1) * CircleFourier.integerDistance
+    _ = ((H : ℝ) ^ (j + 1) * CircleFourier.al
         ((inner ℝ ζ ((((q : ℤ) * m : ℤ) : ℝ) ^ (j + 1) • α) : ℝ) : CircleFourier.Circle)) *
         (Real.sqrt t / ‖ζ‖) := by ring
     _ ≤ ((H : ℝ) ^ (j + 1) * (Q ^ j * (B / (N : ℝ) ^ (j + 1)))) * S := by
@@ -5825,12 +5826,12 @@ theorem exists_schmidt_dilated_mean_transfer
       _ ≤ N := by nlinarith [hHQ]
   have hdilate := latticeGaussianMean_dilation_loss Λ t (j + 1) α ((q : ℤ) * m) ha0 H N
     hsize hK hlength
-  have hspos : 0 < Real.sqrt t := Real.sqrt_pos.mpr ht
-  have hmean0 := latticeGaussianMean_nonneg Λ t (j + 1) α N
-  have hmass0 := normalizedLatticeGaussian_nonneg Λ t 0
+  have hspos : 0 < Real.sqrt t := Real.sqrt_pos.2 ht
+  have hmean0 := bg Λ t (j + 1) α N
+  have hmass0 := ak Λ t 0
   have hnorm' := mul_le_mul_of_nonneg_left hnorm (Real.exp_pos 1).le
   have hmean' := hmean.trans (mul_le_mul hnorm' hdilate
-    (latticeGaussianMean_nonneg Λ t (j + 1) _ H) (by positivity))
+    (bg Λ t (j + 1) _ H) (by positivity))
   have hmass' := hmass.trans (mul_le_mul_of_nonneg_right hnorm' hmass0)
   refine ⟨β, ?_, ?_⟩
   · have hh := mul_le_mul_of_nonneg_left hmean' (Real.exp_pos (4 * Real.pi)).le
@@ -5852,19 +5853,19 @@ theorem exists_schmidt_dilated_mean_transfer
         Real.sqrt t * ((2 * Real.exp (4 * Real.pi + 1) * L * K) *
           latticeGaussianMean Λ t (j + 1) α N) := by rw [← he']; ring
     rw [hright] at hh
-    exact (mul_le_mul_iff_right₀ hspos).mp hh
+    exact (mul_le_mul_iff_right₀ hspos).1 hh
   · have hright : Real.exp 1 * (Real.sqrt t * L) * normalizedLatticeGaussian Λ t 0 =
         Real.sqrt t * (Real.exp 1 * L * normalizedLatticeGaussian Λ t 0) := by ring
     rw [hright] at hmass'
-    exact (mul_le_mul_iff_right₀ hspos).mp hmass'
-end Erdos3
+    exact (mul_le_mul_iff_right₀ hspos).1 hmass'
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
     [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
-theorem PolynomialIntervalPowerBound.dimension_reduction {j C e : ℕ}
-    (hW : PolynomialIntervalPowerBound (j + 1) C e)
+theorem ab.dimension_reduction {j C e : ℕ}
+    (hW : ab (j + 1) C e)
     (Λ : Submodule ℤ E) [DiscreteTopology Λ] [IsZLattice ℝ Λ]
     {t : ℝ} (ht : 0 < t) (α : E) (N : ℕ)
     (hN : 2 * schmidtStepFactor C e (Module.finrank ℝ E) (normalizedLatticeGaussian Λ t 0) ≤ N)
@@ -5891,12 +5892,12 @@ theorem PolynomialIntervalPowerBound.dimension_reduction {j C e : ℕ}
   let ε := ((d : ℝ) + 1)⁻¹
   let B := (C : ℝ) * (8 * A) ^ e
   let S := Real.exp Real.pi * A
-  have hA : 1 ≤ A := normalizedLatticeGaussian_origin_ge_one Λ ht
+  have hA : 1 ≤ A := ah Λ ht
   have hA0 : 0 ≤ A := by linarith
-  have hL : 0 < L := schmidtRadiusFactor_pos d hA
+  have hL : 0 < L := br d hA
   have hB : 0 ≤ B := by dsimp [B]; positivity
   have hS : 0 ≤ S := by dsimp [S]; positivity
-  obtain ⟨hK, hBK, hQK, hSK⟩ := schmidtStepFactor_bounds C e d hA
+  obtain ⟨hK, hBK, hQK, hSK⟩ := di C e d hA
   change 1 ≤ K at hK
   change B ≤ K at hBK
   change B * (L * S) ≤ K at hQK
@@ -5910,7 +5911,7 @@ theorem PolynomialIntervalPowerBound.dimension_reduction {j C e : ℕ}
   obtain ⟨ξ, hξdual, hξ, hξnorm, q, hq, hqB, p, hp⟩ :=
     hW.short_dual_vector Λ ht α N hsize hsmall
   obtain ⟨m, ζ, w, hm, hsplit, hζ, hζnorm, hζdual, hwΛ, hw, hs, hmLS⟩ :=
-    exists_temperature_bounded_primitive_normal Λ ξ hξ hξdual ht hL.le hξnorm
+    ea Λ ξ hξ hξdual ht hL.le hξnorm
   change Real.sqrt t ≤ ‖ζ‖ * S at hs
   change |(m : ℝ)| ≤ L * S at hmLS
   have hqB' : (q : ℝ) ≤ B := hqB
@@ -5930,25 +5931,25 @@ theorem PolynomialIntervalPowerBound.dimension_reduction {j C e : ℕ}
     hyperplane_finrank (normalFunctional ζ) w hw
   have hbudget : (Module.finrank ℝ (normalFunctional ζ).ker : ℝ) * ε ≤ 1 :=
     schmidt_step_epsilon_budget (by omega : Module.finrank ℝ (normalFunctional ζ).ker ≤ d)
-  have hΓ := latticeHyperplane_isZLattice Λ (normalFunctional ζ)
-    ((mem_euclideanDualLattice Λ ζ).mp hζdual) w hwΛ hw
+  have hΓ := cl Λ (normalFunctional ζ)
+    ((ba Λ ζ).1 hζdual) w hwΛ hw
   obtain ⟨β, hmean, hmass⟩ := exists_schmidt_dilated_mean_transfer Λ α ξ ζ w m p q j H N
     hm hq hsplit hζ hζdual hwΛ hw hNpos ht (by positivity) hB hS hL.le
     hε.le hεone hbudget hs hζnorm ha hp hHQ hHBS hK hNH
   exact ⟨ζ, H, β, hζ, hζdual, hΓ, hdim, hH, hHN, hNH, hmean, hmass⟩
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
-theorem one_le_power_mul_of_one_le_mul {V F : ℝ} (hV : 1 ≤ V) (hF : 0 ≤ F)
+namespace Zz
+theorem dv {V F : ℝ} (hV : 1 ≤ V) (hF : 0 ≤ F)
     (h : 1 ≤ V * F) (d : ℕ) : 1 ≤ V ^ (d + 1) * F := by
   calc
     1 ≤ V * F := h
     _ ≤ V ^ d * (V * F) :=
       le_mul_of_one_le_left (mul_nonneg (by linarith) hF) (one_le_pow₀ hV)
     _ = V ^ (d + 1) * F := by rw [pow_succ]; ring
-theorem PolynomialIntervalPowerBound.gaussian_mean_iteration
-    {j C e D : ℕ} (hW : PolynomialIntervalPowerBound (j + 1) C e)
+theorem ab.gaussian_mean_iteration
+    {j C e D : ℕ} (hW : ab (j + 1) C e)
     {M U V : ℝ} (hM : 1 ≤ M) (hU : 1 ≤ U)
     (hLM : Real.exp 1 * schmidtRadiusFactor D U ≤ M)
     (hV : 2 ≤ V) (hKV : 4 * schmidtStepFactor C e D U + 1 ≤ V)
@@ -5971,14 +5972,14 @@ theorem PolynomialIntervalPowerBound.gaussian_mean_iteration
     simpa using hVone
   | succ d ih =>
     intro E _ _ _ _ _ Λ _ _ t ht α N hdim hd hmass
-    have hA := normalizedLatticeGaussian_origin_ge_one Λ ht
+    have hA := ah Λ ht
     have hA0 : 0 ≤ normalizedLatticeGaussian Λ t 0 := by linarith
     have hAU : normalizedLatticeGaussian Λ t 0 ≤ U := by
       exact (le_mul_of_one_le_right hA0 (one_le_pow₀ hM)).trans hmass
     have hdimD : Module.finrank ℝ E ≤ D := by omega
     have hL := schmidtRadiusFactor_mono hdimD (by linarith : 0 < normalizedLatticeGaussian Λ t 0) hAU
     have hK := schmidtStepFactor_mono C e hdimD hA hAU
-    have hF0 := latticeGaussianMean_nonneg Λ t (j + 1) α N
+    have hF0 := bg Λ t (j + 1) α N
     by_cases hsmall : latticeGaussianMean Λ t (j + 1) α N < 1 / 2
     · by_cases hN : 2 * schmidtStepFactor C e (Module.finrank ℝ E)
           (normalizedLatticeGaussian Λ t 0) ≤ (N : ℝ)
@@ -6007,8 +6008,8 @@ theorem PolynomialIntervalPowerBound.gaussian_mean_iteration
           apply mul_le_mul
           · exact mul_le_mul_of_nonneg_left hL (by positivity)
           · exact hK
-          · exact (schmidtStepFactor_bounds C e (Module.finrank ℝ E) hA).1.trans' (by norm_num)
-          · have := (schmidtRadiusFactor_pos D hU).le; positivity
+          · exact (di C e (Module.finrank ℝ E) hA).1.trans' (by norm_num)
+          · have := (br D hU).le; positivity
         have hmeanV := hmean.trans (mul_le_mul_of_nonneg_right hT hF0)
         calc
           1 ≤ V ^ (d + 1) * latticeGaussianMean (latticeHyperplane Λ (normalFunctional ζ))
@@ -6019,17 +6020,17 @@ theorem PolynomialIntervalPowerBound.gaussian_mean_iteration
       · have hzero := hA.trans (latticeGaussianMean_zero_term Λ t j N α)
         have hNV : 2 * (N : ℝ) + 1 ≤ V := by linarith
         have hVF := hzero.trans (mul_le_mul_of_nonneg_right hNV hF0)
-        exact one_le_power_mul_of_one_le_mul hVone hF0 hVF (d + 1)
+        exact dv hVone hF0 hVF (d + 1)
     · have hVF : 1 ≤ V * latticeGaussianMean Λ t (j + 1) α N := by nlinarith
-      exact one_le_power_mul_of_one_le_mul hVone hF0 hVF (d + 1)
-end Erdos3
+      exact dv hVone hF0 hVF (d + 1)
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
     [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
-theorem PolynomialIntervalPowerBound.gaussian_mean_lower_bound {j C e : ℕ}
-    (hW : PolynomialIntervalPowerBound (j + 1) C e)
+theorem ab.gaussian_mean_lower_bound {j C e : ℕ}
+    (hW : ab (j + 1) C e)
     (Λ : Submodule ℤ E) [DiscreteTopology Λ] [IsZLattice ℝ Λ]
     {t : ℝ} (ht : 0 < t) (α : E) (N : ℕ) :
     let A := normalizedLatticeGaussian Λ t 0
@@ -6041,8 +6042,8 @@ theorem PolynomialIntervalPowerBound.gaussian_mean_lower_bound {j C e : ℕ}
   let d := Module.finrank ℝ E
   let M := schmidtMassMultiplier d A
   let U := schmidtMassCeiling d A
-  have hA : 1 ≤ A := normalizedLatticeGaussian_origin_ge_one Λ ht
-  have hM : 1 ≤ M := schmidtMassMultiplier_ge_one d hA
+  have hA : 1 ≤ A := ah Λ ht
+  have hM : 1 ≤ M := bn d hA
   have hU : 1 ≤ U := hA.trans (schmidtMassCeiling_ge d hA)
   have hLM := schmidtMassBudget_closes d hA
   obtain ⟨hV, hKV, hTV⟩ := schmidt_uniform_cost_bounds C e d hU hM hLM
@@ -6054,24 +6055,24 @@ theorem PolynomialIntervalPowerBound.gaussian_mean_lower_bound {j C e : ℕ}
     ring
   rw [hid] at h
   exact h
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 noncomputable def schmidtMeanDenominator (C e d : ℕ) (A : ℝ) : ℝ :=
   (schmidtDegreeConstant C e * A ^ (e + 1) *
     (schmidtMassMultiplier d A) ^ (d * (e + 1) + 2)) ^ (d + 1)
-theorem schmidtMeanDenominator_pos (C e d : ℕ) {A : ℝ} (hA : 1 ≤ A) :
+theorem cr (C e d : ℕ) {A : ℝ} (hA : 1 ≤ A) :
     0 < schmidtMeanDenominator C e d A := by
   have hApos : 0 < A := by linarith
   have hMpos : 0 < schmidtMassMultiplier d A := by
-    have := schmidtMassMultiplier_ge_one d hA
+    have := bn d hA
     linarith
   unfold schmidtMeanDenominator schmidtDegreeConstant
   positivity
 variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
     [FiniteDimensional ℝ E] [MeasurableSpace E] [BorelSpace E]
-theorem exists_positive_lattice_approx_of_gaussian_mean
+theorem dh
     (Λ : Submodule ℤ E) [DiscreteTopology Λ] [IsZLattice ℝ Λ]
     (α : E) (j N : ℕ) {t R D : ℝ} (ht : 0 < t) (hR : 0 ≤ R) (hD : 0 < D)
     (hmean : 1 ≤ D * latticeGaussianMean Λ t (j + 1) α N)
@@ -6082,14 +6083,14 @@ theorem exists_positive_lattice_approx_of_gaussian_mean
   obtain ⟨n, hn, hnN, hscore⟩ := exists_nonzero_index_of_gaussian_mean Λ t α j N hD
     (show 0 ≤ Real.exp (-Real.pi * t * R ^ 2 / 2) *
       (2 : ℝ) ^ Module.finrank ℝ E * normalizedLatticeGaussian Λ t 0 from
-      mul_nonneg (by positivity) (normalizedLatticeGaussian_nonneg Λ t 0)) hmean hlength htail
+      mul_nonneg (by positivity) (ak Λ t 0)) hmean hlength htail
   have hnear : ∃ m : Λ, ‖(n : ℝ) ^ (j + 1) • α - (m : E)‖ < R := by
     by_contra! hfar
     exact (normalizedLatticeGaussian_le_of_far Λ ht hR _ hfar).not_gt hscore
   obtain ⟨m, hm⟩ := hnear
   exact exists_positive_monomial_index Λ α (j + 1) N n hn hnN (m : E) m.property hm
-theorem PolynomialIntervalPowerBound.lattice_recurrence {j C e : ℕ}
-    (hW : PolynomialIntervalPowerBound (j + 1) C e)
+theorem ab.lattice_recurrence {j C e : ℕ}
+    (hW : ab (j + 1) C e)
     (Λ : Submodule ℤ E) [DiscreteTopology Λ] [IsZLattice ℝ Λ]
     (α : E) (N : ℕ) {t R : ℝ} (ht : 0 < t) (hR : 0 ≤ R)
     (hlength : 2 * schmidtMeanDenominator C e (Module.finrank ℝ E) (normalizedLatticeGaussian Λ t 0) *
@@ -6098,14 +6099,14 @@ theorem PolynomialIntervalPowerBound.lattice_recurrence {j C e : ℕ}
       (Real.exp (-Real.pi * t * R ^ 2 / 2) * (2 : ℝ) ^ Module.finrank ℝ E *
         normalizedLatticeGaussian Λ t 0) < 1) :
     ∃ q : ℕ, 0 < q ∧ q ≤ N ∧ ∃ v ∈ Λ, ‖(q : ℝ) ^ (j + 1) • α - v‖ < R := by
-  exact exists_positive_lattice_approx_of_gaussian_mean Λ α j N ht hR
-    (schmidtMeanDenominator_pos C e _ (normalizedLatticeGaussian_origin_ge_one Λ ht))
+  exact dh Λ α j N ht hR
+    (cr C e _ (ah Λ ht))
     (hW.gaussian_mean_lower_bound Λ ht α N) hlength htail
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
-def schmidtRecurrenceExponent (e : ℕ) : ℕ := 15 * (e + 1) + 23
+namespace Zz
+def ad (e : ℕ) : ℕ := 15 * (e + 1) + 23
 theorem schmidt_recurrence_mass_bounds (d : ℕ) {A X : ℝ}
     (hX : 2 ≤ X) (hd : (d : ℝ) + 1 ≤ X) (hconst : 121 * Real.exp 10 ≤ X)
     (hA : 1 ≤ A) (hAU : A ≤ (1 + 2 * X ^ 8) ^ d) :
@@ -6149,7 +6150,7 @@ theorem schmidt_recurrence_denominator_bound (C e d : ℕ) {A X : ℝ}
     (hX : 2 ≤ X) (hA : 1 ≤ A) (hc : schmidtDegreeConstant C e ≤ X)
     (hAX : A ≤ X ^ (10 * d)) (hMX : schmidtMassMultiplier d A ≤ X ^ 5) :
     2 * schmidtMeanDenominator C e d A * (2 : ℝ) ^ d * A ≤
-      X ^ (schmidtRecurrenceExponent e * (d + 1) ^ 2) := by
+      X ^ (ad e * (d + 1) ^ 2) := by
   have hX0 : 0 ≤ X := by linarith
   have hX1 : 1 ≤ X := by linarith
   have hA0 : 0 ≤ A := by linarith
@@ -6170,7 +6171,7 @@ theorem schmidt_recurrence_denominator_bound (C e d : ℕ) {A X : ℝ}
   have hD := pow_le_pow_left₀ (by positivity) hinner (d + 1)
   change schmidtMeanDenominator C e d A ≤ (X ^ (15 * d * (e + 1) + 11)) ^ (d + 1) at hD
   rw [← pow_mul] at hD
-  have hD0 := (schmidtMeanDenominator_pos C e d hA).le
+  have hD0 := (cr C e d hA).le
   have htwo := pow_le_pow_left₀ (by norm_num : (0 : ℝ) ≤ 2) hX d
   have htotal := mul_le_mul (mul_le_mul (mul_le_mul hX hD hD0 hX0) htwo
     (by positivity) (by positivity)) hAX hA0 (by positivity)
@@ -6180,12 +6181,12 @@ theorem schmidt_recurrence_denominator_bound (C e d : ℕ) {A X : ℝ}
       rw [← pow_succ', ← pow_add, ← pow_add]
     _ ≤ _ := by
       apply pow_le_pow_right₀ hX1
-      unfold schmidtRecurrenceExponent
+      unfold ad
       nlinarith
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 theorem monomial_recurrence_tail_budget (p d : ℕ) {X R : ℝ}
     (hX : 2 ≤ X) (hd : (d : ℝ) + 1 ≤ X) (hp : (p : ℝ) ≤ X)
     (hXR : 1 ≤ X * R) :
@@ -6206,7 +6207,7 @@ theorem monomial_recurrence_tail_budget (p d : ℕ) {X R : ℝ}
     calc
       _ = Real.exp (((p * (d + 1) ^ 2 : ℕ) : ℝ) * Real.log X) := by
         rw [Real.exp_nat_mul, Real.exp_log hXpos]
-      _ ≤ _ := Real.exp_le_exp.mpr hexponent
+      _ ≤ _ := Real.exp_le_exp.2 hexponent
   have hXR2 : 1 ≤ (X * R) ^ 2 := one_le_pow₀ hXR
   have henergy : X ^ 6 ≤ X ^ 8 * R ^ 2 := by
     have h := mul_le_mul_of_nonneg_left hXR2 (pow_nonneg hX0 6)
@@ -6224,18 +6225,18 @@ theorem monomial_recurrence_tail_budget (p d : ℕ) {X R : ℝ}
     _ ≤ Real.exp (X ^ 4) * Real.exp (-Real.pi * X ^ 8 * R ^ 2 / 2) :=
       mul_le_mul_of_nonneg_right hpower (Real.exp_pos _).le
     _ = Real.exp (X ^ 4 + (-Real.pi * X ^ 8 * R ^ 2 / 2)) := (Real.exp_add _ _).symm
-    _ < 1 := Real.exp_lt_one_iff.mpr hnegative
+    _ < 1 := Real.exp_lt_one_iff.2 hnegative
 theorem schmidt_recurrence_numeric_conditions (C e d N : ℕ) {A X R : ℝ}
-    (hX : 2 ≤ X) (hd : (d : ℝ) + 1 ≤ X) (hp : (schmidtRecurrenceExponent e : ℝ) ≤ X)
+    (hX : 2 ≤ X) (hd : (d : ℝ) + 1 ≤ X) (hp : (ad e : ℝ) ≤ X)
     (hconst : 121 * Real.exp 10 ≤ X) (hc : schmidtDegreeConstant C e ≤ X)
     (hXR : 1 ≤ X * R) (hA : 1 ≤ A) (hAU : A ≤ (1 + 2 * X ^ 8) ^ d)
-    (hN : X ^ (schmidtRecurrenceExponent e * (d + 1) ^ 2) ≤ N) :
+    (hN : X ^ (ad e * (d + 1) ^ 2) ≤ N) :
     2 * schmidtMeanDenominator C e d A * A < 2 * (N : ℝ) + 1 ∧
       2 * schmidtMeanDenominator C e d A *
         (Real.exp (-Real.pi * X ^ 8 * R ^ 2 / 2) * (2 : ℝ) ^ d * A) < 1 := by
   obtain ⟨hAX, hMX⟩ := schmidt_recurrence_mass_bounds d hX hd hconst hA hAU
   have hbound := schmidt_recurrence_denominator_bound C e d hX hA hc hAX hMX
-  have hD0 := (schmidtMeanDenominator_pos C e d hA).le
+  have hD0 := (cr C e d hA).le
   have hA0 : 0 ≤ A := by linarith
   constructor
   · have htwo : 1 ≤ (2 : ℝ) ^ d := one_le_pow₀ (by norm_num)
@@ -6243,20 +6244,20 @@ theorem schmidt_recurrence_numeric_conditions (C e d N : ℕ) {A X R : ℝ}
     nlinarith [Nat.cast_nonneg (α := ℝ) N]
   · have hmul := mul_le_mul_of_nonneg_right hbound
       (Real.exp_pos (-Real.pi * X ^ 8 * R ^ 2 / 2)).le
-    have htail := monomial_recurrence_tail_budget (schmidtRecurrenceExponent e) d hX hd hp hXR
+    have htail := monomial_recurrence_tail_budget (ad e) d hX hd hp hXR
     nlinarith
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 noncomputable def schmidtRecurrenceBase (C e : ℕ) : ℝ :=
-  2 + 121 * Real.exp 10 + schmidtDegreeConstant C e + schmidtRecurrenceExponent e
-theorem schmidtRecurrenceBase_bounds (C e : ℕ) :
+  2 + 121 * Real.exp 10 + schmidtDegreeConstant C e + ad e
+theorem ck (C e : ℕ) :
     2 ≤ schmidtRecurrenceBase C e ∧ 121 * Real.exp 10 ≤ schmidtRecurrenceBase C e ∧
       schmidtDegreeConstant C e ≤ schmidtRecurrenceBase C e ∧
-      (schmidtRecurrenceExponent e : ℝ) ≤ schmidtRecurrenceBase C e := by
+      (ad e : ℝ) ≤ schmidtRecurrenceBase C e := by
   have hc : 0 ≤ schmidtDegreeConstant C e := by unfold schmidtDegreeConstant; positivity
-  have hp : (0 : ℝ) ≤ schmidtRecurrenceExponent e := Nat.cast_nonneg _
+  have hp : (0 : ℝ) ≤ ad e := Nat.cast_nonneg _
   have he := (Real.exp_pos (10 : ℝ)).le
   unfold schmidtRecurrenceBase
   constructor
@@ -6264,25 +6265,25 @@ theorem schmidtRecurrenceBase_bounds (C e : ℕ) :
   constructor
   · linarith
   constructor <;> linarith
-theorem PolynomialIntervalPowerBound.simultaneous_monomial_recurrence_at_scale
-    {j C e : ℕ} (hW : PolynomialIntervalPowerBound (j + 1) C e)
+theorem ab.simultaneous_monomial_recurrence_at_scale
+    {j C e : ℕ} (hW : ab (j + 1) C e)
     {ι : Type*} [Fintype ι] (α : ι → ℝ) (N : ℕ) {X R : ℝ}
     (hX : schmidtRecurrenceBase C e ≤ X) (hd : (Fintype.card ι : ℝ) + 1 ≤ X)
     (hR : 0 < R) (hXR : 1 ≤ X * R)
-    (hN : X ^ (schmidtRecurrenceExponent e * (Fintype.card ι + 1) ^ 2) ≤ N) :
+    (hN : X ^ (ad e * (Fintype.card ι + 1) ^ 2) ≤ N) :
     ∃ q : ℕ, 0 < q ∧ q ≤ N ∧ ∃ m : ι → ℤ, ∀ i, |(q : ℝ) ^ (j + 1) * α i - m i| < R := by
-  obtain ⟨h2, hconst, hc, hp⟩ := schmidtRecurrenceBase_bounds C e
+  obtain ⟨h2, hconst, hc, hp⟩ := ck C e
   have hXpos : 0 < X := by linarith
   have ht : 0 < X ^ 8 := pow_pos hXpos _
   let a : EuclideanSpace ℝ ι := WithLp.toLp 2 α
-  have hA := normalizedLatticeGaussian_origin_ge_one (standardEuclideanLattice ι) ht
+  have hA := ah (standardEuclideanLattice ι) ht
   have hAU := standardLatticeGaussian_origin_bound ι ht
   obtain ⟨hlength, htail⟩ := schmidt_recurrence_numeric_conditions C e (Fintype.card ι) N
     (h2.trans hX) hd (hp.trans hX) (hconst.trans hX) (hc.trans hX) hXR hA hAU hN
   obtain ⟨q, hq, hqN, v, hv, hclose⟩ := hW.lattice_recurrence (standardEuclideanLattice ι) a N ht hR.le
     (by simpa only [finrank_euclideanSpace] using hlength)
     (by simpa only [finrank_euclideanSpace] using htail)
-  choose m hm using (mem_standardEuclideanLattice ι v).mp hv
+  choose m hm using (az ι v).1 hv
   refine ⟨q, hq, hqN, m, fun i => ?_⟩
   calc
     |(q : ℝ) ^ (j + 1) * α i - m i| = ‖((q : ℝ) ^ (j + 1) • a - v) i‖ := by
@@ -6290,41 +6291,41 @@ theorem PolynomialIntervalPowerBound.simultaneous_monomial_recurrence_at_scale
       rw [hm i]
     _ ≤ ‖(q : ℝ) ^ (j + 1) • a - v‖ := PiLp.norm_apply_le _ i
     _ < R := hclose
-theorem PolynomialIntervalPowerBound.simultaneous_monomial_recurrence
-    {j C e : ℕ} (hW : PolynomialIntervalPowerBound (j + 1) C e)
+theorem ab.simultaneous_monomial_recurrence
+    {j C e : ℕ} (hW : ab (j + 1) C e)
     {ι : Type*} [Fintype ι] (α : ι → ℝ) (N : ℕ) {R : ℝ}
     (hR : 0 < R) (hR1 : R ≤ 1)
     (hN : (schmidtRecurrenceBase C e * ((Fintype.card ι : ℝ) + 1) / R) ^
-      (schmidtRecurrenceExponent e * (Fintype.card ι + 1) ^ 2) ≤ N) :
+      (ad e * (Fintype.card ι + 1) ^ 2) ≤ N) :
     ∃ q : ℕ, 0 < q ∧ q ≤ N ∧ ∃ m : ι → ℤ, ∀ i, |(q : ℝ) ^ (j + 1) * α i - m i| < R := by
-  have hK := (schmidtRecurrenceBase_bounds C e).1
+  have hK := (ck C e).1
   have hd : (1 : ℝ) ≤ (Fintype.card ι : ℝ) + 1 := by have := Nat.cast_nonneg (α := ℝ) (Fintype.card ι); linarith
   have hK0 : 0 ≤ schmidtRecurrenceBase C e := by linarith
   have hd0 : 0 ≤ (Fintype.card ι : ℝ) + 1 := by linarith
   have hbase : schmidtRecurrenceBase C e ≤
       schmidtRecurrenceBase C e * ((Fintype.card ι : ℝ) + 1) / R := by
-    apply (le_div_iff₀ hR).mpr
+    apply (le_div_iff₀ hR).2
     nlinarith
   have hdim : (Fintype.card ι : ℝ) + 1 ≤
       schmidtRecurrenceBase C e * ((Fintype.card ι : ℝ) + 1) / R := by
-    apply (le_div_iff₀ hR).mpr
+    apply (le_div_iff₀ hR).2
     nlinarith
   have hprod : 1 ≤ (schmidtRecurrenceBase C e * ((Fintype.card ι : ℝ) + 1) / R) * R := by
     rw [div_mul_cancel₀ _ hR.ne']
     nlinarith
   exact hW.simultaneous_monomial_recurrence_at_scale α N hbase hdim hR hprod hN
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 open Polynomial
-theorem PolynomialIntervalPowerBound.polynomial_coordinate_reduction
-    {j C e : ℕ} (hW : PolynomialIntervalPowerBound (j + 1) C e)
+theorem ab.polynomial_coordinate_reduction
+    {j C e : ℕ} (hW : ab (j + 1) C e)
     {ι : Type*} [Fintype ι] (P : ι → Polynomial ℝ)
     (hP : ∀ i, (P i).natDegree ≤ j + 1) (H : ℕ) (hH : 0 < H)
     (hsize : schmidtRecurrenceBase C e * ((Fintype.card ι : ℝ) + 1) ≤ H) :
     ∃ q : ℕ, 0 < q ∧
-      q ≤ H ^ ((j + 3) * schmidtRecurrenceExponent e * (Fintype.card ι + 1) ^ 2) ∧
+      q ≤ H ^ ((j + 3) * ad e * (Fintype.card ι + 1) ^ 2) ∧
       ∃ m : ι → ℤ, ∀ a : ℝ, ∃ R : ι → Polynomial ℝ,
         (∀ i, (R i).natDegree ≤ j) ∧ ∀ n < H, ∀ i,
           |(P i).eval (a + q * n) -
@@ -6332,7 +6333,7 @@ theorem PolynomialIntervalPowerBound.polynomial_coordinate_reduction
   have hHR : (0 : ℝ) < H := by exact_mod_cast hH
   have hH1 : (1 : ℝ) ≤ H := by exact_mod_cast hH
   let τ := 1 / (H : ℝ) ^ (j + 2)
-  let Q := H ^ ((j + 3) * schmidtRecurrenceExponent e * (Fintype.card ι + 1) ^ 2)
+  let Q := H ^ ((j + 3) * ad e * (Fintype.card ι + 1) ^ 2)
   have hτ : 0 < τ := by dsimp [τ]; positivity
   have hτ1 : τ ≤ 1 := by
     dsimp [τ]
@@ -6344,11 +6345,11 @@ theorem PolynomialIntervalPowerBound.polynomial_coordinate_reduction
     exact (mul_le_mul_of_nonneg_right hsize (pow_nonneg hHR.le (j + 2))).trans_eq
       (pow_succ' (H : ℝ) (j + 2)).symm
   have hQ : (schmidtRecurrenceBase C e * ((Fintype.card ι : ℝ) + 1) / τ) ^
-      (schmidtRecurrenceExponent e * (Fintype.card ι + 1) ^ 2) ≤ (Q : ℝ) := by
+      (ad e * (Fintype.card ι + 1) ^ 2) ≤ (Q : ℝ) := by
     have hnonneg : 0 ≤ schmidtRecurrenceBase C e * ((Fintype.card ι : ℝ) + 1) / τ := by
-      have := (schmidtRecurrenceBase_bounds C e).1
+      have := (ck C e).1
       positivity
-    have h := pow_le_pow_left₀ hnonneg hbase (schmidtRecurrenceExponent e * (Fintype.card ι + 1) ^ 2)
+    have h := pow_le_pow_left₀ hnonneg hbase (ad e * (Fintype.card ι + 1) ^ 2)
     simpa only [Q, Nat.cast_pow, ← pow_mul, Nat.mul_assoc] using h
   obtain ⟨q, hq, hqQ, m, hm⟩ := hW.simultaneous_monomial_recurrence
     (fun i => (P i).coeff (j + 1)) Q hτ hτ1 hQ
@@ -6364,27 +6365,27 @@ theorem PolynomialIntervalPowerBound.polynomial_coordinate_reduction
     rw [show j + 2 = (j + 1) + 1 by omega, pow_succ]
     field_simp
   simpa only [hid] using h
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 universe u
 open Polynomial
-def PolynomialCoordinatePartitionBound (k : ℕ) (K : ℝ) (p : ℕ) : Prop :=
+def ac (k : ℕ) (K : ℝ) (p : ℕ) : Prop :=
   ∀ (ι : Type u) [Fintype ι] (P : ι → Polynomial ℝ),
     (∀ i, (P i).natDegree ≤ k) → ∀ (N H : ℕ), 0 < H →
     K * ((Fintype.card ι : ℝ) + 1) ≤ H →
     H ^ (p * (Fintype.card ι + 1) ^ (2 * k)) ≤ N →
-    ∃ (Q : FiniteProgressionPartition N) (z : Q.Label → ι → ℝ) (m : Q.Label → ℕ → ι → ℤ),
+    ∃ (Q : Uu N) (z : Q.Label → ι → ℝ) (m : Q.Label → ℕ → ι → ℤ),
       Fintype.card Q.Label * H ≤ 2 ^ k * N ∧
       ∀ i n, n < Q.length i → ∀ j,
         |(P j).eval ((Q.start i + Q.step i * n : ℕ) : ℝ) - m i n j - z i j| ≤ (k : ℝ) / H
-theorem polynomialCoordinatePartitionBound_zero : PolynomialCoordinatePartitionBound.{u} 0 1 1 := by
+theorem cb : ac.{u} 0 1 1 := by
   intro ι _ P hP N H hH hscale hsize
   have hHN : H ≤ N := by simpa using hsize
-  refine ⟨FiniteProgressionPartition.whole N, (fun _ j => (P j).coeff 0), (fun _ _ _ => 0), ?_, ?_⟩
-  · have hcard : Fintype.card (FiniteProgressionPartition.whole N).Label = 1 := by
-      let : Unique (FiniteProgressionPartition.whole N).Label := inferInstanceAs (Unique Unit)
+  refine ⟨Uu.whole N, (fun _ j => (P j).coeff 0), (fun _ _ _ => 0), ?_, ?_⟩
+  · have hcard : Fintype.card (Uu.whole N).Label = 1 := by
+      let : Unique (Uu.whole N).Label := inferInstanceAs (Unique Unit)
       exact Fintype.card_unique
     rw [hcard]
     simpa using hHN
@@ -6394,11 +6395,11 @@ theorem polynomialCoordinatePartitionBound_zero : PolynomialCoordinatePartitionB
         (eq_C_of_natDegree_le_zero (hP j))
     rw [heq]
     simp
-theorem PolynomialCoordinatePartitionBound.step {k p C e : ℕ} {K : ℝ}
-    (hp : 0 < p) (hpartition : PolynomialCoordinatePartitionBound.{u} k K p)
-    (hW : PolynomialIntervalPowerBound (k + 1) C e) :
-    PolynomialCoordinatePartitionBound.{u} (k + 1) (max K (schmidtRecurrenceBase C e))
-      (p * ((k + 3) * schmidtRecurrenceExponent e + 1)) := by
+theorem ac.step {k p C e : ℕ} {K : ℝ}
+    (hp : 0 < p) (hpartition : ac.{u} k K p)
+    (hW : ab (k + 1) C e) :
+    ac.{u} (k + 1) (max K (schmidtRecurrenceBase C e))
+      (p * ((k + 3) * ad e + 1)) := by
   intro ι _ P hP N H hH hscale hsize
   let d := Fintype.card ι
   let r := p * (d + 1) ^ (2 * k)
@@ -6412,21 +6413,21 @@ theorem PolynomialCoordinatePartitionBound.step {k p C e : ℕ} {K : ℝ}
   have hscaleW : schmidtRecurrenceBase C e * ((Fintype.card ι : ℝ) + 1) ≤ T := by
     have h := (mul_le_mul_of_nonneg_right (le_max_right K _) (by positivity)).trans hscale
     exact h.trans (by exact_mod_cast hHT)
-  have hsizeT : T ^ (((k + 3) * schmidtRecurrenceExponent e * (d + 1) ^ 2) + 1) ≤ N := by
+  have hsizeT : T ^ (((k + 3) * ad e * (d + 1) ^ 2) + 1) ≤ N := by
     apply le_trans _ hsize
     change (H ^ r) ^ _ ≤ H ^ _
     rw [← pow_mul]
-    exact pow_le_pow_right₀ (by omega) (polynomial_partition_exponent_step k p (schmidtRecurrenceExponent e) d)
+    exact pow_le_pow_right₀ (by omega) (polynomial_partition_exponent_step k p (ad e) d)
   obtain ⟨q, hq, hqbound, top, hreduce⟩ := hW.polynomial_coordinate_reduction P hP T hT hscaleW
   have hfit : q * T ≤ N := by
     calc
-      _ ≤ T ^ ((k + 3) * schmidtRecurrenceExponent e * (d + 1) ^ 2) * T :=
+      _ ≤ T ^ ((k + 3) * ad e * (d + 1) ^ 2) * T :=
         Nat.mul_le_mul_right T hqbound
-      _ = T ^ (((k + 3) * schmidtRecurrenceExponent e * (d + 1) ^ 2) + 1) := (pow_succ _ _).symm
+      _ = T ^ (((k + 3) * ad e * (d + 1) ^ 2) + 1) := (pow_succ _ _).symm
       _ ≤ N := hsizeT
-  let B := FiniteProgressionPartition.blocks N q T hq hT
-  have hBlength (i : B.Label) : B.length i ≤ T := truncatedProgressionLength_le _ _ _ _
-  have hBcard : Fintype.card B.Label * T ≤ 2 * N := progressionBlock_label_count_mul_le_twice hfit
+  let B := Uu.blocks N q T hq hT
+  have hBlength (i : B.Label) : B.length i ≤ T := cd _ _ _ _
+  have hBcard : Fintype.card B.Label * T ≤ 2 * N := ei hfit
   choose R hRdegree hRerror using (fun i : B.Label => hreduce (B.start i : ℝ))
   have hlocal (i : B.Label) := hpartition ι (R i) (hRdegree i) T H hH hscaleK le_rfl
   choose Q z m hQcard hQerror using hlocal
@@ -6473,45 +6474,45 @@ theorem PolynomialCoordinatePartitionBound.step {k p C e : ℕ} {K : ℝ}
           |(R i a).eval (s : ℝ) - m i j n a - z i j a| := abs_add_le _ _
       _ ≤ 1 / (T : ℝ) + (k : ℝ) / H := add_le_add houter' hinner
       _ ≤ _ := by simpa only [mul_one] using polynomial_partition_error_step k (by norm_num : (0 : ℝ) ≤ 1) hH hHT
-theorem exists_polynomial_coordinate_partition_bound (k : ℕ) :
-    ∃ (K : ℝ) (p : ℕ), 1 ≤ K ∧ 0 < p ∧ PolynomialCoordinatePartitionBound.{u} k K p := by
+theorem dx (k : ℕ) :
+    ∃ (K : ℝ) (p : ℕ), 1 ≤ K ∧ 0 < p ∧ ac.{u} k K p := by
   induction k with
-  | zero => exact ⟨1, 1, le_rfl, by decide, polynomialCoordinatePartitionBound_zero⟩
+  | zero => exact ⟨1, 1, le_rfl, by decide, cb⟩
   | succ k ih =>
     obtain ⟨K, p, hK, hp, hpartition⟩ := ih
     obtain ⟨C, e, hC, he, hW⟩ := polynomial_weyl_inverse_power_interval k
-    exact ⟨max K (schmidtRecurrenceBase C e), p * ((k + 3) * schmidtRecurrenceExponent e + 1),
+    exact ⟨max K (schmidtRecurrenceBase C e), p * ((k + 3) * ad e + 1),
       hK.trans (le_max_left _ _), Nat.mul_pos hp (by omega), hpartition.step hp hW⟩
-end Erdos3
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 universe u
-theorem PolynomialCoordinatePartitionBound.mono {h p p' : ℕ} {K K' : ℝ}
-    (hpartition : PolynomialCoordinatePartitionBound.{u} h K p)
-    (hK : K ≤ K') (hp : p ≤ p') : PolynomialCoordinatePartitionBound.{u} h K' p' := by
+theorem ac.mono {h p p' : ℕ} {K K' : ℝ}
+    (hpartition : ac.{u} h K p)
+    (hK : K ≤ K') (hp : p ≤ p') : ac.{u} h K' p' := by
   intro ι _ P hP N H hH hscale hsize
   apply hpartition ι P hP N H hH
   · exact (mul_le_mul_of_nonneg_right hK (by positivity)).trans hscale
   · exact (Nat.pow_le_pow_right hH (Nat.mul_le_mul_right _ hp)).trans hsize
 theorem exists_uniform_coordinate_partition_bound (s : ℕ) :
     ∃ (K : ℝ) (p : ℕ), 1 ≤ K ∧ 0 < p ∧
-      ∀ h ≤ s, PolynomialCoordinatePartitionBound.{u} h K p := by
+      ∀ h ≤ s, ac.{u} h K p := by
   induction s with
   | zero =>
     refine ⟨1, 1, le_rfl, by omega, ?_⟩
     intro h hh
     have heq : h = 0 := by omega
     subst h
-    exact polynomialCoordinatePartitionBound_zero
+    exact cb
   | succ s ih =>
     obtain ⟨K, p, hK, hp, hpart⟩ := ih
-    obtain ⟨K', p', hK', hp', hpart'⟩ := exists_polynomial_coordinate_partition_bound.{u} (s + 1)
+    obtain ⟨K', p', hK', hp', hpart'⟩ := dx.{u} (s + 1)
     refine ⟨max K K', p + p', hK.trans (le_max_left _ _), by omega, ?_⟩
     intro h hh
     by_cases hs : h ≤ s
@@ -6519,25 +6520,25 @@ theorem exists_uniform_coordinate_partition_bound (s : ℕ) :
     · have heq : h = s + 1 := by omega
       subst h
       exact hpart'.mono (le_max_right _ _) (by omega)
-end Erdos3
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 open MvPolynomial
 open scoped BigOperators
 variable {D : ℕ} {R : Type*} [CommRing R]
 noncomputable def earlierSlotMatrix (m : (i : Fin D) → Fin i.val → R) :
     Matrix (Fin D) (Fin D) R := fun i j =>
-  ∑ k : Fin i.val, if earlierSlot i k = j then m i k else 0
+  ∑ k : Fin i.val, if ai i k = j then m i k else 0
 theorem earlierSlotMatrix_strict (m : (i : Fin D) → Fin i.val → R)
     (i j : Fin D) (hij : i ≤ j) : earlierSlotMatrix m i j = 0 := by
   classical
-  have hne (k : Fin i.val) : earlierSlot i k ≠ j := by
+  have hne (k : Fin i.val) : ai i k ≠ j := by
     intro heq
     have hval := congrArg Fin.val heq
     have hi := k.isLt
@@ -6547,11 +6548,11 @@ theorem earlierSlotMatrix_strict (m : (i : Fin D) → Fin i.val → R)
   simp [earlierSlotMatrix, hne]
 theorem earlierSlotMatrix_mulVec (m : (i : Fin D) → Fin i.val → R)
     (x : Fin D → R) (i : Fin D) :
-    (earlierSlotMatrix m).mulVec x i = ∑ k : Fin i.val, m i k * x (earlierSlot i k) := by
+    (earlierSlotMatrix m).mulVec x i = ∑ k : Fin i.val, m i k * x (ai i k) := by
   classical
-  simp only [earlierSlotMatrix, Matrix.mulVec, dotProduct, Finset.sum_mul]
-  rw [Finset.sum_comm]
-  apply Finset.sum_congr rfl
+  simp only [earlierSlotMatrix, Matrix.mulVec, dotProduct, sum_mul]
+  rw [sum_comm]
+  apply sum_congr rfl
   intro k _
   simp only [ite_mul, zero_mul]
   simp
@@ -6562,21 +6563,21 @@ theorem det_one_sub_strictLower (M : Matrix (Fin D) (Fin D) R)
     change i < j at hij
     simp [Matrix.sub_apply, hM i j hij.le, Matrix.one_apply_ne hij.ne]
   rw [Matrix.det_of_isLowerTriangular _ htri]
-  apply Finset.prod_eq_one
+  apply prod_eq_one
   intro i _
   simp [Matrix.sub_apply, hM i i le_rfl]
 variable {σ : Type*}
 noncomputable def polynomialMatrixAction (M : Matrix (Fin D) (Fin D) R)
     (C₀ : Fin D → MvPolynomial σ R) : Fin D → MvPolynomial σ R :=
   fun i => ∑ j, M i j • C₀ j
-theorem polynomialMatrixAction_degree (M : Matrix (Fin D) (Fin D) R)
+theorem cf (M : Matrix (Fin D) (Fin D) R)
     (C₀ : Fin D → MvPolynomial σ R) {h : ℕ}
     (hC : ∀ i, C₀ i ∈ weightedSupportLE (fun _ : σ => 1) h) :
     ∀ i, polynomialMatrixAction M C₀ i ∈ weightedSupportLE (fun _ : σ => 1) h := by
   intro i
   exact (weightedSupportLE _ _).sum_mem
     (fun j _ => (weightedSupportLE _ _).smul_mem _ (hC j))
-theorem polynomialMatrixAction_eval (M : Matrix (Fin D) (Fin D) R)
+theorem bt (M : Matrix (Fin D) (Fin D) R)
     (C₀ : Fin D → MvPolynomial σ R) (t : σ → R) :
     (fun i => aeval t (polynomialMatrixAction M C₀ i)) =
       M.mulVec (fun i => aeval t (C₀ i)) := by
@@ -6591,25 +6592,25 @@ theorem polynomial_affine_origin (M : Matrix (Fin D) (Fin D) R)
       ∀ t : σ → R, (1 - M).mulVec (fun i => aeval t (P i)) =
         (fun i => aeval t (C₀ i)) := by
   refine ⟨polynomialMatrixAction (1 - M)⁻¹ C₀,
-    polynomialMatrixAction_degree _ C₀ hC, ?_⟩
+    cf _ C₀ hC, ?_⟩
   intro t
-  rw [polynomialMatrixAction_eval, Matrix.mulVec_mulVec,
+  rw [bt, Matrix.mulVec_mulVec,
     Matrix.mul_nonsing_inv _ (by rw [det_one_sub_strictLower M hM]; exact isUnit_one),
     Matrix.one_mulVec]
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 open MvPolynomial
 open scoped BigOperators
-namespace PolynomialSlots
+namespace Vv
 variable {σ : Type*} {D E : ℕ} {w : Fin (D + E) → ℕ}
-theorem lowest_prefix_slotAffine (A : PolynomialSlots σ (D + E) w)
+theorem lowest_prefix_slotAffine (A : Vv σ (D + E) w)
     {h : ℕ} (hh : 0 < h) (hw : ∀ i : Fin D, w (i.castAdd E) = h) (i : Fin D) :
-    SlotAffine h (A.center (i.castAdd E)) := by
+    cm h (A.center (i.castAdd E)) := by
   apply slotAffine_of_weightedSupport hh
-  have hweight : patchVariableWeight w (i.castAdd E) =
-      lowestSlotWeight (σ := σ) (τ := Fin i.val) h := by
+  have hweight : av w (i.castAdd E) =
+      aw (σ := σ) (τ := Fin i.val) h := by
     funext v
     cases v with
     | inl a => rfl
@@ -6617,36 +6618,36 @@ theorem lowest_prefix_slotAffine (A : PolynomialSlots σ (D + E) w)
       exact hw ⟨j.val, lt_trans j.isLt i.isLt⟩
   rw [← hweight, ← hw i]
   exact A.degree (i.castAdd E)
-theorem exists_lowest_affine_prefix (A : PolynomialSlots σ (D + E) w)
+theorem exists_lowest_affine_prefix (A : Vv σ (D + E) w)
     {h : ℕ} (hh : 0 < h) (hw : ∀ i : Fin D, w (i.castAdd E) = h) :
     ∃ (M : Matrix (Fin D) (Fin D) ℝ) (hM : ∀ i j, i ≤ j → M i j = 0)
       (P : Fin D → MvPolynomial σ ℝ),
       (∀ i, P i ∈ weightedSupportLE (fun _ : σ => 1) h) ∧
-      ∀ t : σ → ℝ, (A.slots t).takePrefix =
-        TriangularSlots.affineBlock M hM (fun i => aeval t (P i)) := by
+      ∀ t : σ → ℝ, (A.slots t).bx =
+        Ww.affineBlock M hM (fun i => aeval t (P i)) := by
   classical
   have hrows := A.lowest_prefix_slotAffine hh hw
   choose C₀ m hC hrow using hrows
   let M := earlierSlotMatrix m
   have hM : ∀ i j, i ≤ j → M i j = 0 := earlierSlotMatrix_strict m
   have hcenter (t : σ → ℝ) (x : Fin D → ℝ) (i : Fin D) :
-      (A.slots t).takePrefix.center x i = aeval t (C₀ i) + M.mulVec x i := by
+      (A.slots t).bx.center x i = aeval t (C₀ i) + M.mulVec x i := by
     change aeval (Sum.elim t (fun j =>
-      Fin.append x 0 (earlierSlot (i.castAdd E) j))) (A.center (i.castAdd E)) = _
-    have hargs : (fun j : Fin i.val => Fin.append x 0 (earlierSlot (i.castAdd E) j)) =
-        (fun j => x (earlierSlot i j)) := by
+      Fin.append x 0 (ai (i.castAdd E) j))) (A.center (i.castAdd E)) = _
+    have hargs : (fun j : Fin i.val => Fin.append x 0 (ai (i.castAdd E) j)) =
+        (fun j => x (ai i j)) := by
       funext j
-      change Fin.append x 0 ((earlierSlot i j).castAdd E) = _
+      change Fin.append x 0 ((ai i j).castAdd E) = _
       exact Fin.append_left _ _ _
     calc
-      _ = aeval (Sum.elim t (fun j => x (earlierSlot i j))) (A.center (i.castAdd E)) :=
+      _ = aeval (Sum.elim t (fun j => x (ai i j))) (A.center (i.castAdd E)) :=
         congrArg (fun f : Fin i.val → ℝ => aeval (Sum.elim t f) (A.center (i.castAdd E))) hargs
-      _ = aeval t (C₀ i) + ∑ j, m i j * x (earlierSlot i j) := hrow i t _
+      _ = aeval t (C₀ i) + ∑ j, m i j * x (ai i j) := hrow i t _
       _ = _ := congrArg (fun z => aeval t (C₀ i) + z) (earlierSlotMatrix_mulVec m x i).symm
   obtain ⟨P, hP, hsolve⟩ := polynomial_affine_origin M hM C₀ hC
   refine ⟨M, hM, P, hP, ?_⟩
   intro t
-  apply TriangularSlots.ext
+  apply Ww.ext
   intro x i
   rw [hcenter]
   change aeval t (C₀ i) + M.mulVec x i =
@@ -6657,27 +6658,27 @@ theorem exists_lowest_affine_prefix (A : PolynomialSlots σ (D + E) w)
   have hi := congrFun hs i
   simp only [Pi.sub_apply] at hi ⊢
   linarith
-end PolynomialSlots
-namespace PolynomialPatch
+end Vv
+namespace Xx
 variable {σ : Type*} {s D E h : ℕ}
-structure LowestLayerModel (A : PolynomialPatch σ s (D + E)) (h : ℕ) where
+structure Rr (A : Xx σ s (D + E)) (h : ℕ) where
   matrix : Matrix (Fin D) (Fin D) ℝ
   strict : ∀ i j, i ≤ j → matrix i j = 0
   origin : Fin D → MvPolynomial σ ℝ
   degree : ∀ i, origin i ∈ weightedSupportLE (fun _ : σ => 1) h
   weights : ∀ i : Fin D, A.weight (i.castAdd E) = h
-  form_eq : ∀ t : σ → ℝ, (A.form.slots t).takePrefix =
-    TriangularSlots.affineBlock matrix strict (fun i => aeval t (origin i))
-theorem nonempty_lowestLayerModel (A : PolynomialPatch σ s (D + E))
+  form_eq : ∀ t : σ → ℝ, (A.form.slots t).bx =
+    Ww.affineBlock matrix strict (fun i => aeval t (origin i))
+theorem nonempty_lowestLayerModel (A : Xx σ s (D + E))
     (hh : 0 < h) (hw : ∀ i : Fin D, A.weight (i.castAdd E) = h) :
-    Nonempty (A.LowestLayerModel h) := by
+    Nonempty (A.Rr h) := by
   obtain ⟨M, hM, P, hP, heq⟩ := A.form.exists_lowest_affine_prefix hh hw
   exact ⟨⟨M, hM, P, hP, hw, heq⟩⟩
-noncomputable def lowestLayerModel (A : PolynomialPatch σ s (D + E))
+noncomputable def lowestLayerModel (A : Xx σ s (D + E))
     (hh : 0 < h) (hw : ∀ i : Fin D, A.weight (i.castAdd E) = h) :
-    A.LowestLayerModel h := Classical.choice (A.nonempty_lowestLayerModel hh hw)
-theorem LowestLayerModel.exists_freeze (A : PolynomialPatch σ s (D + E))
-    (L : A.LowestLayerModel h) (U : Set (σ → ℝ))
+    A.Rr h := Classical.choice (A.nonempty_lowestLayerModel hh hw)
+theorem Rr.exists_freeze (A : Xx σ s (D + E))
+    (L : A.Rr h) (U : Set (σ → ℝ))
     (I : Fin D → MvPolynomial σ ℝ) (v : (σ → ℝ) → Fin D → ℤ)
     (hI : ∀ i, I i ∈ weightedSupportLE (fun _ : σ => 1) h)
     (hint : ∀ t ∈ U, ∀ i, aeval t (I i) = (v t i : ℝ))
@@ -6687,7 +6688,7 @@ theorem LowestLayerModel.exists_freeze (A : PolynomialPatch σ s (D + E))
     (hosc : ∀ t ∈ U, ‖(1 - L.matrix).mulVec
       ((fun i => aeval t (L.origin i) - aeval t (I i)) -
         (fun i => aeval t₀ (L.origin i) - aeval t₀ (I i)))‖ ≤ ε) :
-    ∃ F : PolynomialPatch σ s E, F.kernel.lip = A.kernel.lip ∧
+    ∃ F : Xx σ s E, F.kernel.lip = A.kernel.lip ∧
       (∀ i, F.weight i = A.weight (i.natAdd D)) ∧
       ∀ t ∈ U, dist (A.value t) (F.value t) ≤ A.kernel.lip * ε := by
   apply A.exists_freeze_affine_layer L.matrix L.strict U
@@ -6695,16 +6696,16 @@ theorem LowestLayerModel.exists_freeze (A : PolynomialPatch σ s (D + E))
     (fun i => by rw [L.weights i]; exact hI i) hint
     (fun t _ => L.form_eq t) t₀ ht₀ bref href hε
   exact hosc
-end PolynomialPatch
-end Erdos3
+end Xx
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 open scoped BigOperators
 variable {d : ℕ}
 theorem earlierSlotMatrix_apply_lt {R : Type*} [CommRing R]
@@ -6712,8 +6713,8 @@ theorem earlierSlotMatrix_apply_lt {R : Type*} [CommRing R]
     earlierSlotMatrix m i j = m i ⟨j.val, hji⟩ := by
   classical
   unfold earlierSlotMatrix
-  rw [Finset.sum_eq_single (⟨j.val, hji⟩ : Fin i.val)]
-  · simp [earlierSlot]
+  rw [sum_eq_single (⟨j.val, hji⟩ : Fin i.val)]
+  · simp [ai]
   · intro k _ hk
     apply if_neg
     intro heq
@@ -6723,9 +6724,9 @@ theorem earlierSlotMatrix_apply_lt {R : Type*} [CommRing R]
 theorem unitLower_mulVec {R : Type*} [CommRing R]
     (T : Matrix (Fin d) (Fin d) R) (htri : T.IsLowerTriangular)
     (hdiag : ∀ i, T i i = 1) (v : Fin d → R) (i : Fin d) :
-    T.mulVec v i = v i + ∑ k : Fin i.val, T i (earlierSlot i k) * v (earlierSlot i k) := by
+    T.mulVec v i = v i + ∑ k : Fin i.val, T i (ai i k) * v (ai i k) := by
   classical
-  have hT : T = 1 + earlierSlotMatrix (fun i k => T i (earlierSlot i k)) := by
+  have hT : T = 1 + earlierSlotMatrix (fun i k => T i (ai i k)) := by
     ext a b
     by_cases hba : b < a
     · rw [Matrix.add_apply, Matrix.one_apply_ne hba.ne.symm,
@@ -6743,62 +6744,62 @@ noncomputable def reducedLatticeColumn (T : Matrix (Fin d) (Fin d) ℝ)
     (j i : Fin d) : ℤ :=
   if i < j then 0 else if i = j then 1 else
     -round (∑ k : Fin i.val,
-      T i (earlierSlot i k) * (reducedLatticeColumn T j (earlierSlot i k) : ℝ))
+      T i (ai i k) * (reducedLatticeColumn T j (ai i k) : ℝ))
 termination_by i.val
 decreasing_by exact k.isLt
 noncomputable def triangularReductionMatrix (T : Matrix (Fin d) (Fin d) ℝ) :
     Matrix (Fin d) (Fin d) ℤ := fun i j => reducedLatticeColumn T j i
-theorem triangularReductionMatrix_above (T : Matrix (Fin d) (Fin d) ℝ)
+theorem bd (T : Matrix (Fin d) (Fin d) ℝ)
     (i j : Fin d) (hij : i < j) : triangularReductionMatrix T i j = 0 := by
   unfold triangularReductionMatrix
   rw [reducedLatticeColumn]
   simp only [if_pos hij]
-theorem triangularReductionMatrix_diag (T : Matrix (Fin d) (Fin d) ℝ)
+theorem ds (T : Matrix (Fin d) (Fin d) ℝ)
     (i : Fin d) : triangularReductionMatrix T i i = 1 := by
   unfold triangularReductionMatrix
   rw [reducedLatticeColumn]
   simp
 theorem triangularReductionMatrix_det (T : Matrix (Fin d) (Fin d) ℝ) :
     (triangularReductionMatrix T).det = 1 := by
-  rw [Matrix.det_of_isLowerTriangular _ (triangularReductionMatrix_above T)]
-  exact Finset.prod_eq_one (fun i _ => triangularReductionMatrix_diag T i)
+  rw [Matrix.det_of_isLowerTriangular _ (bd T)]
+  exact prod_eq_one (fun i _ => ds T i)
 noncomputable def reducedTriangularMatrix (T : Matrix (Fin d) (Fin d) ℝ) :
     Matrix (Fin d) (Fin d) ℝ :=
   T * (triangularReductionMatrix T).map (Int.castRingHom ℝ)
-theorem reducedTriangularMatrix_entry (T : Matrix (Fin d) (Fin d) ℝ)
+theorem ce (T : Matrix (Fin d) (Fin d) ℝ)
     (htri : T.IsLowerTriangular) (hdiag : ∀ i, T i i = 1) (i j : Fin d) :
     reducedTriangularMatrix T i j = (triangularReductionMatrix T i j : ℝ) +
-      ∑ k : Fin i.val, T i (earlierSlot i k) *
-        (triangularReductionMatrix T (earlierSlot i k) j : ℝ) := by
+      ∑ k : Fin i.val, T i (ai i k) *
+        (triangularReductionMatrix T (ai i k) j : ℝ) := by
   exact unitLower_mulVec T htri hdiag (fun k => (triangularReductionMatrix T k j : ℝ)) i
 theorem reducedTriangularMatrix_above (T : Matrix (Fin d) (Fin d) ℝ)
     (htri : T.IsLowerTriangular) (hdiag : ∀ i, T i i = 1) (i j : Fin d)
     (hij : i < j) : reducedTriangularMatrix T i j = 0 := by
-  rw [reducedTriangularMatrix_entry T htri hdiag,
-    triangularReductionMatrix_above T i j hij, Int.cast_zero, zero_add]
-  apply Finset.sum_eq_zero
+  rw [ce T htri hdiag,
+    bd T i j hij, Int.cast_zero, zero_add]
+  apply sum_eq_zero
   intro k _
-  rw [triangularReductionMatrix_above T (earlierSlot i k) j
-    (lt_trans (show earlierSlot i k < i from k.isLt) hij), Int.cast_zero, mul_zero]
+  rw [bd T (ai i k) j
+    (lt_trans (show ai i k < i from k.isLt) hij), Int.cast_zero, mul_zero]
 theorem reducedTriangularMatrix_diag (T : Matrix (Fin d) (Fin d) ℝ)
     (htri : T.IsLowerTriangular) (hdiag : ∀ i, T i i = 1) (i : Fin d) :
     reducedTriangularMatrix T i i = 1 := by
-  rw [reducedTriangularMatrix_entry T htri hdiag, triangularReductionMatrix_diag,
+  rw [ce T htri hdiag, ds,
     Int.cast_one]
-  have hz : (∑ k : Fin i.val, T i (earlierSlot i k) *
-      (triangularReductionMatrix T (earlierSlot i k) i : ℝ)) = 0 := by
-    apply Finset.sum_eq_zero
+  have hz : (∑ k : Fin i.val, T i (ai i k) *
+      (triangularReductionMatrix T (ai i k) i : ℝ)) = 0 := by
+    apply sum_eq_zero
     intro k _
-    rw [triangularReductionMatrix_above T (earlierSlot i k) i k.isLt,
+    rw [bd T (ai i k) i k.isLt,
       Int.cast_zero, mul_zero]
   rw [hz, add_zero]
 theorem reducedTriangularMatrix_lower_bound (T : Matrix (Fin d) (Fin d) ℝ)
     (htri : T.IsLowerTriangular) (hdiag : ∀ i, T i i = 1) (i j : Fin d)
     (hji : j < i) : |reducedTriangularMatrix T i j| ≤ 1 / 2 := by
-  rw [reducedTriangularMatrix_entry T htri hdiag]
+  rw [ce T htri hdiag]
   have hu : triangularReductionMatrix T i j =
-      -round (∑ k : Fin i.val, T i (earlierSlot i k) *
-        (triangularReductionMatrix T (earlierSlot i k) j : ℝ)) := by
+      -round (∑ k : Fin i.val, T i (ai i k) *
+        (triangularReductionMatrix T (ai i k) j : ℝ)) := by
     unfold triangularReductionMatrix
     rw [reducedLatticeColumn]
     simp only [if_neg (not_lt_of_ge hji.le), if_neg hji.ne.symm]
@@ -6812,10 +6813,10 @@ theorem reducedTriangularMatrix_bound (T : Matrix (Fin d) (Fin d) ℝ)
   · subst j
     simp [reducedTriangularMatrix_diag T htri hdiag]
   · exact (reducedTriangularMatrix_lower_bound T htri hdiag i j h).trans (by norm_num)
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 open scoped NNReal BigOperators
 variable {d : ℕ}
 theorem bounded_matrix_mulVec_lipschitz (T : Matrix (Fin d) (Fin d) ℝ)
@@ -6823,24 +6824,24 @@ theorem bounded_matrix_mulVec_lipschitz (T : Matrix (Fin d) (Fin d) ℝ)
   apply LipschitzWith.of_dist_le_mul
   intro x y
   change dist (T.mulVec x) (T.mulVec y) ≤ (d : ℝ) * dist x y
-  apply (dist_pi_le_iff (mul_nonneg (Nat.cast_nonneg d) dist_nonneg)).mpr
+  apply (dist_pi_le_iff (mul_nonneg (Nat.cast_nonneg d) dist_nonneg)).2
   intro i
   simp only [Real.dist_eq, Matrix.mulVec, dotProduct]
-  rw [← Finset.sum_sub_distrib]
+  rw [← sum_sub_distrib]
   calc
-    _ ≤ ∑ j, |T i j * x j - T i j * y j| := Finset.abs_sum_le_sum_abs _ _
+    _ ≤ ∑ j, |T i j * x j - T i j * y j| := abs_sum_le_sum_abs _ _
     _ ≤ ∑ _j : Fin d, dist x y := by
-      apply Finset.sum_le_sum
+      apply sum_le_sum
       intro j _
       rw [← mul_sub, abs_mul]
       have hj : |x j - y j| ≤ dist x y := by
         simpa only [Real.dist_eq] using dist_le_pi_dist x y j
       exact (mul_le_mul (hT i j) hj (abs_nonneg _) zero_le_one).trans_eq (one_mul _)
     _ = (d : ℝ) * dist x y := by simp
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 open scoped NNReal BigOperators
 variable {d : ℕ}
 theorem integerMatrix_cast_mul_inv (U : Matrix (Fin d) (Fin d) ℤ)
@@ -6856,15 +6857,15 @@ theorem real_basis_change_residual (T : Matrix (Fin d) (Fin d) ℝ)
   conv_rhs =>
     rw [← Matrix.mulVec_mulVec, Matrix.mulVec_sub, Matrix.mulVec_mulVec,
       integerMatrix_cast_mul_inv U hU, Matrix.one_mulVec]
-end Erdos3
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 open scoped fwdDiff
 theorem norm_fwdDiff_iter_le_local {V : Type*} [SeminormedAddCommGroup V]
     (f : ℕ → V) (n x : ℕ) {ε : ℝ}
@@ -6884,7 +6885,7 @@ theorem norm_fwdDiff_iter_le_local {V : Type*} [SeminormedAddCommGroup V]
 theorem fwdDiff_iter_sub {V : Type*} [AddCommGroup V]
     (f g : ℕ → V) (n x : ℕ) :
     (fwdDiff 1)^[n] (fun k => f k - g k) x = (fwdDiff 1)^[n] f x - (fwdDiff 1)^[n] g x := by
-  simp only [fwdDiff_iter_eq_sum_shift, smul_sub, Finset.sum_sub_distrib]
+  simp only [fwdDiff_iter_eq_sum_shift, smul_sub, sum_sub_distrib]
 theorem fwdDiff_iter_intCast (g : ℕ → ℤ) (n x : ℕ) :
     (fwdDiff 1)^[n] (fun k => (g k : ℝ)) x = ((fwdDiff 1)^[n] g x : ℤ) := by
   induction n generalizing x with
@@ -6905,8 +6906,8 @@ theorem integer_fwdDiff_eq_zero_of_close (g : ℕ → ℤ) (f : ℕ → ℝ) (n 
   rw [fwdDiff_iter_sub, fwdDiff_iter_intCast, hf, sub_zero] at hbound
   have habs : |(((fwdDiff 1)^[n] g x : ℤ) : ℝ)| < 1 := by
     simpa only [Real.norm_eq_abs] using hbound.trans_lt hsmall
-  have hleft : (-1 : ℤ) < (fwdDiff 1)^[n] g x := by exact_mod_cast (abs_lt.mp habs).1
-  have hright : (fwdDiff 1)^[n] g x < (1 : ℤ) := by exact_mod_cast (abs_lt.mp habs).2
+  have hleft : (-1 : ℤ) < (fwdDiff 1)^[n] g x := by exact_mod_cast (abs_lt.1 habs).1
+  have hright : (fwdDiff 1)^[n] g x < (1 : ℤ) := by exact_mod_cast (abs_lt.1 habs).2
   omega
 theorem integer_polynomial_lift_differences (P : Polynomial ℝ) (g : ℕ → ℤ)
     {s N : ℕ} {ε : ℝ} (hdegree : P.natDegree ≤ s)
@@ -6920,15 +6921,15 @@ theorem integer_polynomial_lift_differences (P : Polynomial ℝ) (g : ℕ → �
   · rw [fwdDiff_iter_natCast P.eval]
     have hzero := Polynomial.fwdDiff_iter_eq_zero_of_degree_lt (P := P) (by omega : P.natDegree < s + 1)
     exact congrFun hzero (x : ℝ)
-end Erdos3
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 open scoped BigOperators fwdDiff
 theorem fwdDiff_iter_eq_zero_of_local {V : Type*} [AddCommGroup V]
     (g : ℕ → V) {d N : ℕ}
@@ -6944,25 +6945,25 @@ theorem fwdDiff_iter_eq_zero_of_local {V : Type*} [AddCommGroup V]
 theorem finite_interval_newton_formula (g : ℕ → ℤ) {s N : ℕ}
     (hzero : ∀ x, x + s + 1 < N → (fwdDiff 1)^[s + 1] g x = 0)
     (n : ℕ) (hn : n < N) :
-    g n = ∑ k ∈ Finset.range (s + 1), (n.choose k : ℤ) * (fwdDiff 1)^[k] g 0 := by
+    g n = ∑ k ∈ range (s + 1), (n.choose k : ℤ) * (fwdDiff 1)^[k] g 0 := by
   have hnewton := shift_eq_sum_fwdDiff_iter 1 g n 0
   simp only [nsmul_eq_mul, Nat.cast_id, mul_one, zero_add] at hnewton
   rw [hnewton]
   by_cases hns : n ≤ s
-  · apply Finset.sum_subset (Finset.range_mono (by omega : n + 1 ≤ s + 1))
+  · apply sum_subset (range_mono (by omega : n + 1 ≤ s + 1))
     intro k _ hk
-    have hnk : n < k := by simp only [Finset.mem_range] at hk; omega
+    have hnk : n < k := by simp only [mem_range] at hk; omega
     simp [Nat.choose_eq_zero_of_lt hnk]
   · symm
-    apply Finset.sum_subset (Finset.range_mono (by omega : s + 1 ≤ n + 1))
+    apply sum_subset (range_mono (by omega : s + 1 ≤ n + 1))
     intro k hk hks
-    have hsk : s + 1 ≤ k := by simpa only [Finset.mem_range, not_lt] using hks
-    have hkN : 0 + k < N := by have := Finset.mem_range.mp hk; omega
+    have hsk : s + 1 ≤ k := by simpa only [mem_range, not_lt] using hks
+    have hkN : 0 + k < N := by have := mem_range.1 hk; omega
     have hz := fwdDiff_iter_eq_zero_of_local g (d := s + 1)
       (fun x hx => hzero x (by omega)) k hsk 0 hkN
     simp [hz]
 noncomputable def integerNewtonPolynomial (s : ℕ) (c : ℕ → ℤ) : Polynomial ℝ :=
-  ∑ k ∈ Finset.range (s + 1),
+  ∑ k ∈ range (s + 1),
     Polynomial.C ((c k : ℝ) / (k.factorial : ℝ)) * descPochhammer ℝ k
 theorem integerNewtonPolynomial_natDegree_le (s : ℕ) (c : ℕ → ℤ) :
     (integerNewtonPolynomial s c).natDegree ≤ s := by
@@ -6970,20 +6971,20 @@ theorem integerNewtonPolynomial_natDegree_le (s : ℕ) (c : ℕ → ℤ) :
   intro k hk
   apply (Polynomial.natDegree_C_mul_le _ _).trans
   rw [descPochhammer_natDegree]
-  exact Nat.le_of_lt_succ (Finset.mem_range.mp hk)
-theorem integerNewtonPolynomial_eval_nat (s n : ℕ) (c : ℕ → ℤ) :
+  exact Nat.le_of_lt_succ (mem_range.1 hk)
+theorem dg (s n : ℕ) (c : ℕ → ℤ) :
     (integerNewtonPolynomial s c).eval (n : ℝ) =
-      ((∑ k ∈ Finset.range (s + 1), (n.choose k : ℤ) * c k : ℤ) : ℝ) := by
+      ((∑ k ∈ range (s + 1), (n.choose k : ℤ) * c k : ℤ) : ℝ) := by
   simp only [integerNewtonPolynomial, Polynomial.eval_finsetSum,
     Polynomial.eval_mul, Polynomial.eval_C, Int.cast_sum, Int.cast_mul, Int.cast_natCast]
-  apply Finset.sum_congr rfl
+  apply sum_congr rfl
   intro k _
   rw [Nat.cast_choose_eq_descPochhammer_div (K := ℝ)]
   ring
 theorem integerNewtonPolynomial_integer_valued (s n : ℕ) (c : ℕ → ℤ) :
     ∃ z : ℤ, (integerNewtonPolynomial s c).eval (n : ℝ) = z :=
-  ⟨_, integerNewtonPolynomial_eval_nat s n c⟩
-theorem exists_integer_polynomial_of_local_differences (g : ℕ → ℤ) {s N : ℕ}
+  ⟨_, dg s n c⟩
+theorem dl (g : ℕ → ℤ) {s N : ℕ}
     (hzero : ∀ x, x + s + 1 < N → (fwdDiff 1)^[s + 1] g x = 0) :
     ∃ Q : Polynomial ℝ, Q.natDegree ≤ s ∧
       (∀ n : ℕ, ∃ z : ℤ, Q.eval (n : ℝ) = z) ∧
@@ -6992,7 +6993,7 @@ theorem exists_integer_polynomial_of_local_differences (g : ℕ → ℤ) {s N : 
     integerNewtonPolynomial_natDegree_le _ _,
     fun n => integerNewtonPolynomial_integer_valued _ n _, ?_⟩
   intro n hn
-  rw [integerNewtonPolynomial_eval_nat, ← finite_interval_newton_formula g hzero n hn]
+  rw [dg, ← finite_interval_newton_formula g hzero n hn]
 theorem exists_integer_polynomial_lift (P : Polynomial ℝ) (g : ℕ → ℤ)
     {s N : ℕ} {ε : ℝ} (hdegree : P.natDegree ≤ s)
     (hsmall : (2 : ℝ) ^ (s + 1) * ε < 1)
@@ -7001,26 +7002,26 @@ theorem exists_integer_polynomial_lift (P : Polynomial ℝ) (g : ℕ → ℤ)
       (∀ n : ℕ, ∃ z : ℤ, Q.eval (n : ℝ) = z) ∧
       (∀ n < N, Q.eval (n : ℝ) = (g n : ℝ)) ∧
       ∀ n < N, ‖Q.eval (n : ℝ) - P.eval (n : ℝ)‖ ≤ ε := by
-  obtain ⟨Q, hdeg, hint, heq⟩ := exists_integer_polynomial_of_local_differences g
+  obtain ⟨Q, hdeg, hint, heq⟩ := dl g
     (integer_polynomial_lift_differences P g hdegree hsmall happrox)
   refine ⟨Q, hdeg, hint, heq, ?_⟩
   intro n hn
   rw [heq n hn]
   exact happrox n hn
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 open MvPolynomial
 variable {σ R : Type*} [Unique σ] [CommRing R]
-theorem singleParameter_natDegree_le {p : MvPolynomial σ R} {h : ℕ}
+theorem eh {p : MvPolynomial σ R} {h : ℕ}
     (hp : p ∈ weightedSupportLE (fun _ : σ => 1) h) :
     (uniqueAlgEquiv R σ p).natDegree ≤ h := by
-  apply Polynomial.natDegree_le_iff_coeff_eq_zero.mpr
+  apply Polynomial.natDegree_le_iff_coeff_eq_zero.2
   intro n hn
   rw [coeff_uniqueAlgEquiv]
   by_contra hne
-  have hbound := hp (mem_support_iff.mpr hne)
+  have hbound := hp (mem_support_iff.2 hne)
   change Finsupp.weight (fun _ : σ => 1) (Finsupp.single default n) ≤ h at hbound
   simp only [Finsupp.weight_single, smul_eq_mul, mul_one] at hbound
   omega
@@ -7028,7 +7029,7 @@ theorem singleParameter_symm_degree {p : Polynomial R} {h : ℕ}
     (hp : p.natDegree ≤ h) :
     (uniqueAlgEquiv R σ).symm p ∈ weightedSupportLE (fun _ : σ => 1) h := by
   intro α hα
-  have hne := mem_support_iff.mp hα
+  have hne := mem_support_iff.1 hα
   change ((uniqueAlgEquiv R σ).symm p).coeff α ≠ 0 at hne
   rw [coeff_uniqueAlgEquiv_symm] at hne
   have hbound := (Polynomial.le_natDegree_of_ne_zero hne).trans hp
@@ -7038,7 +7039,7 @@ theorem singleParameter_symm_degree {p : Polynomial R} {h : ℕ}
 theorem singleParameter_eval (p : MvPolynomial σ R) (x : R) :
     (uniqueAlgEquiv R σ p).eval x = aeval (fun _ : σ => x) p := by
   exact eval₂_const_uniqueAlgEquiv (φ := RingHom.id R)
-theorem singleParameter_symm_eval (p : Polynomial R) (x : R) :
+theorem cx (p : Polynomial R) (x : R) :
     aeval (fun _ : σ => x) ((uniqueAlgEquiv R σ).symm p) = p.eval x := by
   exact eval₂_const_uniqueAlgEquiv_symm (φ := RingHom.id R)
 theorem exists_singleParameter_integer_lift (P : MvPolynomial σ ℝ) (g : ℕ → ℤ)
@@ -7052,25 +7053,25 @@ theorem exists_singleParameter_integer_lift (P : MvPolynomial σ ℝ) (g : ℕ �
       (∀ n < N, aeval (fun _ => (n : ℝ)) Q = (g n : ℝ)) ∧
       ∀ n < N, ‖aeval (fun _ => (n : ℝ)) Q - aeval (fun _ => (n : ℝ)) P‖ ≤ ε := by
   obtain ⟨Q, hQ, hint, heq, hclose⟩ := exists_integer_polynomial_lift
-    (uniqueAlgEquiv ℝ σ P) g (singleParameter_natDegree_le hdegree) hsmall
+    (uniqueAlgEquiv ℝ σ P) g (eh hdegree) hsmall
     (by simpa only [singleParameter_eval] using happrox)
   refine ⟨(uniqueAlgEquiv ℝ σ).symm Q, singleParameter_symm_degree hQ, ?_, ?_, ?_⟩
-  · simpa only [singleParameter_symm_eval] using hint
-  · simpa only [singleParameter_symm_eval] using heq
-  · simpa only [singleParameter_symm_eval, singleParameter_eval] using hclose
-end Erdos3
+  · simpa only [cx] using hint
+  · simpa only [cx] using heq
+  · simpa only [cx, singleParameter_eval] using hclose
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 open MvPolynomial
-namespace PolynomialPatch.LowestLayerModel
-variable {σ : Type*} {s D E h : ℕ} {A : PolynomialPatch σ s (D + E)}
-    (L : A.LowestLayerModel h)
+namespace Xx.Rr
+variable {σ : Type*} {s D E h : ℕ} {A : Xx σ s (D + E)}
+    (L : A.Rr h)
 theorem residualMatrix_lower : (1 - L.matrix).IsLowerTriangular := by
   intro i j hij
   change i < j at hij
@@ -7085,14 +7086,14 @@ noncomputable def normalizedOrigin : Fin D → MvPolynomial σ ℝ :=
   polynomialMatrixAction (L.integerChange⁻¹.map (Int.castRingHom ℝ)) L.origin
 theorem normalizedOrigin_degree (i : Fin D) :
     L.normalizedOrigin i ∈ weightedSupportLE (fun _ : σ => 1) h :=
-  polynomialMatrixAction_degree _ L.origin L.degree i
+  cf _ L.origin L.degree i
 theorem normalizedOrigin_residual (t : σ → ℝ) (y : Fin D → ℝ) :
     (1 - L.matrix).mulVec ((fun i => aeval t (L.origin i)) -
       (L.integerChange.map (Int.castRingHom ℝ)).mulVec y) =
       (reducedTriangularMatrix (1 - L.matrix)).mulVec
         ((fun i => aeval t (L.normalizedOrigin i)) - y) := by
   have hU : IsUnit L.integerChange.det := by rw [L.integerChange_det]; exact isUnit_one
-  simpa only [normalizedOrigin, polynomialMatrixAction_eval, integerChange,
+  simpa only [normalizedOrigin, bt, integerChange,
     reducedTriangularMatrix] using real_basis_change_residual (1 - L.matrix)
       L.integerChange hU (fun i => aeval t (L.origin i)) y
 theorem exists_freeze_normalized (U : Set (σ → ℝ))
@@ -7104,16 +7105,16 @@ theorem exists_freeze_normalized (U : Set (σ → ℝ))
     {ε : ℝ} (hε : (D : ℝ) * ε < 1 / 12)
     (hosc : ∀ t ∈ U, ‖(fun i => aeval t (L.normalizedOrigin i) - aeval t (J i)) -
       (fun i => aeval t₀ (L.normalizedOrigin i) - aeval t₀ (J i))‖ ≤ ε) :
-    ∃ F : PolynomialPatch σ s E, F.kernel.lip = A.kernel.lip ∧
+    ∃ F : Xx σ s E, F.kernel.lip = A.kernel.lip ∧
       (∀ i, F.weight i = A.weight (i.natAdd D)) ∧
       ∀ t ∈ U, dist (A.value t) (F.value t) ≤ A.kernel.lip * ((D : ℝ) * ε) := by
   let I := polynomialMatrixAction (L.integerChange.map (Int.castRingHom ℝ)) J
   let w (t : σ → ℝ) := L.integerChange.mulVec (v t)
   have hI : ∀ i, I i ∈ weightedSupportLE (fun _ : σ => 1) h :=
-    polynomialMatrixAction_degree _ J hJ
+    cf _ J hJ
   have hIeval : ∀ t ∈ U, ∀ i, aeval t (I i) = (w t i : ℝ) := by
     intro t ht i
-    have heval := congrFun (polynomialMatrixAction_eval
+    have heval := congrFun (bt
       (L.integerChange.map (Int.castRingHom ℝ)) J t) i
     change aeval t (I i) = _ at heval
     rw [heval]
@@ -7125,7 +7126,7 @@ theorem exists_freeze_normalized (U : Set (σ → ℝ))
           (fun i => aeval t (L.normalizedOrigin i) - aeval t (J i)) := by
     change (1 - L.matrix).mulVec ((fun i => aeval t (L.origin i)) -
       (fun i => aeval t (polynomialMatrixAction _ J i))) = _
-    rw [polynomialMatrixAction_eval]
+    rw [bt]
     exact L.normalizedOrigin_residual t (fun i => aeval t (J i))
   apply L.exists_freeze A U I w hI hIeval t₀ ht₀ bref href hε
   intro t ht
@@ -7138,52 +7139,52 @@ theorem exists_freeze_normalized (U : Set (σ → ℝ))
         (fun i => aeval t₀ (L.normalizedOrigin i) - aeval t₀ (J i))
   exact hbound.trans (mul_le_mul_of_nonneg_left
     (by simpa only [dist_eq_norm] using hosc t ht) (Nat.cast_nonneg D))
-end PolynomialPatch.LowestLayerModel
-end Erdos3
+end Xx.Rr
+end Zz
 end
 section
-namespace Erdos3.PolynomialPatch.LowestLayerModel
+namespace Zz.Xx.Rr
 open MvPolynomial
-variable {σ τ : Type*} {s D E h : ℕ} {A : PolynomialPatch σ s (D + E)}
-noncomputable def reparam (L : A.LowestLayerModel h)
+variable {σ τ : Type*} {s D E h : ℕ} {A : Xx σ s (D + E)}
+noncomputable def reparam (L : A.Rr h)
     (f : σ → MvPolynomial τ ℝ)
     (hf : ∀ a, f a ∈ weightedSupportLE (fun _ : τ => 1) 1) :
-    (A.reparam f hf).LowestLayerModel h where
+    (A.reparam f hf).Rr h where
   matrix := L.matrix
   strict := L.strict
   origin i := aeval f (L.origin i)
-  degree i := weightedSupportLE_aeval (fun _ : σ => 1) (fun _ : τ => 1) f hf (L.degree i)
+  degree i := bc (fun _ : σ => 1) (fun _ : τ => 1) f hf (L.degree i)
   weights := L.weights
   form_eq t := by
-    change ((A.form.reparam f hf).slots t).takePrefix = _
-    rw [PolynomialSlots.reparam_slots, L.form_eq]
+    change ((A.form.reparam f hf).slots t).bx = _
+    rw [Vv.reparam_slots, L.form_eq]
     simp only [MvPolynomial.comp_aeval_apply]
-theorem reparam_normalizedOrigin (L : A.LowestLayerModel h)
+theorem reparam_normalizedOrigin (L : A.Rr h)
     (f : σ → MvPolynomial τ ℝ)
     (hf : ∀ a, f a ∈ weightedSupportLE (fun _ : τ => 1) 1) (i : Fin D) :
     (L.reparam f hf).normalizedOrigin i = aeval f (L.normalizedOrigin i) := by
   simp [normalizedOrigin, polynomialMatrixAction, reparam, integerChange]
-noncomputable def onAffineLine (L : A.LowestLayerModel h) (a q : σ → ℝ) :
-    (A.onAffineLine a q).LowestLayerModel h :=
-  L.reparam (PolynomialPatch.affineLineParameters a q) (PolynomialPatch.affineLineParameters_degree a q)
-theorem onAffineLine_normalizedOrigin_eval (L : A.LowestLayerModel h)
+noncomputable def onAffineLine (L : A.Rr h) (a q : σ → ℝ) :
+    (A.onAffineLine a q).Rr h :=
+  L.reparam (Xx.affineLineParameters a q) (Xx.affineLineParameters_degree a q)
+theorem onAffineLine_normalizedOrigin_eval (L : A.Rr h)
     (a q : σ → ℝ) (n : ℝ) (i : Fin D) :
     aeval (fun _ : Unit => n) ((L.onAffineLine a q).normalizedOrigin i) =
       aeval (fun j => a j + q j * n) (L.normalizedOrigin i) := by
   change aeval (fun _ : Unit => n) ((L.reparam _ _).normalizedOrigin i) = _
   rw [reparam_normalizedOrigin, MvPolynomial.comp_aeval_apply]
-  have hargs : (fun j => aeval (fun _ : Unit => n) (PolynomialPatch.affineLineParameters a q j)) =
+  have hargs : (fun j => aeval (fun _ : Unit => n) (Xx.affineLineParameters a q j)) =
       (fun j => a j + q j * n) := by
     funext j
-    simp [PolynomialPatch.affineLineParameters, MvPolynomial.aeval_eq_eval]
+    simp [Xx.affineLineParameters, MvPolynomial.aeval_eq_eval]
   rw [hargs]
-end Erdos3.PolynomialPatch.LowestLayerModel
+end Zz.Xx.Rr
 end
 section
-namespace Erdos3
+namespace Zz
 open MvPolynomial
 open scoped NNReal
-def PatchKernel.zeroWithLip (d : ℕ) (L : ℝ≥0) : PatchKernel d where
+def Ss.zeroWithLip (d : ℕ) (L : ℝ≥0) : Ss d where
   value _ := 0
   nonneg _ := le_rfl
   le_one _ := zero_le_one
@@ -7194,9 +7195,9 @@ def PatchKernel.zeroWithLip (d : ℕ) (L : ℝ≥0) : PatchKernel d where
     intro x y
     rw [dist_self]
     exact mul_nonneg L.coe_nonneg (dist_nonneg (x := x) (y := y))
-namespace PolynomialPatch.LowestLayerModel
-variable {s D E h : ℕ} {A : PolynomialPatch Unit s (D + E)}
-theorem exists_freeze_normalized_cell_at (L : A.LowestLayerModel h)
+namespace Xx.Rr
+variable {s D E h : ℕ} {A : Xx Unit s (D + E)}
+theorem exists_freeze_normalized_cell_at (L : A.Rr h)
     (g : ℕ → Fin D → ℤ) (z : Fin D → ℝ) {N n₀ : ℕ} {δ : ℝ}
     (hδ : 0 ≤ δ) (hsmall : (2 : ℝ) ^ (h + 1) * δ < 1)
     (hfreeze : (D : ℝ) * (2 * δ) < 1 / 12)
@@ -7204,14 +7205,14 @@ theorem exists_freeze_normalized_cell_at (L : A.LowestLayerModel h)
       ‖aeval (fun _ : Unit => (n : ℝ)) (L.normalizedOrigin i) - g n i - z i‖ ≤ δ)
     (hn₀ : n₀ < N) (bref : Fin (D + E) → ℤ)
     (href : A.kernel.value ((A.form.slots (fun _ => (n₀ : ℝ))).residual bref) ≠ 0) :
-    ∃ F : PolynomialPatch Unit s E, F.kernel.lip = A.kernel.lip ∧
+    ∃ F : Xx Unit s E, F.kernel.lip = A.kernel.lip ∧
       (∀ i, F.weight i = A.weight (i.natAdd D)) ∧
       ∀ n < N, dist (A.value (fun _ => (n : ℝ))) (F.value (fun _ => (n : ℝ))) ≤
         A.kernel.lip * ((D : ℝ) * (2 * δ)) := by
   have hlift (i : Fin D) := exists_singleParameter_integer_lift
     (L.normalizedOrigin i - C (z i)) (fun n => g n i)
     ((weightedSupportLE _ _).sub_mem (L.normalizedOrigin_degree i)
-      (weightedSupportLE_C _ _ _)) hsmall
+      (bi _ _ _)) hsmall
     (show ∀ n < N, ‖(g n i : ℝ) - aeval (fun _ : Unit => (n : ℝ))
         (L.normalizedOrigin i - C (z i))‖ ≤ δ from by
       intro n hn
@@ -7229,7 +7230,7 @@ theorem exists_freeze_normalized_cell_at (L : A.LowestLayerModel h)
   have hdist (n : ℕ) (hn : n < N) :
       dist (fun i => aeval (fun _ : Unit => (n : ℝ)) (L.normalizedOrigin i) -
         aeval (fun _ : Unit => (n : ℝ)) (J i)) z ≤ δ := by
-    apply (dist_pi_le_iff hδ).mpr
+    apply (dist_pi_le_iff hδ).2
     intro i
     rw [hJeq i n hn]
     simpa only [dist_eq_norm] using hcell n hn i
@@ -7249,13 +7250,13 @@ theorem exists_freeze_normalized_cell_at (L : A.LowestLayerModel h)
   obtain ⟨F, hF, hweights, herror⟩ := L.exists_freeze_normalized U J v hJ hint
     (fun _ => (n₀ : ℝ)) ⟨n₀, hn₀, rfl⟩ bref href hfreeze hosc
   exact ⟨F, hF, hweights, fun n hn => herror (fun _ => (n : ℝ)) ⟨n, hn, rfl⟩⟩
-theorem exists_freeze_normalized_cell (L : A.LowestLayerModel h)
+theorem exists_freeze_normalized_cell (L : A.Rr h)
     (g : ℕ → Fin D → ℤ) (z : Fin D → ℝ) {N : ℕ} {δ : ℝ}
     (hδ : 0 ≤ δ) (hsmall : (2 : ℝ) ^ (h + 1) * δ < 1)
     (hfreeze : (D : ℝ) * (2 * δ) < 1 / 12)
     (hcell : ∀ n < N, ∀ i,
       ‖aeval (fun _ : Unit => (n : ℝ)) (L.normalizedOrigin i) - g n i - z i‖ ≤ δ) :
-    ∃ F : PolynomialPatch Unit s E, F.kernel.lip = A.kernel.lip ∧
+    ∃ F : Xx Unit s E, F.kernel.lip = A.kernel.lip ∧
       (∀ i, F.weight i = A.weight (i.natAdd D)) ∧
       ∀ n < N, dist (A.value (fun _ => (n : ℝ))) (F.value (fun _ => (n : ℝ))) ≤
         A.kernel.lip * ((D : ℝ) * (2 * δ)) := by
@@ -7265,33 +7266,33 @@ theorem exists_freeze_normalized_cell (L : A.LowestLayerModel h)
     exact L.exists_freeze_normalized_cell_at g z hδ hsmall hfreeze hcell hn b hb
   · let base := A.freezePrefix (fun _ : Fin D => (0 : MvPolynomial Unit ℝ))
       (fun _ => (weightedSupportLE _ _).zero_mem) (0 : Fin D → ℝ)
-    let F : PolynomialPatch Unit s E := { base with kernel := PatchKernel.zeroWithLip E A.kernel.lip }
+    let F : Xx Unit s E := { base with kernel := Ss.zeroWithLip E A.kernel.lip }
     have hF (t : Unit → ℝ) : F.value t = 0 := by
-      apply (F.form.slots t).patchValue_eq_zero F.kernel
+      apply (F.form.slots t).bq F.kernel
       intro b
       rfl
     have hA (n : ℕ) (hn : n < N) : A.value (fun _ => (n : ℝ)) = 0 := by
-      apply (A.form.slots (fun _ => (n : ℝ))).patchValue_eq_zero A.kernel
+      apply (A.form.slots (fun _ => (n : ℝ))).bq A.kernel
       intro b
-      exact not_ne_iff.mp (fun hb => hex ⟨n, hn, b, hb⟩)
+      exact not_ne_iff.1 (fun hb => hex ⟨n, hn, b, hb⟩)
     refine ⟨F, rfl, (fun _ => rfl), ?_⟩
     intro n hn
     rw [hA n hn, hF, dist_self]
     positivity
-end PolynomialPatch.LowestLayerModel
-end Erdos3
+end Xx.Rr
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 open MvPolynomial
-theorem PolynomialCoordinatePartitionBound.freeze_layer {h p : ℕ} {K : ℝ}
-    (hpartition : PolynomialCoordinatePartitionBound.{0} h K p)
-    {s D E N H : ℕ} (A : PolynomialPatch Unit s (D + E)) (L : A.LowestLayerModel h)
+theorem ac.freeze_layer {h p : ℕ} {K : ℝ}
+    (hpartition : ac.{0} h K p)
+    {s D E N H : ℕ} (A : Xx Unit s (D + E)) (L : A.Rr h)
     (hH : 0 < H) (hscale : K * ((D : ℝ) + 1) ≤ H)
     (hsize : H ^ (p * (D + 1) ^ (2 * h)) ≤ N)
     (hsmall : (2 : ℝ) ^ (h + 1) * ((h : ℝ) / H) < 1)
     (hfreeze : (D : ℝ) * (2 * ((h : ℝ) / H)) < 1 / 12) :
-    ∃ (Q : FiniteProgressionPartition N) (F : Q.Label → PolynomialPatch Unit s E),
+    ∃ (Q : Uu N) (F : Q.Label → Xx Unit s E),
       Fintype.card Q.Label * H ≤ 2 ^ h * N ∧
       ∀ i, (F i).kernel.lip = A.kernel.lip ∧
         (∀ j, (F i).weight j = A.weight (j.natAdd D)) ∧
@@ -7299,11 +7300,11 @@ theorem PolynomialCoordinatePartitionBound.freeze_layer {h p : ℕ} {K : ℝ}
           dist (A.value (fun _ => ((Q.start i + Q.step i * n : ℕ) : ℝ)))
             ((F i).value (fun _ => (n : ℝ))) ≤ A.kernel.lip * ((D : ℝ) * (2 * ((h : ℝ) / H))) := by
   let P := fun i => MvPolynomial.uniqueAlgEquiv ℝ Unit (L.normalizedOrigin i)
-  have hP : ∀ i, (P i).natDegree ≤ h := fun i => singleParameter_natDegree_le (L.normalizedOrigin_degree i)
+  have hP : ∀ i, (P i).natDegree ≤ h := fun i => eh (L.normalizedOrigin_degree i)
   obtain ⟨Q, z, m, hcount, herror⟩ := hpartition (Fin D) P hP N H hH
     (by simpa only [Fintype.card_fin] using hscale) (by simpa only [Fintype.card_fin] using hsize)
   have hcell (i : Q.Label) :
-      ∃ F : PolynomialPatch Unit s E, F.kernel.lip = A.kernel.lip ∧
+      ∃ F : Xx Unit s E, F.kernel.lip = A.kernel.lip ∧
         (∀ j, F.weight j = A.weight (j.natAdd D)) ∧
         ∀ n < Q.length i,
           dist (A.value (fun _ => ((Q.start i + Q.step i * n : ℕ) : ℝ)))
@@ -7314,7 +7315,7 @@ theorem PolynomialCoordinatePartitionBound.freeze_layer {h p : ℕ} {K : ℝ}
       intro n hn j
       change ‖aeval (fun _ : Unit => (n : ℝ))
         ((L.onAffineLine _ _).normalizedOrigin j) - m i n j - z i j‖ ≤ _
-      rw [PolynomialPatch.LowestLayerModel.onAffineLine_normalizedOrigin_eval]
+      rw [Xx.Rr.onAffineLine_normalizedOrigin_eval]
       have he := herror i n hn j
       simpa only [P, singleParameter_eval, Nat.cast_add, Nat.cast_mul, Real.norm_eq_abs] using he
     obtain ⟨F, hFlip, hFweights, hFerr⟩ := L'.exists_freeze_normalized_cell (m i) (z i)
@@ -7322,22 +7323,22 @@ theorem PolynomialCoordinatePartitionBound.freeze_layer {h p : ℕ} {K : ℝ}
     refine ⟨F, hFlip, hFweights, ?_⟩
     intro n hn
     have he := hFerr n hn
-    rw [PolynomialPatch.onAffineLine_value] at he
+    rw [Xx.onAffineLine_value] at he
     change dist (A.value _) (F.value _) ≤ A.kernel.lip * _ at he
     simpa only [Nat.cast_add, Nat.cast_mul] using he
   choose F hFlip hFweights hFerr using hcell
   exact ⟨Q, F, hcount, fun i => ⟨hFlip i, hFweights i, hFerr i⟩⟩
-end Erdos3
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3.FiniteProgressionPartition
+namespace Zz.Uu
 open scoped BigOperators
-theorem exists_large_score_cell {N H : ℕ} (P : FiniteProgressionPartition N)
+theorem exists_large_score_cell {N H : ℕ} (P : Uu N)
     (hN : 0 < N) (hH : 0 < H) (f B : ℕ → ℝ) (V : P.Label → ℕ → ℝ)
     {b σ ε C : ℝ} (hb : b ∈ Set.Icc (0 : ℝ) 1) (hσ : 0 < σ) (hC : 0 < C)
     (hf : ∀ n < N, f n ∈ Set.Icc (0 : ℝ) 1)
@@ -7351,10 +7352,10 @@ theorem exists_large_score_cell {N H : ℕ} (P : FiniteProgressionPartition N)
   have hNR : (0 : ℝ) < N := by exact_mod_cast hN
   have hHR : (0 : ℝ) < H := by exact_mod_cast hH
   have hcost : (Fintype.card P.Label : ℝ) * (σ * H / (8 * C)) / N ≤ σ / 8 := by
-    apply (div_le_iff₀ hNR).mpr
+    apply (div_le_iff₀ hNR).2
     rw [show (Fintype.card P.Label : ℝ) * (σ * H / (8 * C)) =
       ((Fintype.card P.Label : ℝ) * H * σ) / (8 * C) by ring]
-    apply (div_le_iff₀ (by positivity : 0 < 8 * C)).mpr
+    apply (div_le_iff₀ (by positivity : 0 < 8 * C)).2
     nlinarith [mul_le_mul_of_nonneg_right hcount hσ.le]
   have hg (n : Fin N) : (f n.val - b) * B n.val ≤ 1 := by
     have h := mul_le_mul_of_nonneg_right (show f n.val - b ≤ 1 by linarith [(hf n.val n.isLt).2, hb.1])
@@ -7380,17 +7381,17 @@ theorem exists_large_score_cell {N H : ℕ} (P : FiniteProgressionPartition N)
       (𝔼 n : Fin (P.length i), (f (P.start i + P.step i * n.val) - b) * V i n.val) + ε := by
     calc
       _ ≤ 𝔼 n : Fin (P.length i), ((f (P.start i + P.step i * n.val) - b) * V i n.val + ε) :=
-        Finset.expect_le_expect fun n _ => hpoint n
-      _ = _ := by rw [Finset.expect_add_distrib]; simp
+        expect_le_expect fun n _ => hpoint n
+      _ = _ := by rw [expect_add_distrib]; simp
   exact ⟨i, hlarge, by linarith⟩
-end Erdos3.FiniteProgressionPartition
+end Zz.Uu
 end
 section
-namespace Erdos3
+namespace Zz
 open scoped BigOperators
-theorem PolynomialCoordinatePartitionBound.layer_score_step {h p : ℕ} {K : ℝ}
-    (hpartition : PolynomialCoordinatePartitionBound.{0} h K p)
-    {s D E N H : ℕ} (A : PolynomialPatch Unit s (D + E)) (L : A.LowestLayerModel h)
+theorem ac.layer_score_step {h p : ℕ} {K : ℝ}
+    (hpartition : ac.{0} h K p)
+    {s D E N H : ℕ} (A : Xx Unit s (D + E)) (L : A.Rr h)
     (hH : 0 < H) (hscale : K * ((D : ℝ) + 1) ≤ H)
     (hsize : H ^ (p * (D + 1) ^ (2 * h)) ≤ N)
     (hsmall : (2 : ℝ) ^ (h + 1) * ((h : ℝ) / H) < 1)
@@ -7399,7 +7400,7 @@ theorem PolynomialCoordinatePartitionBound.layer_score_step {h p : ℕ} {K : ℝ
     {b σ : ℝ} (hb : b ∈ Set.Icc (0 : ℝ) 1) (hσ : 0 < σ)
     (hroom : 8 * (A.kernel.lip : ℝ) * D * h ≤ σ * H)
     (hscore : σ ≤ 𝔼 n : Fin N, (f n.val - b) * A.value (fun _ => (n.val : ℝ))) :
-    ∃ (q a len : ℕ) (F : PolynomialPatch Unit s E), 0 < q ∧
+    ∃ (q a len : ℕ) (F : Xx Unit s E), 0 < q ∧
       σ * H / (2 : ℝ) ^ (h + 3) ≤ len ∧ (∀ n < len, a + q * n < N) ∧
       F.kernel.lip = A.kernel.lip ∧ (∀ j, F.weight j = A.weight (j.natAdd D)) ∧
       σ / 2 < 𝔼 n : Fin len, (f (a + q * n.val) - b) * F.value (fun _ => (n.val : ℝ)) := by
@@ -7410,7 +7411,7 @@ theorem PolynomialCoordinatePartitionBound.layer_score_step {h p : ℕ} {K : ℝ
   have hroom' : 4 * ((A.kernel.lip : ℝ) * ((D : ℝ) * (2 * ((h : ℝ) / H)))) ≤ σ := by
     rw [show 4 * ((A.kernel.lip : ℝ) * ((D : ℝ) * (2 * ((h : ℝ) / H)))) =
       (8 * (A.kernel.lip : ℝ) * D * h) / H by ring]
-    exact (div_le_iff₀ hHR).mpr hroom
+    exact (div_le_iff₀ hHR).2 hroom
   obtain ⟨i, hlarge, hretained⟩ := Q.exists_large_score_cell hN hH f
     (fun n => A.value (fun _ => (n : ℝ))) (fun i n => (F i).value (fun _ => (n : ℝ)))
     hb hσ (by positivity : 0 < (2 : ℝ) ^ h) hf (fun n _ => A.value_mem_Icc _)
@@ -7419,15 +7420,15 @@ theorem PolynomialCoordinatePartitionBound.layer_score_step {h p : ℕ} {K : ℝ
     (fun n hn => Q.point_lt i hn), (hproperties i).1, (hproperties i).2.1, hretained⟩
   have heq : (2 : ℝ) ^ (h + 3) = 8 * (2 : ℝ) ^ h := by rw [pow_add]; ring
   simpa only [heq] using hlarge
-end Erdos3
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 structure LayerResetScales (s r : ℕ) (L : ℝ) where
   threshold : ℕ → ℕ
   cellScale : ℕ → ℕ
@@ -7436,7 +7437,7 @@ structure LayerResetScales (s r : ℕ) (L : ℝ) where
   exponent : ℕ → ℕ
   score_pos : ∀ h ≤ s + 1, 0 < score h
   constant_nonneg : ∀ h ≤ s, 0 ≤ constant h
-  partition : ∀ h ≤ s, PolynomialCoordinatePartitionBound.{0} h (constant h) (exponent h)
+  partition : ∀ h ≤ s, ac.{0} h (constant h) (exponent h)
   cell_pos : ∀ h ≤ s, 0 < cellScale h
   scale_bound : ∀ h ≤ s, constant h * ((r : ℝ) + 1) ≤ cellScale h
   power_bound : ∀ h ≤ s, cellScale h ^ (exponent h * (r + 1) ^ (2 * h)) ≤ threshold h
@@ -7446,49 +7447,49 @@ structure LayerResetScales (s r : ℕ) (L : ℝ) where
   score_next : ∀ h ≤ s, score (h + 1) ≤ score h / 2
   length_bound : ∀ h ≤ s, (threshold (h + 1) : ℝ) ≤
     score h * cellScale h / (2 : ℝ) ^ (h + 3)
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
-def layerResetThreshold (s B T h : ℕ) : ℕ := T ^ ((2 * B) ^ (s + 1 - h))
-def layerResetCellScale (s B T h : ℕ) : ℕ := T ^ (2 * (2 * B) ^ (s - h))
+namespace Zz
+def ap (s B T h : ℕ) : ℕ := T ^ ((2 * B) ^ (s + 1 - h))
+def ar (s B T h : ℕ) : ℕ := T ^ (2 * (2 * B) ^ (s - h))
 @[simp] theorem layerResetThreshold_terminal (s B T : ℕ) :
-    layerResetThreshold s B T (s + 1) = T := by simp [layerResetThreshold]
+    ap s B T (s + 1) = T := by simp [ap]
 theorem layerResetThreshold_pos {s B T h : ℕ} (hT : 0 < T) :
-    0 < layerResetThreshold s B T h := pow_pos hT _
+    0 < ap s B T h := pow_pos hT _
 theorem layerResetThreshold_ge {s B T h : ℕ} (hB : 0 < B) (hT : 0 < T) :
-    T ≤ layerResetThreshold s B T h := by
+    T ≤ ap s B T h := by
   exact (Nat.pow_one T).symm.trans_le
-    (Nat.pow_le_pow_right hT (by exact Nat.one_le_iff_ne_zero.mpr (ne_of_gt (pow_pos (by omega) _))))
+    (Nat.pow_le_pow_right hT (by exact Nat.one_le_iff_ne_zero.2 (ne_of_gt (pow_pos (by omega) _))))
 theorem layerResetCellScale_sq {s B T h : ℕ} :
-    layerResetCellScale s B T h = (layerResetThreshold s B T (h + 1)) ^ 2 := by
+    ar s B T h = (ap s B T (h + 1)) ^ 2 := by
   have heq : s + 1 - (h + 1) = s - h := by omega
-  simp only [layerResetCellScale, layerResetThreshold, heq, ← pow_mul]
+  simp only [ar, ap, heq, ← pow_mul]
   congr 1
   omega
-theorem layerResetCellScale_ge {s B T h : ℕ} (hB : 0 < B) (hT : 0 < T) :
-    T ≤ layerResetCellScale s B T h := by
+theorem ee {s B T h : ℕ} (hB : 0 < B) (hT : 0 < T) :
+    T ≤ ar s B T h := by
   rw [layerResetCellScale_sq]
   exact (layerResetThreshold_ge hB hT).trans
     ((Nat.pow_one _).symm.trans_le (Nat.pow_le_pow_right (layerResetThreshold_pos hT) (by omega)))
 theorem layerResetCellScale_power {s B T h : ℕ} (hh : h ≤ s) :
-    layerResetCellScale s B T h ^ B = layerResetThreshold s B T h := by
+    ar s B T h ^ B = ap s B T h := by
   have heq : s + 1 - h = (s - h) + 1 := by omega
-  simp only [layerResetCellScale, layerResetThreshold, heq, ← pow_mul, pow_succ]
+  simp only [ar, ap, heq, ← pow_mul, pow_succ]
   congr 1
   ring
 theorem layerReset_exponent_polynomial (s p r : ℕ) :
     (2 * (p * (r + 1) ^ (2 * s))) ^ s = (2 * p) ^ s * (r + 1) ^ (2 * s * s) := by
   rw [← mul_assoc, mul_pow, ← pow_mul]
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 open scoped BigOperators
 namespace LayerResetScales
 theorem reset_from {s r : ℕ} {L : ℝ} (S : LayerResetScales s r L)
     (m h : ℕ) (hh : 0 < h) (hlevel : h + m = s + 1)
-    {d N : ℕ} (A : PolynomialPatch Unit s d) (hrank : d ≤ r)
+    {d N : ℕ} (A : Xx Unit s d) (hrank : d ≤ r)
     (hlip : (A.kernel.lip : ℝ) ≤ L) (hweight : ∀ i, h ≤ A.weight i)
     (hN : S.threshold h ≤ N) (f : ℕ → ℝ)
     (hf : ∀ n < N, f n ∈ Set.Icc (0 : ℝ) 1)
@@ -7515,11 +7516,11 @@ theorem reset_from {s r : ℕ} {L : ℝ} (S : LayerResetScales s r L)
       exact (not_le_of_gt hs) hz
     let : NeZero N := ⟨hNpos.ne'⟩
     have hc : 0 ≤ A.kernel.value 0 := by
-      simpa only [PolynomialPatch.value_rank_zero] using (A.value_mem_Icc (fun _ => 0)).1
+      simpa only [Xx.value_rank_zero] using (A.value_mem_Icc (fun _ => 0)).1
     have hmean : 0 < (𝔼 n : Fin N, f n.val) - b := by
       have hs := (S.score_pos h (by omega)).trans_le hscore
-      simp only [PolynomialPatch.value_rank_zero, ← Finset.expect_mul,
-        Finset.expect_sub_distrib, Fintype.expect_const] at hs
+      simp only [Xx.value_rank_zero, ← expect_mul,
+        expect_sub_distrib, Fintype.expect_const] at hs
       by_contra hn
       exact (not_lt_of_ge (mul_nonpos_of_nonpos_of_nonneg (le_of_not_gt hn) hc)) hs
     refine ⟨1, 0, N, by omega, ?_, ?_, ?_⟩
@@ -7571,7 +7572,7 @@ theorem reset_from {s r : ℕ} {L : ℝ} (S : LayerResetScales s r L)
       congr 1
       ring
 theorem density_increment {s r : ℕ} {L : ℝ} (S : LayerResetScales s r L)
-    {d N : ℕ} (A : PolynomialPatch Unit s d) (hrank : d ≤ r)
+    {d N : ℕ} (A : Xx Unit s d) (hrank : d ≤ r)
     (hlip : (A.kernel.lip : ℝ) ≤ L) (hN : S.threshold 1 ≤ N)
     (f : ℕ → ℝ) (hf : ∀ n < N, f n ∈ Set.Icc (0 : ℝ) 1)
     {b : ℝ} (hb : b ∈ Set.Icc (0 : ℝ) 1)
@@ -7580,13 +7581,13 @@ theorem density_increment {s r : ℕ} {L : ℝ} (S : LayerResetScales s r L)
       (∀ n < len, a + q * n < N) ∧ b < 𝔼 n : Fin len, f (a + q * n.val) :=
   S.reset_from s 1 (by omega) (by omega) A hrank hlip A.weight_pos hN f hf hb hscore
 end LayerResetScales
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 noncomputable def powerLayerResetScales {s r T p : ℕ} {K L σ : ℝ}
     (hp : 0 < p) (hK : 0 ≤ K) (hL : 0 ≤ L) (hT : 0 < T) (hσ : 0 < σ)
-    (hpartition : ∀ h ≤ s, PolynomialCoordinatePartitionBound.{0} h K p)
+    (hpartition : ∀ h ≤ s, ac.{0} h K p)
     (hscale : K * ((r : ℝ) + 1) ≤ T)
     (hlift : (2 : ℝ) ^ (s + 1) * s < T)
     (hfreeze : 24 * (r : ℝ) * s < T)
@@ -7595,9 +7596,9 @@ noncomputable def powerLayerResetScales {s r T p : ℕ} {K L σ : ℝ}
   let B := p * (r + 1) ^ (2 * s)
   have hB : 0 < B := Nat.mul_pos hp (pow_pos (by omega) _)
   have hT0 : (0 : ℝ) < T := by exact_mod_cast hT
-  have hge (h : ℕ) : (T : ℝ) ≤ layerResetCellScale s B T h := by
-    exact_mod_cast layerResetCellScale_ge (h := h) hB hT
-  have hcell (h : ℕ) : (0 : ℝ) < layerResetCellScale s B T h := hT0.trans_le (hge h)
+  have hge (h : ℕ) : (T : ℝ) ≤ ar s B T h := by
+    exact_mod_cast ee (h := h) hB hT
+  have hcell (h : ℕ) : (0 : ℝ) < ar s B T h := hT0.trans_le (hge h)
   have hprod (h : ℕ) (hh : h ≤ s) (x : ℝ) (hx : (T : ℝ) ≤ x) :
       σ * T / (2 : ℝ) ^ s ≤ (σ / (2 : ℝ) ^ h) * x := by
     have hdiv : σ / (2 : ℝ) ^ s ≤ σ / (2 : ℝ) ^ h :=
@@ -7607,15 +7608,15 @@ noncomputable def powerLayerResetScales {s r T p : ℕ} {K L σ : ℝ}
       _ = (σ / (2 : ℝ) ^ s) * T := by ring
       _ ≤ _ := mul_le_mul hdiv hx hT0.le (by positivity)
   refine {
-    threshold := layerResetThreshold s B T
-    cellScale := layerResetCellScale s B T
+    threshold := ap s B T
+    cellScale := ar s B T
     score := fun h => σ / (2 : ℝ) ^ h
     constant := fun _ => K
     exponent := fun _ => p
     score_pos := fun h _ => div_pos hσ (by positivity)
     constant_nonneg := fun _ _ => hK
     partition := hpartition
-    cell_pos := fun h _ => hT.trans_le (layerResetCellScale_ge hB hT)
+    cell_pos := fun h _ => hT.trans_le (ee hB hT)
     scale_bound := fun h _ => hscale.trans (hge h)
     power_bound := ?_
     lift_error := ?_
@@ -7627,11 +7628,11 @@ noncomputable def powerLayerResetScales {s r T p : ℕ} {K L σ : ℝ}
   · intro h hh
     have he : p * (r + 1) ^ (2 * h) ≤ B :=
       Nat.mul_le_mul_left p (Nat.pow_le_pow_right (by omega) (by omega))
-    exact (Nat.pow_le_pow_right (hT.trans_le (layerResetCellScale_ge hB hT)) he).trans_eq
+    exact (Nat.pow_le_pow_right (hT.trans_le (ee hB hT)) he).trans_eq
       (layerResetCellScale_power hh)
   · intro h hh
     rw [← mul_div_assoc]
-    apply (div_lt_one (hcell h)).mpr
+    apply (div_lt_one (hcell h)).2
     calc
       _ ≤ (2 : ℝ) ^ (s + 1) * s := mul_le_mul
         (pow_le_pow_right₀ (by norm_num) (by omega)) (by exact_mod_cast hh)
@@ -7639,10 +7640,10 @@ noncomputable def powerLayerResetScales {s r T p : ℕ} {K L σ : ℝ}
       _ < T := hlift
       _ ≤ _ := hge h
   · intro h hh
-    apply (lt_div_iff₀ (by norm_num : (0 : ℝ) < 12)).mpr
-    rw [show (r : ℝ) * (2 * ((h : ℝ) / layerResetCellScale s B T h)) * 12 =
-      (24 * r * h) / layerResetCellScale s B T h by ring]
-    apply (div_lt_one (hcell h)).mpr
+    apply (lt_div_iff₀ (by norm_num : (0 : ℝ) < 12)).2
+    rw [show (r : ℝ) * (2 * ((h : ℝ) / ar s B T h)) * 12 =
+      (24 * r * h) / ar s B T h by ring]
+    apply (div_lt_one (hcell h)).2
     calc
       _ ≤ 24 * (r : ℝ) * s := mul_le_mul_of_nonneg_left (by exact_mod_cast hh) (by positivity)
       _ < T := hfreeze
@@ -7650,38 +7651,38 @@ noncomputable def powerLayerResetScales {s r T p : ℕ} {K L σ : ℝ}
   · intro h hh
     calc
       _ ≤ 8 * L * r * s := mul_le_mul_of_nonneg_left (by exact_mod_cast hh) (by positivity)
-      _ ≤ σ * T / (2 : ℝ) ^ s := (le_div_iff₀ (by positivity)).mpr hroom
+      _ ≤ σ * T / (2 : ℝ) ^ s := (le_div_iff₀ (by positivity)).2 hroom
       _ ≤ _ := hprod h hh _ (hge h)
   · intro h _
     simp only [pow_succ, div_div]
     exact le_rfl
   · intro h hh
-    let A := layerResetThreshold s B T (h + 1)
+    let A := ap s B T (h + 1)
     have hA : (T : ℝ) ≤ A := by exact_mod_cast layerResetThreshold_ge (h := h + 1) hB hT
     have hc : (2 : ℝ) ^ (h + 3) ≤ (σ / (2 : ℝ) ^ h) * A := by
       calc
         _ ≤ (2 : ℝ) ^ (s + 3) := pow_le_pow_right₀ (by norm_num) (by omega)
         _ ≤ σ * T / (2 : ℝ) ^ s := by
-          apply (le_div_iff₀ (by positivity)).mpr
+          apply (le_div_iff₀ (by positivity)).2
           simpa only [← pow_add, show s + 3 + s = 2 * s + 3 by omega] using hlength
         _ ≤ _ := hprod h hh _ hA
-    apply (le_div_iff₀ (by positivity : (0 : ℝ) < 2 ^ (h + 3))).mpr
+    apply (le_div_iff₀ (by positivity : (0 : ℝ) < 2 ^ (h + 3))).2
     rw [layerResetCellScale_sq, Nat.cast_pow]
     change (A : ℝ) * 2 ^ (h + 3) ≤ (σ / 2 ^ h) * A ^ 2
     nlinarith [mul_le_mul_of_nonneg_left hc (Nat.cast_nonneg (α := ℝ) A)]
-end Erdos3
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 open scoped BigOperators
 theorem polynomial_patch_density_increment (s : ℕ) :
     ∃ (K : ℝ) (p : ℕ), 1 ≤ K ∧ 0 < p ∧
-      ∀ (d N T : ℕ) (A : PolynomialPatch Unit s d), 0 < T →
+      ∀ (d N T : ℕ) (A : Xx Unit s d), 0 < T →
         K * ((d : ℝ) + 1) ≤ T →
         (2 : ℝ) ^ (s + 1) * s < T → 24 * (d : ℝ) * s < T →
         T ^ ((2 * p) ^ s * (d + 1) ^ (2 * s * s)) ≤ N →
@@ -7705,18 +7706,18 @@ theorem polynomial_patch_density_increment (s : ℕ) :
     change σ / (2 : ℝ) ^ 1 ≤ _
     exact (div_le_self hσ.le (by norm_num)).trans hscore
   obtain ⟨q, a, len, hq, hlen, hin, hdense⟩ := S.density_increment A le_rfl le_rfl hN f hf hb hs
-  change layerResetThreshold s (p * (d + 1) ^ (2 * s)) T (s + 1) ≤ len at hlen
+  change ap s (p * (d + 1) ^ (2 * s)) T (s + 1) ≤ len at hlen
   rw [layerResetThreshold_terminal] at hlen
   exact ⟨q, a, len, hq, hlen, hin, hdense⟩
-end Erdos3
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 theorem exists_patch_reset_budget (s : ℕ) {K : ℝ} (hK : 1 ≤ K) :
     ∃ C : ℝ, 1 ≤ C ∧ ∀ (d T : ℕ) (L σ : ℝ), 0 ≤ L → 0 < σ → σ ≤ 1 →
       C * ((d : ℝ) + 1) * (L + 1) ≤ σ * T →
@@ -7757,17 +7758,17 @@ theorem exists_patch_reset_budget (s : ℕ) {K : ℝ} (hK : 1 ≤ K) :
       _ ≤ C * U := mul_le_mul hCroom hLdU (by positivity) (by linarith)
       _ ≤ σ * T := hbound'
   · exact (hClength.trans (le_mul_of_one_le_right (by linarith) hU)).trans hbound'
-end Erdos3
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 open scoped BigOperators
-theorem polynomial_patch_score_le_one {s d N : ℕ} (A : PolynomialPatch Unit s d)
+theorem eb {s d N : ℕ} (A : Xx Unit s d)
     (f : ℕ → ℝ) (hf : ∀ n < N, f n ∈ Set.Icc (0 : ℝ) 1)
     {b : ℝ} (hb : b ∈ Set.Icc (0 : ℝ) 1) :
     (𝔼 n : Fin N, (f n.val - b) * A.value (fun _ => (n.val : ℝ))) ≤ 1 := by
@@ -7775,14 +7776,14 @@ theorem polynomial_patch_score_le_one {s d N : ℕ} (A : PolynomialPatch Unit s 
   · subst N
     simp
   · let : NeZero N := ⟨hN⟩
-    apply Finset.expect_le Finset.univ_nonempty
+    apply expect_le univ_nonempty
     intro n _
     have hB := A.value_mem_Icc (fun _ => (n.val : ℝ))
     have hle : f n.val - b ≤ 1 := by linarith [(hf n.val n.isLt).2, hb.1]
     exact (mul_le_mul_of_nonneg_right hle hB.1).trans (by simpa using hB.2)
 theorem quantitative_polynomial_patch_reset (s : ℕ) :
     ∃ (C : ℝ) (P : ℕ), 1 ≤ C ∧ 0 < P ∧
-      ∀ (d N T : ℕ) (A : PolynomialPatch Unit s d) (f : ℕ → ℝ),
+      ∀ (d N T : ℕ) (A : Xx Unit s d) (f : ℕ → ℝ),
         (∀ n < N, f n ∈ Set.Icc (0 : ℝ) 1) →
         ∀ b σ : ℝ, b ∈ Set.Icc (0 : ℝ) 1 → 0 < σ →
         C * ((d : ℝ) + 1) * ((A.kernel.lip : ℝ) + 1) ≤ σ * T →
@@ -7794,19 +7795,19 @@ theorem quantitative_polynomial_patch_reset (s : ℕ) :
   obtain ⟨C, hC, hbudget⟩ := exists_patch_reset_budget s hK
   refine ⟨C, (2 * p) ^ s, hC, pow_pos (by omega) _, ?_⟩
   intro d N T A f hf b σ hb hσ hscale hsize hscore
-  have hσ1 := hscore.trans (polynomial_patch_score_le_one A f hf hb)
+  have hσ1 := hscore.trans (eb A f hf hb)
   obtain ⟨hT, hKscale, hlift, hfreeze, hroom, hlength⟩ :=
     hbudget d T A.kernel.lip σ A.kernel.lip.coe_nonneg hσ hσ1 hscale
   exact hreset d N T A hT hKscale hlift hfreeze hsize f hf b σ hb hσ hroom hlength hscore
-end Erdos3
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 theorem exists_reset_scale_of_log_bound {Q N : ℕ} (hQ : 0 < Q)
     {B : ℝ} (hB : 1 ≤ B)
     (hsize : 2 * (Q : ℝ) * Real.log (2 * B) ≤ Real.log N) :
@@ -7816,13 +7817,13 @@ theorem exists_reset_scale_of_log_bound {Q N : ℕ} (hQ : 0 < Q)
   have hB0 : 0 < 2 * B := by linarith
   have hlogB : 0 < Real.log (2 * B) := Real.log_pos (by linarith)
   have hlogN : 0 < Real.log N := (mul_pos (by positivity) hlogB).trans_le hsize
-  have hN1 : (1 : ℝ) < N := (Real.log_pos_iff (Nat.cast_nonneg N)).mp hlogN
+  have hN1 : (1 : ℝ) < N := (Real.log_pos_iff (Nat.cast_nonneg N)).1 hlogN
   have hN0 : (0 : ℝ) < N := by linarith
   let x := Real.log N / (2 * Q)
   let Y := Real.exp x
   have hBY : 2 * B ≤ Y := by
-    apply (Real.log_le_iff_le_exp hB0).mp
-    exact (le_div_iff₀ (by positivity)).mpr (by nlinarith [hsize])
+    apply (Real.log_le_iff_le_exp hB0).1
+    exact (le_div_iff₀ (by positivity)).2 (by nlinarith [hsize])
   have hY2 : 2 ≤ Y := by linarith
   let T := ⌈Y⌉₊
   have hYT : Y ≤ (T : ℝ) := Nat.le_ceil Y
@@ -7849,16 +7850,16 @@ theorem log_log_length_loss {N M : ℕ} {Q : ℝ}
   have hN1 : (1 : ℝ) < N := by exact_mod_cast hN
   have hlogN : 0 < Real.log N := Real.log_pos hN1
   have hx : 0 < Real.log N / Q := div_pos hlogN hQ
-  have hM1 : (1 : ℝ) < M := (Real.one_lt_exp_iff.mpr hx).trans_le hM
+  have hM1 : (1 : ℝ) < M := (Real.one_lt_exp_iff.2 hx).trans_le hM
   have hlogM : Real.log N / Q ≤ Real.log M :=
-    (Real.le_log_iff_exp_le (by linarith)).mpr hM
+    (Real.le_log_iff_exp_le (by linarith)).2 hM
   have h := Real.log_le_log hx hlogM
   rw [Real.log_div hlogN.ne' hQ.ne'] at h
   exact ⟨by exact_mod_cast hM1, h⟩
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 theorem log_patch_reset_cost_le {C L σ U : ℝ} (hC : 0 < C) (hL : 0 ≤ L)
     (hσ : 0 < σ) (hLip : L + 1 ≤ Real.exp U) (hscore : Real.exp (-U) ≤ σ)
     (d : ℕ) :
@@ -7866,8 +7867,8 @@ theorem log_patch_reset_cost_le {C L σ U : ℝ} (hC : 0 < C) (hL : 0 ≤ L)
       Real.log (2 * C) + Real.log ((d : ℝ) + 1) + 2 * U := by
   have hLp : 0 < L + 1 := by linarith
   have hd : (0 : ℝ) < d + 1 := by positivity
-  have hlogL : Real.log (L + 1) ≤ U := (Real.log_le_iff_le_exp hLp).mpr hLip
-  have hlogσ : -U ≤ Real.log σ := (Real.le_log_iff_exp_le hσ).mpr hscore
+  have hlogL : Real.log (L + 1) ≤ U := (Real.log_le_iff_le_exp hLp).2 hLip
+  have hlogσ : -U ≤ Real.log σ := (Real.le_log_iff_exp_le hσ).2 hscore
   rw [Real.log_div (by positivity) hσ.ne',
     Real.log_mul (by positivity) hLp.ne', Real.log_mul (by positivity) hd.ne']
   linarith
@@ -7883,13 +7884,13 @@ theorem slice_reset_log_room {Q C U : ℝ} {d N M : ℕ}
   have hlogN : 2 * U ≤ Real.log N := by
     nlinarith [mul_nonneg (by linarith : 0 ≤ Q) (add_nonneg hlogC hlogd)]
   have hN : (1 : ℝ) < N :=
-    (Real.log_pos_iff (Nat.cast_nonneg N)).mp (by linarith)
+    (Real.log_pos_iff (Nat.cast_nonneg N)).1 (by linarith)
   refine ⟨by exact_mod_cast hN, by linarith, ?_⟩
   linarith
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 theorem patch_reset_cutoff_bound {C P U : ℝ} (hC : 1 ≤ C) (hP : 0 ≤ P)
     (hU : 1 ≤ U) (d a : ℕ) :
     4 * P * ((d : ℝ) + 1) ^ a * (Real.log (2 * C) + Real.log ((d : ℝ) + 1) + 2 * U) ≤
@@ -7927,29 +7928,29 @@ theorem patch_reset_cutoff_of_loglog {C P U R V : ℝ} {N : ℕ}
       Real.log_mul hconst.ne' (by positivity), Real.log_pow]
     have hr := mul_le_mul_of_nonneg_left hR (Nat.cast_nonneg (α := ℝ) (a + 1))
     linarith
-  exact (Real.log_le_log_iff (by positivity) hlogN).mp hlog
-end Erdos3
+  exact (Real.log_le_log_iff (by positivity) hlogN).1 hlog
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 open Filter
 theorem eventually_two_resource_costs_fit {μ γ β A B D : ℝ}
     (hμ : μ < β) (hγ : γ < β) (hA : 0 < A) (hB : 0 < B) (hD : 0 < D) :
     ∀ᶠ p : ℝ in atTop,
       B * p ^ μ * Real.log (2 + p) + D * p ^ γ * Real.log (2 + p) ≤ A * p ^ β := by
-  have hfirst := eventually_rpow_log_le hμ (by linarith : 0 < A / 2) hB
-  have hsecond := eventually_rpow_log_le hγ (by linarith : 0 < A / 2) hD
+  have hfirst := eg hμ (by linarith : 0 < A / 2) hB
+  have hsecond := eg hγ (by linarith : 0 < A / 2) hD
   filter_upwards [hfirst, hsecond] with p hp hq
   linarith
 theorem eventually_constant_add_rank_loss_paid {μ δ A B L₀ : ℝ}
     (hμ : 0 ≤ μ) (hgap : μ < δ) (hA : 0 < A) (hB : 0 ≤ B) (hL : 0 ≤ L₀) :
     ∀ᶠ p : ℝ in atTop, L₀ + B * p ^ μ * Real.log (2 + p) ≤ A * p ^ δ := by
-  have hlarge := eventually_rpow_log_le hgap hA (by linarith : 0 < B + L₀ + 1)
+  have hlarge := eg hgap hA (by linarith : 0 < B + L₀ + 1)
   filter_upwards [hlarge, eventually_ge_atTop (1 : ℝ), eventually_ge_atTop (Real.exp 1)] with
     p hlarge hp he
   have hpow : 1 ≤ p ^ μ := Real.one_le_rpow hp hμ
   have hlog : 1 ≤ Real.log (2 + p) :=
-    (Real.le_log_iff_exp_le (by linarith)).mpr (by linarith)
+    (Real.le_log_iff_exp_le (by linarith)).2 (by linarith)
   have hprod : 1 ≤ p ^ μ * Real.log (2 + p) := one_le_mul_of_one_le_of_one_le hpow hlog
   have hconstant := mul_le_mul_of_nonneg_left hprod hL
   nlinarith
@@ -7966,7 +7967,7 @@ theorem subquadratic_patch_iteration_budgets {K q A c B D L₀ : ℝ}
         A * (β * c * p ^ (β + ν - 1))) := by
   dsimp only
   obtain ⟨_, _, hμ, hμν, hβ, _, hgap⟩ := subquadratic_rank_exponents hK hq hq2
-  have hν4 := (gainExponent_pos_le_quarter hK).2
+  have hν4 := (bu hK).2
   have hfit := eventually_two_resource_costs_fit
     (by linarith : levelCoefficient K * Real.log q < 1 - (gainExponent K - levelCoefficient K * Real.log q) / 2)
     hβ hA (by positivity : 0 < (a + 1 : ℕ) * B) hD
@@ -7976,15 +7977,15 @@ theorem subquadratic_patch_iteration_budgets {K q A c B D L₀ : ℝ}
     (by positivity : 0 ≤ (a : ℝ) * B) hL
   filter_upwards [hfit, hpaid] with p hfit hpaid
   exact ⟨hfit, by simpa only [mul_assoc] using hpaid⟩
-end Erdos3
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 open scoped BigOperators
 theorem patch_reset_log_loss_eq {P : ℕ} (hP : 0 < P) (d a : ℕ) :
     Real.log (2 * (P * (d + 1) ^ a : ℕ)) =
@@ -7995,7 +7996,7 @@ theorem patch_reset_log_loss_eq {P : ℕ} (hP : 0 < P) (d a : ℕ) :
     Real.log_pow]
 theorem logarithmic_polynomial_patch_reset (s : ℕ) :
     ∃ (C : ℝ) (P : ℕ), 1 ≤ C ∧ 0 < P ∧
-      ∀ (d N : ℕ) (A : PolynomialPatch Unit s d) (f : ℕ → ℝ),
+      ∀ (d N : ℕ) (A : Xx Unit s d) (f : ℕ → ℝ),
         (∀ n < N, f n ∈ Set.Icc (0 : ℝ) 1) →
         ∀ b σ : ℝ, b ∈ Set.Icc (0 : ℝ) 1 → 0 < σ →
         let Q := P * (d + 1) ^ (2 * s * s)
@@ -8016,8 +8017,8 @@ theorem logarithmic_polynomial_patch_reset (s : ℕ) :
   have hcost : 1 ≤ cost := one_le_mul_of_one_le_of_one_le
     (one_le_mul_of_one_le_of_one_le hC (by have := Nat.cast_nonneg (α := ℝ) d; linarith))
     (by have := A.kernel.lip.coe_nonneg; linarith)
-  have hσ1 := hscore.trans (polynomial_patch_score_le_one A f hf hb)
-  have hB : 1 ≤ cost / σ := (le_div_iff₀ hσ).mpr (by linarith)
+  have hσ1 := hscore.trans (eb A f hf hb)
+  have hB : 1 ≤ cost / σ := (le_div_iff₀ hσ).2 (by linarith)
   have hsize' : 2 * (Q : ℝ) * Real.log (2 * (cost / σ)) ≤ Real.log N := by
     convert hsize using 1
     congr 2
@@ -8025,7 +8026,7 @@ theorem logarithmic_polynomial_patch_reset (s : ℕ) :
     ring
   obtain ⟨hN, T, _, hBT, hTN, hroot⟩ := exists_reset_scale_of_log_bound hQ hB hsize'
   have hscale : C * ((d : ℝ) + 1) * ((A.kernel.lip : ℝ) + 1) ≤ σ * T := by
-    have h := (div_le_iff₀ hσ).mp hBT
+    have h := (div_le_iff₀ hσ).1 hBT
     change cost ≤ σ * T
     simpa only [mul_comm] using h
   obtain ⟨q, a, len, hq, hlen, hin, hdense⟩ := hreset d N T A f hf b σ hb hσ hscale hTN hscore
@@ -8034,14 +8035,14 @@ theorem logarithmic_polynomial_patch_reset (s : ℕ) :
   obtain ⟨hlen1, hloss⟩ := log_log_length_loss hN (by positivity : (0 : ℝ) < 2 * Q) hroot'
   refine ⟨q, a, len, hq, hlen1, hin, hroot', ?_, hdense⟩
   simpa only [Q, patch_reset_log_loss_eq hP] using hloss
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 open scoped BigOperators
 theorem sliced_polynomial_patch_reset (s : ℕ) :
     ∃ (C : ℝ) (P : ℕ), 1 ≤ C ∧ 0 < P ∧
-      ∀ (d N M a₀ q₀ : ℕ) (U : ℝ) (A : PolynomialPatch Unit s d) (f : ℕ → ℝ),
+      ∀ (d N M a₀ q₀ : ℕ) (U : ℝ) (A : Xx Unit s d) (f : ℕ → ℝ),
         0 < q₀ → (∀ n < M, a₀ + q₀ * n < N) →
         (∀ n < N, f n ∈ Set.Icc (0 : ℝ) 1) → 1 ≤ U →
         Real.log N - U ≤ Real.log M → (A.kernel.lip : ℝ) + 1 ≤ Real.exp U →
@@ -8073,7 +8074,7 @@ theorem sliced_polynomial_patch_reset (s : ℕ) :
     (fun n => f (a₀ + q₀ * n)) (fun n hn => hf _ (hslice n hn)) b (Real.exp (-U))
     hb (Real.exp_pos (-U)) hresetSize hscore
   have hrootParent : Real.exp (Real.log N / (4 * Q)) ≤ len := by
-    apply le_trans (Real.exp_le_exp.mpr ?_) hroot
+    apply le_trans (Real.exp_le_exp.2 ?_) hroot
     calc
       _ = (Real.log N / 2) / (2 * Q) := by ring
       _ ≤ _ := div_le_div_of_nonneg_right hhalf (by positivity)
@@ -8097,19 +8098,19 @@ theorem sliced_polynomial_patch_reset (s : ℕ) :
     funext n
     congr 1
     ring
-end Erdos3
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 open scoped BigOperators
 theorem resource_controlled_patch_reset (s : ℕ) :
     ∃ (C : ℝ) (P : ℕ), 1 ≤ C ∧ 0 < P ∧
-      ∀ (d N M a₀ q₀ : ℕ) (U R V : ℝ) (A : PolynomialPatch Unit s d) (f : ℕ → ℝ),
+      ∀ (d N M a₀ q₀ : ℕ) (U R V : ℝ) (A : Xx Unit s d) (f : ℕ → ℝ),
         1 < N → 0 < q₀ → (∀ n < M, a₀ + q₀ * n < N) →
         (∀ n < N, f n ∈ Set.Icc (0 : ℝ) 1) → 1 ≤ U →
         Real.log N - U ≤ Real.log M → (A.kernel.lip : ℝ) + 1 ≤ Real.exp U →
@@ -8137,15 +8138,15 @@ theorem resource_controlled_patch_reset (s : ℕ) :
   refine ⟨q, a, len, hq, hlen, hin, ?_, hdense⟩
   have hR' := mul_le_mul_of_nonneg_left hR (Nat.cast_nonneg (α := ℝ) (2 * s * s))
   linarith
-end Erdos3
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 noncomputable def densityParameter (α : ℝ) : ℝ := max 2 (Real.log (2 / α))
 theorem densityParameter_ge_two (α : ℝ) : 2 ≤ densityParameter α := le_max_left _ _
 theorem densityParameter_drop {α α' G p δ : ℝ}
@@ -8166,9 +8167,9 @@ theorem densityParameter_drop {α α' G p δ : ℝ}
 theorem selected_amplification_log_gain {κ H₀ K p : ℝ}
     (hκ : 0 < κ) (hH : 1 < κ * H₀) (hK : 1 < K) (hp : 1 ≤ p) :
     p ^ gainExponent K * (Real.log (κ * H₀) / 2) - Real.log 2 ≤
-      Real.log (κ * amplificationGain κ H₀ ⌊levelCoefficient K * Real.log p⌋₊ / 2) := by
+      Real.log (κ * bk κ H₀ ⌊levelCoefficient K * Real.log p⌋₊ / 2) := by
   have hbase : 0 < κ * H₀ := by linarith
-  have hid : κ * amplificationGain κ H₀ ⌊levelCoefficient K * Real.log p⌋₊ =
+  have hid : κ * bk κ H₀ ⌊levelCoefficient K * Real.log p⌋₊ =
       (κ * H₀) ^ (2 ^ ⌊levelCoefficient K * Real.log p⌋₊) := by
     rw [amplificationGain_closed hκ.ne']
     field_simp
@@ -8177,67 +8178,67 @@ theorem selected_amplification_log_gain {κ H₀ K p : ℝ}
     (Real.log_nonneg hH.le)
   norm_cast at hlow ⊢
   linarith
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 open scoped BigOperators
-def intervalIndicator (S : Finset ℕ) (n : ℕ) : ℝ := if n ∈ S then 1 else 0
+def bb (S : Finset ℕ) (n : ℕ) : ℝ := if n ∈ S then 1 else 0
 noncomputable def intervalDensity (N : ℕ) (S : Finset ℕ) : ℝ := S.card / (N : ℝ)
 theorem intervalIndicator_mem_Icc (S : Finset ℕ) (n : ℕ) :
-    intervalIndicator S n ∈ Set.Icc (0 : ℝ) 1 := by
-  unfold intervalIndicator
+    bb S n ∈ Set.Icc (0 : ℝ) 1 := by
+  unfold bb
   split <;> norm_num
-theorem mean_intervalIndicator {N : ℕ} {S : Finset ℕ} (hS : S ⊆ Finset.range N) :
-    (𝔼 n : Fin N, intervalIndicator S n.val) = intervalDensity N S := by
+theorem mean_intervalIndicator {N : ℕ} {S : Finset ℕ} (hS : S ⊆ range N) :
+    (𝔼 n : Fin N, bb S n.val) = intervalDensity N S := by
   classical
   rw [Fintype.expect_eq_sum_div_card, Fintype.card_fin]
-  have hfilter : (Finset.range N).filter (fun n => n ∈ S) = S := by
+  have hfilter : (range N).filter (fun n => n ∈ S) = S := by
     ext n
-    simp only [Finset.mem_filter]
+    simp only [mem_filter]
     exact ⟨fun h => h.2, fun h => ⟨hS h, h⟩⟩
-  have hsum : (∑ n : Fin N, intervalIndicator S n.val) = (S.card : ℝ) := by
+  have hsum : (∑ n : Fin N, bb S n.val) = (S.card : ℝ) := by
     rw [Fin.sum_univ_eq_sum_range]
-    simp only [intervalIndicator, ← Finset.sum_filter, Finset.sum_const,
+    simp only [bb, ← sum_filter, sum_const,
       nsmul_eq_mul, mul_one, hfilter]
   rw [hsum]
   rfl
 theorem intervalDensity_pos {N : ℕ} {S : Finset ℕ} (hN : 0 < N) (hS : S.Nonempty) :
     0 < intervalDensity N S :=
-  div_pos (by exact_mod_cast Finset.card_pos.mpr hS) (by exact_mod_cast hN)
-def progressionPreimage (S : Finset ℕ) (a q M : ℕ) : Finset ℕ :=
-  (Finset.range M).filter fun n => a + q * n ∈ S
+  div_pos (by exact_mod_cast card_pos.2 hS) (by exact_mod_cast hN)
+def ao (S : Finset ℕ) (a q M : ℕ) : Finset ℕ :=
+  (range M).filter fun n => a + q * n ∈ S
 theorem progressionPreimage_subset (S : Finset ℕ) (a q M : ℕ) :
-    progressionPreimage S a q M ⊆ Finset.range M := Finset.filter_subset _ _
-theorem APFree.progressionPreimage {S : Finset ℕ} {k : ℕ} (hS : APFree (S : Set ℕ) k)
-    (a q M : ℕ) (hq : 0 < q) : APFree (progressionPreimage S a q M : Set ℕ) k := by
+    ao S a q M ⊆ range M := filter_subset _ _
+theorem APFree.ao {S : Finset ℕ} {k : ℕ} (hS : APFree (S : Set ℕ) k)
+    (a q M : ℕ) (hq : 0 < q) : APFree (ao S a q M : Set ℕ) k := by
   apply (hS.affine_preimage a q hq).mono
   intro n hn
-  exact (Finset.mem_filter.mp hn).2
+  exact (mem_filter.1 hn).2
 theorem mean_progression_indicator (S : Finset ℕ) (a q M : ℕ) :
-    (𝔼 n : Fin M, intervalIndicator S (a + q * n.val)) =
-      intervalDensity M (progressionPreimage S a q M) := by
+    (𝔼 n : Fin M, bb S (a + q * n.val)) =
+      intervalDensity M (ao S a q M) := by
   rw [← mean_intervalIndicator (progressionPreimage_subset S a q M)]
-  apply Finset.expect_congr rfl
+  apply expect_congr rfl
   intro n _
-  simp only [intervalIndicator, progressionPreimage, Finset.mem_filter, Finset.mem_range,
+  simp only [bb, ao, mem_filter, mem_range,
     n.isLt, true_and]
 theorem intervalDensity_pos_iff {N : ℕ} {S : Finset ℕ} (hN : 0 < N) :
     0 < intervalDensity N S ↔ S.Nonempty := by
   constructor
   · intro h
     by_contra hn
-    have he : S = ∅ := Finset.not_nonempty_iff_eq_empty.mp hn
+    have he : S = ∅ := not_nonempty_iff_eq_empty.1 hn
     simp [he, intervalDensity] at h
   · exact intervalDensity_pos hN
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 open Filter
 theorem eventually_sublinear_drop_room {ν c : ℝ} (hν : ν < 1) :
     ∀ᶠ p : ℝ in atTop, 2 ≤ p - c * p ^ ν := by
-  have hgrowth := (tendsto_rpow_atTop (sub_pos.mpr hν)).eventually_ge_atTop (2 * c)
+  have hgrowth := (tendsto_rpow_atTop (sub_pos.2 hν)).eventually_ge_atTop (2 * c)
   filter_upwards [hgrowth, eventually_ge_atTop (4 : ℝ)] with p hp hp4
   have hp0 : 0 < p := by linarith
   have hmul := mul_le_mul_of_nonneg_right hp (Real.rpow_nonneg hp0.le ν)
@@ -8249,11 +8250,11 @@ theorem exists_selected_density_drop {κ H₀ K : ℝ}
     (hκ : 0 < κ) (hH : 1 < κ * H₀) (hK : 2 ≤ K) :
     ∃ c : ℝ, 0 < c ∧ ∀ᶠ p : ℝ in atTop,
       c * p ^ gainExponent K ≤
-        Real.log (κ * amplificationGain κ H₀ ⌊levelCoefficient K * Real.log p⌋₊ / 2) ∧
+        Real.log (κ * bk κ H₀ ⌊levelCoefficient K * Real.log p⌋₊ / 2) ∧
       2 ≤ p - c * p ^ gainExponent K := by
   let c := Real.log (κ * H₀) / 4
   have hc : 0 < c := div_pos (Real.log_pos hH) (by norm_num)
-  obtain ⟨hν, hν4⟩ := gainExponent_pos_le_quarter hK
+  obtain ⟨hν, hν4⟩ := bu hK
   have hroom := eventually_sublinear_drop_room (c := c) (by linarith : gainExponent K < 1)
   have hlarge := (tendsto_rpow_atTop hν).eventually_ge_atTop (Real.log 2 / c)
   refine ⟨c, hc, ?_⟩
@@ -8261,46 +8262,46 @@ theorem exists_selected_density_drop {κ H₀ K : ℝ}
   refine ⟨?_, hroom⟩
   have hgain := selected_amplification_log_gain hκ hH (by linarith : 1 < K) hp
   have hlog2 : Real.log 2 ≤ c * p ^ gainExponent K := by
-    have h := (div_le_iff₀ hc).mp hlarge
+    have h := (div_le_iff₀ hc).1 hlarge
     simpa only [mul_comm] using h
   dsimp only [c] at hlog2 ⊢
   nlinarith
-end Erdos3
+end Zz
 end
 section
-namespace Erdos3
-structure APFreeInterval (k : ℕ) where
+namespace Zz
+structure Tt (k : ℕ) where
   length : ℕ
   length_gt_one : 1 < length
   points : Finset ℕ
-  subset : points ⊆ Finset.range length
+  subset : points ⊆ range length
   nonempty : points.Nonempty
   free : APFree (points : Set ℕ) k
-namespace APFreeInterval
+namespace Tt
 variable {k : ℕ}
-noncomputable def density (S : APFreeInterval k) : ℝ := intervalDensity S.length S.points
-noncomputable def parameter (S : APFreeInterval k) : ℝ := densityParameter S.density
-theorem density_pos (S : APFreeInterval k) : 0 < S.density :=
+noncomputable def density (S : Tt k) : ℝ := intervalDensity S.length S.points
+noncomputable def parameter (S : Tt k) : ℝ := densityParameter S.density
+theorem density_pos (S : Tt k) : 0 < S.density :=
   intervalDensity_pos (by have := S.length_gt_one; omega) S.nonempty
-theorem parameter_ge_two (S : APFreeInterval k) : 2 ≤ S.parameter := densityParameter_ge_two _
-def reindex (S : APFreeInterval k) (a q len : ℕ) (hq : 0 < q) (hlen : 1 < len)
-    (hpos : 0 < intervalDensity len (progressionPreimage S.points a q len)) : APFreeInterval k where
+theorem parameter_ge_two (S : Tt k) : 2 ≤ S.parameter := densityParameter_ge_two _
+def reindex (S : Tt k) (a q len : ℕ) (hq : 0 < q) (hlen : 1 < len)
+    (hpos : 0 < intervalDensity len (ao S.points a q len)) : Tt k where
   length := len
   length_gt_one := hlen
-  points := progressionPreimage S.points a q len
+  points := ao S.points a q len
   subset := progressionPreimage_subset _ _ _ _
-  nonempty := (intervalDensity_pos_iff (by omega)).mp hpos
-  free := S.free.progressionPreimage a q len hq
-end APFreeInterval
-end Erdos3
+  nonempty := (intervalDensity_pos_iff (by omega)).1 hpos
+  free := S.free.ao a q len hq
+end Tt
+end Zz
 end
 section
-namespace Erdos3
+namespace Zz
 theorem densityParameter_eq_log_of_two_lt {α : ℝ}
     (hp : 2 < densityParameter α) :
     densityParameter α = Real.log (2 / α) := by
   have hlog : 2 < Real.log (2 / α) :=
-    (lt_max_iff.mp hp).resolve_left (lt_irrefl 2)
+    (lt_max_iff.1 hp).resolve_left (lt_irrefl 2)
   exact max_eq_right hlog.le
 theorem exp_neg_densityParameter_eq_half {α : ℝ}
     (hα : 0 < α) (hp : 2 < densityParameter α) :
@@ -8308,22 +8309,22 @@ theorem exp_neg_densityParameter_eq_half {α : ℝ}
   rw [densityParameter_eq_log_of_two_lt hp, Real.exp_neg,
     Real.exp_log (div_pos (by norm_num) hα)]
   simp only [inv_div]
-namespace APFreeInterval
-theorem exp_neg_parameter_eq_half {k : ℕ} (S : APFreeInterval k)
+namespace Tt
+theorem exp_neg_parameter_eq_half {k : ℕ} (S : Tt k)
     (hp : 2 < S.parameter) : Real.exp (-S.parameter) = S.density / 2 :=
   exp_neg_densityParameter_eq_half S.density_pos hp
-end APFreeInterval
-end Erdos3
+end Tt
+end Zz
 end
-end OAI
+end Yy
 end
 
 section
-namespace OAI
+namespace Yy
 section
-namespace Erdos3
+namespace Zz
 open scoped BigOperators
-theorem positive_patch_score_target_lt_one {s d N : ℕ} (A : PolynomialPatch Unit s d)
+theorem positive_patch_score_target_lt_one {s d N : ℕ} (A : Xx Unit s d)
     (f : ℕ → ℝ) (hf : ∀ n < N, f n ≤ 1) {b : ℝ}
     (hscore : 0 < 𝔼 n : Fin N, (f n.val - b) * A.value (fun _ => (n.val : ℝ))) : b < 1 := by
   by_contra hb
@@ -8331,14 +8332,14 @@ theorem positive_patch_score_target_lt_one {s d N : ℕ} (A : PolynomialPatch Un
   have hnonpos : (𝔼 n : Fin N, (f n.val - b) * A.value (fun _ => (n.val : ℝ))) ≤ 0 := by
     calc
       _ ≤ 𝔼 _n : Fin N, (0 : ℝ) := by
-        apply Finset.expect_le_expect
+        apply expect_le_expect
         intro n _
         exact mul_nonpos_of_nonpos_of_nonneg (by linarith [hf n.val n.isLt]) (A.value_mem_Icc _).1
       _ = 0 := by simp
   exact (not_lt_of_ge hnonpos) hscore
 theorem scored_patch_density_step (s : ℕ) :
     ∃ (C : ℝ) (P : ℕ), 1 ≤ C ∧ 0 < P ∧
-      ∀ (d N M a₀ q₀ : ℕ) (U R V G δ : ℝ) (A : PolynomialPatch Unit s d) (f : ℕ → ℝ),
+      ∀ (d N M a₀ q₀ : ℕ) (U R V G δ : ℝ) (A : Xx Unit s d) (f : ℕ → ℝ),
         1 < N → 0 < q₀ → (∀ n < M, a₀ + q₀ * n < N) →
         (∀ n < N, f n ∈ Set.Icc (0 : ℝ) 1) → 1 ≤ U →
         Real.log N - U ≤ Real.log M → (A.kernel.lip : ℝ) + 1 ≤ Real.exp U →
@@ -8365,42 +8366,42 @@ theorem scored_patch_density_step (s : ℕ) :
     hreset d N M a₀ q₀ U R V A f hN hq₀ hslice hf hU hM hLip hR hV hsize (G * α) hb hscore
   refine ⟨q, a, len, hq, hlen, hin, hloss, hdense, ?_⟩
   exact densityParameter_drop hα hG hdense.le (le_max_right _ _) hδ hroom
-end Erdos3
+end Zz
 end
-end OAI
+end Yy
 end
 
 namespace Erdos142PatchInterface
-open OAI.Erdos3 Real MvPolynomial
+open Yy.Zz Real MvPolynomial
 open scoped BigOperators NNReal
 
 def unshift (N : ℕ) (S : Finset ℕ) : Finset ℕ :=
-  (Finset.range N).filter (fun x => x+1 ∈ S)
+  (range N).filter (fun x => x+1 ∈ S)
 
-lemma unshift_mem {N : ℕ} {S : Finset ℕ} (hs : S ⊆ Finset.Icc 1 N) (x : ℕ) :
+lemma unshift_mem {N : ℕ} {S : Finset ℕ} (hs : S ⊆ Icc 1 N) (x : ℕ) :
     x ∈ unshift N S ↔ x+1 ∈ S := by
-  refine ⟨fun h => (Finset.mem_filter.mp h).2, fun h => ?_⟩
-  have hu := (Finset.mem_Icc.mp (hs h)).2
-  exact Finset.mem_filter.mpr ⟨Finset.mem_range.mpr (by omega),h⟩
+  refine ⟨fun h => (mem_filter.1 h).2, fun h => ?_⟩
+  have hu := (mem_Icc.1 (hs h)).2
+  exact mem_filter.2 ⟨mem_range.2 (by omega),h⟩
 
-lemma unshift_card {N : ℕ} {S : Finset ℕ} (hs : S ⊆ Finset.Icc 1 N) :
+lemma unshift_card {N : ℕ} {S : Finset ℕ} (hs : S ⊆ Icc 1 N) :
     (unshift N S).card = S.card := by
   have h : (unshift N S).map (addLeftEmbedding 1) = S := by
     ext y
     constructor
     · intro hy
-      obtain ⟨x,hx,rfl⟩ := Finset.mem_map.mp hy
+      obtain ⟨x,hx,rfl⟩ := mem_map.1 hy
       change 1+x ∈ S
-      simpa only [Nat.add_comm 1 x] using (unshift_mem hs x).mp hx
+      simpa only [Nat.add_comm 1 x] using (unshift_mem hs x).1 hx
     · intro hy
-      have hl := (Finset.mem_Icc.mp (hs hy)).1
-      exact Finset.mem_map.mpr ⟨y-1,(unshift_mem hs _).mpr (by simpa [Nat.sub_add_cancel hl] using hy),
+      have hl := (mem_Icc.1 (hs hy)).1
+      exact mem_map.2 ⟨y-1,(unshift_mem hs _).2 (by simpa [Nat.sub_add_cancel hl] using hy),
         by change 1+(y-1)=y; omega⟩
-  exact (Finset.card_map _).symm.trans (congrArg Finset.card h)
+  exact (card_map _).symm.trans (congrArg card h)
 
 end Erdos142PatchInterface
 
-open OAI.Erdos3 Erdos142PatchInterface Real
+open Yy.Zz Erdos142PatchInterface Real
 open scoped BigOperators NNReal
 
 theorem OMA.solution : OMA.R_Erdos142_erdos_142_variants_lower_R1_H2_R1_H1_R3.H2 := by
@@ -8416,28 +8417,28 @@ theorem OMA.solution : OMA.R_Erdos142_erdos_142_variants_lower_R1_H2_R1_H1_R3.H2
   refine ⟨L₀, ?_⟩
   intro N S p d M a q U R V G δ w poly Φ L hw hmono hdeg hΦ hsupp hlip hN hS hcard hp hq
     hslice hU hlen hcost hR hV hbudget hG hδ hroom hscore
-  let A : PolynomialPatch Unit s d :=
+  let A : Xx Unit s d :=
     ⟨w, fun i => (hw i).1, fun i => (hw i).2, hmono, ⟨poly, hdeg⟩,
       ⟨Φ, fun x => (hΦ x).1, fun x => (hΦ x).2, hsupp, L, hlip⟩⟩
   let B := unshift N S
-  let f := intervalIndicator B
+  let f := bb B
   have hav (i : ℕ) : f i = (if i+1 ∈ S then 1 else 0) := by
-    simp only [f, B, intervalIndicator, unshift_mem hS]
+    simp only [f, B, bb, unshift_mem hS]
   have hmean : (𝔼 n : Fin N, f n.val) = (S.card : ℝ) / N := by
     rw [show (𝔼 n : Fin N, f n.val) = intervalDensity N B from
-        mean_intervalIndicator (Finset.filter_subset _ _)]
+        mean_intervalIndicator (filter_subset _ _)]
     simp only [intervalDensity, B, unshift_card hS]
   have hparam : densityParameter ((S.card : ℝ) / N) = p := by
     simp only [densityParameter, div_div_eq_mul_div, hp]
   have hM : 0 < M := by
     by_contra! h
     have hm : M = 0 := by omega
-    simp only [hm, Finset.range_zero, Finset.sum_empty, Nat.cast_zero, div_zero] at hscore
+    simp only [hm, range_zero, sum_empty, Nat.cast_zero, div_zero] at hscore
     exact (not_le_of_gt (exp_pos _)) hscore
-  have horig : 1 ≤ a := by simpa using (Finset.mem_Icc.mp (hslice 0 hM)).1
+  have horig : 1 ≤ a := by simpa using (mem_Icc.1 (hslice 0 hM)).1
   have hmove (n : ℕ) : a - 1 + q * n + 1 = a + q * n := by omega
   have hins (n : ℕ) (hn : n < M) : a - 1 + q * n < N := by
-    have := (Finset.mem_Icc.mp (hslice n hn)).2
+    have := (mem_Icc.1 (hslice n hn)).2
     omega
   have hsco : exp (-U) ≤ 𝔼 n : Fin M, (f (a-1+q*n.val) -
       G * (𝔼 j : Fin N, f j.val)) * A.value (fun _ => (n.val : ℝ)) := by
@@ -8446,47 +8447,47 @@ theorem OMA.solution : OMA.R_Erdos142_erdos_142_variants_lower_R1_H2_R1_H1_R3.H2
         (f (a-1+q*n) - G * ((S.card : ℝ)/N)) * A.value (fun _ => (n : ℝ))) M]
     apply hscore.trans_eq
     congr 1
-    apply Finset.sum_congr rfl
+    apply sum_congr rfl
     intro n _
     rw [hav, hmove]
     by_cases hx : a + q * n ∈ S <;> simp only [hx, if_true, if_false] <;> rfl
   obtain ⟨q', a', m, hq', hm, hin, hlength, hdense, hnew⟩ := step d N M (a-1) q U R V G δ A f hN hq hins
     (fun n _ => intervalIndicator_mem_Icc B n) hU hlen hcost hR hV hbudget
     (by rw [hmean]; positivity) hG hδ (by rwa [hmean,hparam]) hsco
-  let T := (Finset.Icc 1 m).filter fun i => a'+1+(i-1)*q' ∈ S
-  have hmap : (progressionPreimage B a' q' m).map (addLeftEmbedding 1) = T := by
+  let T := (Icc 1 m).filter fun i => a'+1+(i-1)*q' ∈ S
+  have hmap : (ao B a' q' m).map (addLeftEmbedding 1) = T := by
     ext i
     constructor
     · intro hi
-      obtain ⟨n, hn, rfl⟩ := Finset.mem_map.mp hi
-      obtain ⟨hnm, hx⟩ := Finset.mem_filter.mp hn
+      obtain ⟨n, hn, rfl⟩ := mem_map.1 hi
+      obtain ⟨hnm, hx⟩ := mem_filter.1 hn
       change 1+n ∈ T
-      have hlt := Finset.mem_range.mp hnm
-      refine Finset.mem_filter.mpr ⟨Finset.mem_Icc.mpr ⟨by omega, by omega⟩, ?_⟩
+      have hlt := mem_range.1 hnm
+      refine mem_filter.2 ⟨mem_Icc.2 ⟨by omega, by omega⟩, ?_⟩
       have he : a'+1+(1+n-1)*q' = a'+q'*n+1 := by
         rw [show 1+n-1 = n by omega, Nat.mul_comm n q']; omega
       rw [he]
-      exact (unshift_mem hS _).mp hx
+      exact (unshift_mem hS _).1 hx
     · intro hi
-      obtain ⟨hmemb, hx⟩ := Finset.mem_filter.mp hi
-      obtain ⟨hlo,hhi⟩ := Finset.mem_Icc.mp hmemb
-      refine Finset.mem_map.mpr ⟨i-1, Finset.mem_filter.mpr
-        ⟨Finset.mem_range.mpr (by omega), (unshift_mem hS _).mpr ?_⟩, ?_⟩
+      obtain ⟨hmemb, hx⟩ := mem_filter.1 hi
+      obtain ⟨hlo,hhi⟩ := mem_Icc.1 hmemb
+      refine mem_map.2 ⟨i-1, mem_filter.2
+        ⟨mem_range.2 (by omega), (unshift_mem hS _).2 ?_⟩, ?_⟩
       · rwa [show a'+q'*(i-1)+1 = a'+1+(i-1)*q' by rw [Nat.mul_comm q']; omega]
       · change 1 + (i-1) = i
         omega
-  have hcount : (progressionPreimage B a' q' m).card = T.card :=
-    (Finset.card_map _).symm.trans (congrArg Finset.card hmap)
+  have hcount : (ao B a' q' m).card = T.card :=
+    (card_map _).symm.trans (congrArg card hmap)
   have hav' : (𝔼 i : Fin m, f (a' + q' * i.val)) = (T.card : ℝ) / m := by
     rw [show (𝔼 i : Fin m, f (a' + q' * i.val)) =
-        intervalDensity m (progressionPreimage B a' q' m) from mean_progression_indicator B a' q' m]
+        intervalDensity m (ao B a' q' m) from mean_progression_indicator B a' q' m]
     simp only [intervalDensity, hcount]
   refine ⟨a'+1, q', m, hq', hm, ?_, ?_, ?_, ?_⟩
   · intro i hi
-    obtain ⟨hi₁, hi₂⟩ := Finset.mem_Icc.mp hi
+    obtain ⟨hi₁, hi₂⟩ := mem_Icc.1 hi
     have hh := hin (i-1) (by omega)
     rw [Nat.mul_comm (i-1) q']
-    exact Finset.mem_Icc.mpr ⟨by omega, by omega⟩
+    exact mem_Icc.2 ⟨by omega, by omega⟩
   · linarith only [hlength, hsmall]
   · rwa [hmean, hav'] at hdense
   · rw [hmean, hparam, hav'] at hnew

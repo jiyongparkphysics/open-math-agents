@@ -105,22 +105,9 @@ lemma generating_function :
   ext n
   simp only [map_add, map_sub, coeff_C_mul, coeff_mul_X_pow', coeff_mk, coeff_X_pow, coeff_C]
   by_cases hn : 12 ≤ n
-  · simp (disch := omega) only [if_pos, if_neg]
-    have h := a_order12 (n-12)
-    have e1 : n-12+1=n-11 := by omega
-    have e2 : n-12+2=n-10 := by omega
-    have e3 : n-12+3=n-9 := by omega
-    have e4 : n-12+4=n-8 := by omega
-    have e5 : n-12+5=n-7 := by omega
-    have e6 : n-12+6=n-6 := by omega
-    have e7 : n-12+7=n-5 := by omega
-    have e8 : n-12+8=n-4 := by omega
-    have e9 : n-12+9=n-3 := by omega
-    have e10 : n-12+10=n-2 := by omega
-    have e11 : n-12+11=n-1 := by omega
-    have e12 : n-12+12=n := by omega
-    rw [e1,e2,e3,e4,e5,e6,e7,e8,e9,e10,e11,e12] at h
-    linarith
+  · obtain ⟨m, rfl⟩ : ∃ m, n = m + 12 := ⟨n - 12, by omega⟩
+    simp (disch := omega) only [if_pos, if_neg, Nat.reduceSubDiff, Nat.add_sub_cancel]
+    linarith [a_order12 m]
   · interval_cases n <;>
       norm_num [a_rec, d₁_rec, d₀_rec, a_zero, a_one, d₀_zero, d₀_one, d₁_zero, d₁_one]
 

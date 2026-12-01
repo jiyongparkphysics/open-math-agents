@@ -163,63 +163,13 @@ private instance (t : Fin 4) (a : ℕ × ℕ × ℚ) : Decidable (rowCheck t a) 
   infer_instance
 
 set_option maxRecDepth 8192 in
-private theorem row_1_137 : rowCheck 1 (137,547,92/91) := by decide +kernel
-set_option maxRecDepth 8192 in
-private theorem row_1_127 : rowCheck 1 (127,761,96/95) := by decide +kernel
-set_option maxRecDepth 8192 in
-private theorem row_1_71 : rowCheck 1 (71,283,48/47) := by decide +kernel
-set_option maxRecDepth 8192 in
-private theorem row_1_53 : rowCheck 1 (53,211,36/35) := by decide +kernel
-set_option maxRecDepth 8192 in
-private theorem row_1_47 : rowCheck 1 (47,281,36/35) := by decide +kernel
-set_option maxRecDepth 8192 in
-private theorem row_1_29 : rowCheck 1 (29,173,45/43) := by decide +kernel
-set_option maxRecDepth 8192 in
-private theorem row_1_23 : rowCheck 1 (23,183,96/91) := by decide +kernel
-set_option maxRecDepth 8192 in
-private theorem row_1_5 : rowCheck 1 (5,44,54/43) := by decide +kernel
-set_option maxRecDepth 8192 in
-private theorem row_2_127 : rowCheck 2 (127,761,96/95) := by decide +kernel
-set_option maxRecDepth 8192 in
-private theorem row_2_73 : rowCheck 2 (73,7883,3996/3941) := by decide +kernel
-set_option maxRecDepth 8192 in
-private theorem row_2_71 : rowCheck 2 (71,283,48/47) := by decide +kernel
-set_option maxRecDepth 8192 in
-private theorem row_2_53 : rowCheck 2 (53,211,36/35) := by decide +kernel
-set_option maxRecDepth 8192 in
-private theorem row_2_47 : rowCheck 2 (47,281,36/35) := by decide +kernel
-set_option maxRecDepth 8192 in
-private theorem row_2_37 : rowCheck 2 (37,145,4104/3941) := by decide +kernel
-set_option maxRecDepth 8192 in
-private theorem row_2_19 : rowCheck 2 (19,50,4320/3941) := by decide +kernel
-set_option maxRecDepth 8192 in
-private theorem row_2_5 : rowCheck 2 (5,22,5184/3941) := by decide +kernel
-set_option maxRecDepth 8192 in
-private theorem row_3_191 : rowCheck 3 (191,4583,2304/2291) := by decide +kernel
-set_option maxRecDepth 8192 in
-private theorem row_3_127 : rowCheck 3 (127,761,96/95) := by decide +kernel
-set_option maxRecDepth 8192 in
-private theorem row_3_71 : rowCheck 3 (71,283,48/47) := by decide +kernel
-set_option maxRecDepth 8192 in
-private theorem row_3_61 : rowCheck 3 (61,487,248/243) := by decide +kernel
-set_option maxRecDepth 8192 in
-private theorem row_3_53 : rowCheck 3 (53,211,36/35) := by decide +kernel
-set_option maxRecDepth 8192 in
-private theorem row_3_47 : rowCheck 3 (47,281,36/35) := by decide +kernel
-set_option maxRecDepth 8192 in
-private theorem row_3_31 : rowCheck 3 (31,99,256/243) := by decide +kernel
-set_option maxRecDepth 8192 in
-private theorem row_3_29 : rowCheck 3 (29,173,45/43) := by decide +kernel
-set_option maxRecDepth 8192 in
-private theorem row_3_5 : rowCheck 3 (5,44,54/43) := by decide +kernel
-
 private theorem path_finite : ∀ t : Fin 4, ∀ a ∈ pathTable t, rowCheck t a := by
   intro t
   fin_cases t
   · simp [pathTable]
-  · exact List.forall_mem_cons.mpr ⟨row_1_5, List.forall_mem_cons.mpr ⟨row_1_23, List.forall_mem_cons.mpr ⟨row_1_29, List.forall_mem_cons.mpr ⟨row_1_47, List.forall_mem_cons.mpr ⟨row_1_53, List.forall_mem_cons.mpr ⟨row_1_71, List.forall_mem_cons.mpr ⟨row_1_127, List.forall_mem_cons.mpr ⟨row_1_137, (by simp)⟩⟩⟩⟩⟩⟩⟩⟩
-  · exact List.forall_mem_cons.mpr ⟨row_2_5, List.forall_mem_cons.mpr ⟨row_2_19, List.forall_mem_cons.mpr ⟨row_2_37, List.forall_mem_cons.mpr ⟨row_2_47, List.forall_mem_cons.mpr ⟨row_2_53, List.forall_mem_cons.mpr ⟨row_2_71, List.forall_mem_cons.mpr ⟨row_2_73, List.forall_mem_cons.mpr ⟨row_2_127, (by simp)⟩⟩⟩⟩⟩⟩⟩⟩
-  · exact List.forall_mem_cons.mpr ⟨row_3_5, List.forall_mem_cons.mpr ⟨row_3_29, List.forall_mem_cons.mpr ⟨row_3_31, List.forall_mem_cons.mpr ⟨row_3_47, List.forall_mem_cons.mpr ⟨row_3_53, List.forall_mem_cons.mpr ⟨row_3_61, List.forall_mem_cons.mpr ⟨row_3_71, List.forall_mem_cons.mpr ⟨row_3_127, List.forall_mem_cons.mpr ⟨row_3_191, (by simp)⟩⟩⟩⟩⟩⟩⟩⟩⟩
+  · decide +kernel
+  · decide +kernel
+  · decide +kernel
 
 theorem weight_step (t : Fin 4) {p c : ℕ} (hp : p.Prime) (hap : p ∉ unavailable t)
     (hac : c ∉ unavailable t) (hd : c ∣ p+1)

@@ -1,5 +1,4 @@
 import OMAStatements.S_oeis_a308823
-import Mathlib
 
 /-!
 # A308823: Barker's recurrence
@@ -133,9 +132,7 @@ theorem H5_add (F G : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ) (m : ℕ) :
   rw [← Finset.sum_add_distrib]
   exact Finset.sum_congr rfl fun t _ => H4L_add (F (t + 1)) (G (t + 1)) _ _
 
-theorem H3_zero (r k : ℕ) : H3 (fun _ _ _ => 0) r k = 0 := by
-  unfold H3 I3
-  simp only [Finset.sum_const_zero]
+theorem H3_zero (r k : ℕ) : H3 (fun _ _ _ => 0) r k = 0 := by simp [H3, I3]
 
 def N5 (m : ℕ) : ℕ := H5 (fun _ _ _ _ _ => 1) m
 
@@ -145,25 +142,13 @@ def N3 (r : ℕ) : ℕ := H3 (fun _ _ _ => 1) r 1
 
 def N2 (r : ℕ) : ℕ := (r + 2) / 2
 
-theorem relR5 (m : ℕ) : N5 (m + 5) = N5 m + N4 (m + 4) := by
-  unfold N5 N4
-  rw [H5_shift]
+theorem relR5 (m : ℕ) : N5 (m + 5) = N5 m + N4 (m + 4) := by simp [N5, N4, H5_shift]
 
-theorem relR4 (r : ℕ) : N4 (r + 4) = N4 r + N3 (r + 3) := by
-  unfold N4 N3
-  rw [H4L_peel]
+theorem relR4 (r : ℕ) : N4 (r + 4) = N4 r + N3 (r + 3) := by simp [N4, N3, H4L_peel]
 
-theorem relR3 (r : ℕ) : N3 (r + 3) = N3 r + N2 r := by
-  unfold N3 N2
-  rw [H3_peel]
-  congr 1
-  unfold I3
-  rw [Finset.sum_const, Finset.card_range, smul_eq_mul, mul_one]
-  omega
+theorem relR3 (r : ℕ) : N3 (r + 3) = N3 r + N2 r := by simp [N3, N2, I3, H3_peel]
 
-theorem relR2 (t : ℕ) : N2 (t + 1) + N2 t = t + 2 := by
-  unfold N2
-  omega
+theorem relR2 (t : ℕ) : N2 (t + 1) + N2 t = t + 2 := by grind [N2]
 
 def S5 (m : ℕ) : ℕ := H5 (fun l _ _ _ _ => l) m
 
@@ -171,20 +156,7 @@ theorem relS5 (m : ℕ) : S5 (m + 5) = S5 m + N5 m + N4 (m + 4) := by
   unfold S5 N5 N4
   rw [H5_shift, H5_add (fun l _ _ _ _ => l) (fun _ _ _ _ _ => 1)]
 
-theorem a_eq (n : ℕ) : OMA.S_oeis_a308823.a n = S5 n := by
-  unfold OMA.S_oeis_a308823.a S5 H5
-  rw [icc_range]
-  refine Finset.sum_congr rfl fun t _ => ?_
-  unfold H4L
-  rw [icc_range']
-  refine Finset.sum_congr rfl fun s1 _ => ?_
-  unfold H3
-  rw [icc_range', show (n - (t + 1 + s1) - (t + 1)) / 3 + 1 - (t + 1 + s1) =
-    (n - (t + 1) - (t + 1 + s1)) / 3 + 1 - (t + 1 + s1) by omega]
-  refine Finset.sum_congr rfl fun s2 _ => ?_
-  unfold I3
-  rw [icc_range', show (n - (t + 1 + s1 + s2) - (t + 1 + s1) - (t + 1)) / 2 + 1 - (t + 1 + s1 + s2) =
-    (n - (t + 1) - (t + 1 + s1) - (t + 1 + s1 + s2)) / 2 + 1 - (t + 1 + s1 + s2) by omega]
+theorem a_eq (n : ℕ) : OMA.S_oeis_a308823.a n = S5 n := by grind [OMA.S_oeis_a308823.a, S5, H5, H4L, H3, I3, icc_range, icc_range']
 
 end PA308823
 
@@ -192,12 +164,8 @@ set_option maxHeartbeats 4000000 in
 theorem OMA.solution : type_of% @OMA.S_oeis_a308823.main := by
   intro n hn
   obtain ⟨m, rfl⟩ : ∃ m, n = m + 20 := ⟨n - 20, by omega⟩
-  simp only [show m + 20 - 1 = m + 19 by omega, show m + 20 - 2 = m + 18 by omega, show m + 20 - 6 = m +
-    14 by omega, show m + 20 - 7 = m + 13 by omega, show m + 20 - 8 = m + 12 by omega, show m +
-    20 - 9 = m + 11 by omega, show m + 20 - 10 = m + 10 by omega, show m + 20 - 11 = m + 9 by
-    omega, show m + 20 - 12 = m + 8 by omega, show m + 20 - 13 = m + 7 by omega, show m + 20 -
-    14 = m + 6 by omega, show m + 20 - 18 = m + 2 by omega, show m + 20 - 19 = m + 1 by omega,
-    show m + 20 - 20 = m by omega, PA308823.a_eq]
+  simp only [PA308823.a_eq]
+  simp
   have hR2_12 : (PA308823.N2 (m + 13) : ℤ) + PA308823.N2 (m + 12) = ((m : ℤ) + 12) + 2 := by
     exact_mod_cast PA308823.relR2 (m + 12)
   have hR2_13 : (PA308823.N2 (m + 14) : ℤ) + PA308823.N2 (m + 13) = ((m : ℤ) + 13) + 2 := by
@@ -262,11 +230,4 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a308823.main := by
     exact_mod_cast PA308823.relS5 (m + 14)
   have hS5_15 : (PA308823.S5 (m + 20) : ℤ) = PA308823.S5 (m + 15) + PA308823.N5 (m + 15) + PA308823.N4 (m + 19) := by
     exact_mod_cast PA308823.relS5 (m + 15)
-  linear_combination ((1 : ℤ)) * hR2_12 + ((-2 : ℤ)) * hR2_13 + ((1 : ℤ)) * hR2_14 + ((1 : ℤ)) * hR3_12 + ((-1 :
-    ℤ)) * hR3_13 + ((-1 : ℤ)) * hR3_14 + ((1 : ℤ)) * hR3_15 + ((-1 : ℤ)) * hR4_9 + ((1 : ℤ)) *
-    hR4_10 + ((1 : ℤ)) * hR4_11 + ((-1 : ℤ)) * hR4_13 + ((-1 : ℤ)) * hR4_14 + ((1 : ℤ)) * hR4_15
-    + ((1 : ℤ)) * hR5_0 + ((-1 : ℤ)) * hR5_1 + ((-1 : ℤ)) * hR5_2 + ((2 : ℤ)) * hR5_5 + ((-1 :
-    ℤ)) * hR5_8 + ((-1 : ℤ)) * hR5_9 + ((1 : ℤ)) * hR5_10 + ((-1 : ℤ)) * hS5_0 + ((1 : ℤ)) *
-    hS5_1 + ((1 : ℤ)) * hS5_2 + ((-1 : ℤ)) * hS5_5 + ((-1 : ℤ)) * hS5_6 + ((-1 : ℤ)) * hS5_7 +
-    ((1 : ℤ)) * hS5_8 + ((1 : ℤ)) * hS5_9 + ((1 : ℤ)) * hS5_10 + ((-1 : ℤ)) * hS5_13 + ((-1 :
-    ℤ)) * hS5_14 + ((1 : ℤ)) * hS5_15
+  omega

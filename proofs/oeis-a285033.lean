@@ -56,9 +56,7 @@ theorem inv_thm (τ : ℕ → List ℕ) (p0 p1 μ : ℝ) (hτ : ∀ x, G p0 p1 (
     obtain ⟨j', q, x, h1, h2, h3, h4⟩ := decomp τ W j hj
     have hj' : j' < W.length := by
       by_contra hc
-      rw [not_lt] at hc
-      rw [List.getElem?_eq_none hc] at h1
-      simp at h1
+      simp [List.getElem?_eq_none (not_lt.mp hc)] at h1
     have hx : W.getD j' 0 = x := by
       rw [List.getD_eq_getElem?_getD, h1]; rfl
     have := ih j' hj'
@@ -68,7 +66,6 @@ theorem inv_thm (τ : ℕ → List ℕ) (p0 p1 μ : ℝ) (hτ : ∀ x, G p0 p1 (
     show Inv ((W.flatMap τ).getD j 0) (G p0 p1 ((W.flatMap τ).take j))
     rw [e1, h3, G_append, G_flatMap τ p0 p1 μ hτ]
     exact hstep x q h2 _ this
-
 
 -- structural facts about W k = F^[k] s0
 theorem flatMap_len (τ : ℕ → List ℕ) (h2 : ∀ x, 2 ≤ (τ x).length) (w : List ℕ) :
@@ -96,8 +93,7 @@ theorem W_letters (τ : ℕ → List ℕ) (hl : ∀ x, ∀ y ∈ τ x, y ≤ 1) 
   | succ k ih =>
     rw [Function.iterate_succ_apply']
     intro y hy
-    rw [List.mem_flatMap] at hy
-    obtain ⟨z, _, hz⟩ := hy
+    obtain ⟨z, _, hz⟩ := List.mem_flatMap.mp hy
     exact hl z y hz
 
 theorem W_prefix (τ : ℕ → List ℕ) (s0 : List ℕ) (hpre : s0 <+: s0.flatMap τ) (k : ℕ) :
@@ -133,9 +129,7 @@ theorem G_eq (p0 p1 r : ℝ) (b : ℕ) (hb : b ≤ 1) (hw0 : wt p0 p1 0 = (if b 
     rw [hwy]
     by_cases h : b = y
     · subst h; simp; ring
-    · have h' : ¬ y = b := fun e => h e.symm
-      simp [h, h']; ring
-
+    · simp [h, Ne.symm h]; ring
 
 theorem cnt_take (L : List ℕ) (b : ℕ) (t : ℕ) (ht : t ≤ L.length) :
     Nat.count (fun i => 1 ≤ i ∧ L.getD (i - 1) 0 = b) (t + 1) = (L.take t).count b := by
@@ -181,7 +175,6 @@ theorem count_prefix (τ : ℕ → List ℕ) (s0 : List ℕ) (hpre : s0 <+: s0.f
   rw [e]
   have := cnt_take (W m) b (m - 1) (by omega)
   rwa [show m - 1 + 1 = m by omega] at this
-
 
 theorem final (τ : ℕ → List ℕ) (s0 : List ℕ) (hpre : s0 <+: s0.flatMap τ) (hs0 : 1 ≤ s0.length)
     (h2 : ∀ x, 2 ≤ (τ x).length) (hl : ∀ x, ∀ y ∈ τ x, y ≤ 1) (hx0 : ∀ y ∈ s0, y ≤ 1)
@@ -236,8 +229,6 @@ theorem final (τ : ℕ → List ℕ) (s0 : List ℕ) (hpre : s0 <+: s0.flatMap 
     have h7 := abs_le.mp h3
     have h8 : r * (Nat.count (fun i => 1 ≤ i ∧ A i = b) m : ℝ) ≤ r * ((N : ℝ) + 1) :=
       mul_le_mul_of_nonneg_left h5 hr.le
-    show False
-    have : G p0 p1 ((W m).take (m - 1)) = r * (Nat.count (fun i => 1 ≤ i ∧ A i = b) m : ℝ) - ((m : ℝ) - 1) := h4
     linarith [h7.1]
   set m := Nat.nth (fun i => 1 ≤ i ∧ A i = b) (n - 1) with hm
   have hp : 1 ≤ m ∧ A m = b := Nat.nth_mem_of_infinite hinf (n - 1)
@@ -251,27 +242,6 @@ theorem final (τ : ℕ → List ℕ) (s0 : List ℕ) (hpre : s0 <+: s0.flatMap 
   · rw [pid m hp.1, hc]
     push_cast [Nat.cast_sub hn]
     ring
-
-
-theorem tend_of_near (a : ℕ → ℕ) (r K : ℝ) (h : ∀ n : ℕ, 1 ≤ n → |(n : ℝ) * r - (a n : ℝ)| ≤ K) :
-    Filter.Tendsto (fun n : ℕ => (a n : ℝ) / n) Filter.atTop (nhds r) := by
-  have h1 : Filter.Tendsto (fun n : ℕ => r - K / n) Filter.atTop (nhds r) := by
-    simpa using (tendsto_const_nhds (x := r)).sub (tendsto_const_div_atTop_nhds_zero_nat K)
-  have h2 : Filter.Tendsto (fun n : ℕ => r + K / n) Filter.atTop (nhds r) := by
-    simpa using (tendsto_const_nhds (x := r)).add (tendsto_const_div_atTop_nhds_zero_nat K)
-  apply tendsto_of_tendsto_of_tendsto_of_le_of_le' h1 h2
-  · filter_upwards [Filter.eventually_ge_atTop 1] with n hn
-    have hn' : (0:ℝ) < n := by exact_mod_cast hn
-    have := (abs_le.mp (h n hn)).2
-    rw [le_div_iff₀ hn']
-    have e : (r - K / n) * n = n * r - K := by field_simp
-    linarith
-  · filter_upwards [Filter.eventually_ge_atTop 1] with n hn
-    have hn' : (0:ℝ) < n := by exact_mod_cast hn
-    have := (abs_le.mp (h n hn)).1
-    rw [div_le_iff₀ hn']
-    have e : (r + K / n) * n = n * r + K := by field_simp
-    linarith
 
 end MG
 
@@ -364,12 +334,11 @@ theorem hA' (i : ℕ) (_ : 1 ≤ i) : A285031 i = (((fun w : List ℕ => w.flatM
   rw [iter_eq]
 
 theorem hfin (n : ℕ) (hn : 1 ≤ n) : ∃ g, Inv 1 g ∧ (n : ℝ) * (1 + Real.sqrt 2) - (a n : ℝ) = g + ((1 + Real.sqrt 2) - 1) := by
-  have := MG.final tau s0 hpre (by simp [s0]) (by intro x; rcases x with _ | x <;> simp [tau])
+  exact MG.final tau s0 hpre (by simp [s0]) (by intro x; rcases x with _ | x <;> simp [tau])
     (by intro x y hy; rcases x with _ | x <;> simp [tau] at hy <;> omega) (by intro y hy; simp [s0] at hy; omega)
     p0 p1 mu ((1 + Real.sqrt 2)) 1
     (by norm_num) (by have := hs1; have := hs2; linarith)
     (by simp [MG.wt, p0, p1]) (by simp [MG.wt, p0, p1]) tau_G Inv hbase step_ok 20 hC A285031 hA' n hn
-  exact this
 
 theorem main_near : ∀ n : ℕ, 1 ≤ n → -1 < (n : ℝ) * (1 + Real.sqrt 2) - a n ∧ (n : ℝ) * (1 + Real.sqrt 2) - a n < 2 := by
   intro n hn

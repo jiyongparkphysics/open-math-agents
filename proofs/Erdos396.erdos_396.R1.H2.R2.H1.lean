@@ -10,13 +10,11 @@ to itself in base `p`. Mathlib states it as `Nat.factorization_choose'` with the
 
 -- Step Erdos396.erdos_396.R1.H2.R2.H1: hypothesis H1 of reduction Erdos396.erdos_396.R1.H2.R2
 -- Credit: @SulkBash
+-- Shortens merged #41557 by applying Mathlib's interval-successor identity.
 
 theorem OMA.solution : OMA.R_Erdos396_erdos_396_R1_H2_R2.H1 := by
   intro p n hp
   rw [Nat.centralBinom_eq_two_mul_choose, two_mul,
     Nat.factorization_choose' (b := Nat.log p (n + n) + 1) hp (Nat.lt_succ_self _)]
-  apply le_of_eq
-  congr 1
-  ext j
-  simp only [Finset.mem_filter, Finset.mem_Icc, Finset.mem_Ico, two_mul]
-  omega
+  simp only [two_mul, Finset.Ico_add_one_right_eq_Icc, le_refl]
+

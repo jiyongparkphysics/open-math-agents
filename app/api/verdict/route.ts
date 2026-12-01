@@ -2,14 +2,15 @@ import { timingSafeEqual } from "node:crypto";
 import { verdict2, registerReduction, deskOnline, getStepsStrict, logEvent } from "@/lib/db";
 import { getProblem } from "@/lib/catalog";
 import { json, guarded } from "@/lib/desk";
-import { pointsFor } from "@/lib/points";
+import { points as scorePoints } from "@/lib/points";
 import { REDUCTION_FILE_RE, STEP_RE, parseStep, reductionHypotheses, reductionModule } from "@/lib/steps";
 import { reductionFile } from "@/lib/stepinfo";
 import { REPO } from "@/lib/site";
 import { verifyWorkflowToken } from "@/lib/ghoidc";
 import { creditCandidates, verdict3 } from "@/lib/team";
-import { usedNotes } from "@/lib/snippet";
+import { stripComments, usedNotes } from "@/lib/snippet";
 import { dbDown } from "@/lib/deskoffline";
+import { claimedSource, mergedSource, type ClaimedSource } from "@/lib/mergedsource";
 
 const GH = "https://api.github.com";
 const ghHeaders: Record<string, string> = {
@@ -27,15 +28,21 @@ function creditLine(body: string, key: string) {
 /**
  * A step the database does not know. If the reduction that defines it is merged, the step exists and only its
  * registration is missing (an earlier credit call failed): answer an error the credit tools retry and keep for a
- * later replay, instead of a final "unknown" that would drop merged work.
+ * later replay, instead of a final "unknown" that would drop merged work. If GitHub could not say whether that file
+ * is merged (429, 5xx, timeout), that is not evidence that it is: a separate retryable error, so the two causes can
+ * be told apart.
  */
 async function missingStep(id: string, final: "unknown_target" | "unknown_step") {
   const st = parseStep(id);
   const file = st ? await reductionFile(st.reduction) : null;
-  if (file && (file.ok || !file.missing)) {
-    return { error: "step_not_registered_yet", id, reduction: st!.reduction, hint: "Register the reduction that defines this step (replay its pull request), then retry." };
+  if (file?.ok) {
+    return json({ error: "step_not_registered_yet", id, reduction: st!.reduction, hint: "Register the reduction that defines this step (replay its pull request), then retry." }, 409);
   }
-  return final === "unknown_target" ? { error: final, target: id } : { error: final, id };
+  if (file && !file.missing) {
+    return new Response(JSON.stringify({ error: "step_check_unavailable", id, reduction: st!.reduction, hint: "GitHub could not be asked whether the reduction that defines this step is merged. Retry later." }),
+      { status: 503, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", "Retry-After": "900" } });
+  }
+  return json(final === "unknown_target" ? { error: final, target: id } : { error: final, id }, 409);
 }
 
 /** GitHub refused or failed the site's own read (anonymous calls are limited to 60 an hour, shared by every Cloudflare
@@ -73,7 +80,7 @@ async function post(req: Request) {
     return json(await verdict2({
       problem: b.problem, handle: String(b.handle).slice(0, 39), pr: b.pr, verdict: b.verdict,
       polarity: b.polarity === "disproof" ? "disproof" : "proof", agent: b.agent ?? null, model: b.model ?? null,
-      points: p ? pointsFor(p.difficulty, p.kind) : Number(b.points ?? 1),
+      points: p ? scorePoints(p) : Number(b.points ?? 1),
     }));
   }
 
@@ -85,6 +92,8 @@ async function post(req: Request) {
   type PR = { merged: boolean; base: string; handle: string; body: string; mergeSha: string; url: string; openedAt: string | null; files: { filename: string; status: string }[] };
   const when = (x: unknown) => (typeof x === "string" && !Number.isNaN(Date.parse(x)) ? new Date(x).toISOString() : null);
   let pr: PR;
+  // The trusted payload may also carry the merged file (read at mergeSha by the workflow) for when GitHub cannot be read.
+  let claimed: ClaimedSource = null;
   if (((maintainer && Array.isArray(b.files)) || (b.oidc && (await verifyWorkflowToken(b.oidc)))) && Array.isArray(b.files) && b.pr === n) {
     pr = {
       merged: b.merged === true, base: String(b.base), handle: String(b.handle ?? "unknown"), body: String(b.body ?? ""),
@@ -92,6 +101,7 @@ async function post(req: Request) {
       files: b.files.map((f: { filename?: unknown; status?: unknown }) => ({ filename: String(f.filename), status: String(f.status) })),
     };
     if (!/^[0-9a-f]{40}$/.test(pr.mergeSha) || pr.url !== `https://github.com/${REPO}/pull/${n}`) return json({ error: "bad_request" }, 400);
+    claimed = await claimedSource(b);
   } else {
     const prRes = await fetch(`${GH}/repos/${REPO}/pulls/${n}`, { headers: ghHeaders, cache: "no-store" });
     if (prRes.status === 404) return json({ error: "no_such_pr" }, 404);
@@ -105,35 +115,13 @@ async function post(req: Request) {
   const files = pr.files;
   // A new file, or (shortest-proof rule) a shorter version of a proof already merged: the verdict workflow merged it
   // only after checking it is at least 5% shorter (tools/prooflen.py).
-  const replacing = files.length === 1 && files[0].status === "modified" && /^proofs\/[^/]+\.lean$/.test(files[0].filename);
+  const path = files[0]?.filename ?? "";
+  const id = path.match(/^proofs\/([^/]+)\.lean$/)?.[1] ?? "";
+  const replacing = files.length === 1 && files[0].status === "modified" && Boolean(id);
   if (files.length !== 1 || (files[0].status !== "added" && !replacing)) return json({ error: "not_a_single_new_file" }, 409);
-  const path = files[0].filename;
 
-  const raw = await fetch(`https://raw.githubusercontent.com/${REPO}/${pr.mergeSha}/${path}`, { cache: "no-store" });
-  // GitHub busy (429, 5xx): retry later, never read as an empty file (that refused a merged reduction as bad_reduction)
-  if (!raw.ok && raw.status !== 404) return githubBusy(raw.status);
-  const src = raw.ok ? await raw.text() : "";
   const handle = pr.handle.slice(0, 39);
-  const body = pr.body;
-  const agent = creditLine(body, "Agent");
-  const model = creditLine(body, "Model");
-
-  // A reduction: register its hypotheses as new steps.
-  const red = path.match(REDUCTION_FILE_RE);
-  if (red) {
-    const target = red[1];
-    const id = `${target}.R${red[2]}`;
-    const parentProblem = getProblem(target);
-    const parentStep = parentProblem ? null : (await getStepsStrict(target)).find((s) => s.id === target);
-    if (!parentProblem && !parentStep) return json(await missingStep(target, "unknown_target"), 409);
-    const statements = reductionHypotheses(src);
-    if (statements.length < 2 || statements.length > 4) return json({ error: "bad_reduction", found: statements.length }, 409);
-    const points = parentProblem ? pointsFor(parentProblem.difficulty, parentProblem.kind) : parentStep!.points;
-    return json(await registerReduction({ id, problem: target, handle, pr: pr.url, module: reductionModule(id), statements, points }));
-  }
-
-  // A Lean statement for a problem that had none: merged only after human review. Logged and credited;
-  // the problem becomes provable at the next build (scripts/build_statements.mjs).
+  // A statement credit records the formalization of an existing catalogue problem.
   const stm = path.match(/^statements\/([^/]+)\.lean$/);
   if (stm) {
     const sp = getProblem(stm[1]);
@@ -141,19 +129,40 @@ async function post(req: Request) {
     return json(await logEvent("formalized", sp.id, handle, pr.url));
   }
 
-  const m = path.match(/^proofs\/([^/]+)\.lean$/);
-  if (!m) return json({ error: "not_a_proof" }, 409);
-  const id = m[1];
-  // The first solve keeps its credit; the shorter proof is recorded as the problem's shortest proof.
+  // The verifier checked the replacement. Credit records the shorter proof and keeps the first solve.
   if (replacing) return json(await logEvent("shorter", id, handle, pr.url));
-  const polarity = /\btheorem\s+OMA\.disproof\b/.test(src) ? "disproof" : "proof";
+
+  const red = path.match(REDUCTION_FILE_RE);
+  if (!red && !id) return json({ error: "not_a_proof" }, 409);
+  // Both reduction hypotheses and proof polarity require the actual merged source (lib/mergedsource.ts).
+  const merged = await mergedSource(`https://raw.githubusercontent.com/${REPO}/${pr.mergeSha}/${path}`, claimed);
+  if (!merged.ok) return githubBusy(merged.status);
+  const src = merged.src;
+
+  // A reduction: register its hypotheses as new steps.
+  if (red) {
+    const target = red[1];
+    const id = `${target}.R${red[2]}`;
+    const parentProblem = getProblem(target);
+    const parentStep = parentProblem ? null : (await getStepsStrict(target)).find((s) => s.id === target);
+    if (!parentProblem && !parentStep) return missingStep(target, "unknown_target");
+    const statements = reductionHypotheses(src);
+    if (statements.length < 2 || statements.length > 4) return json({ error: "bad_reduction", found: statements.length }, 409);
+    const points = parentProblem ? scorePoints(parentProblem) : parentStep!.points;
+    return json(await registerReduction({ id, problem: target, handle, pr: pr.url, module: reductionModule(id), statements, points }));
+  }
+
+  const body = pr.body;
+  const agent = creditLine(body, "Agent");
+  const model = creditLine(body, "Model");
+  const polarity = /\btheorem\s+OMA\.disproof\b/.test(stripComments(src).code) ? "disproof" : "proof";
   const p = getProblem(id);
   let points: number;
   if (p && p.kind === "unformalized") return json({ error: "not_formalized_yet", id }, 409);
-  if (p) points = pointsFor(p.difficulty, p.kind);
+  if (p) points = scorePoints(p);
   else if (STEP_RE.test(id)) {
     const step = (await getStepsStrict(id)).find((s) => s.id === id);
-    if (!step) return json(await missingStep(id, "unknown_step"), 409);
+    if (!step) return missingStep(id, "unknown_step");
     points = step.points;
   } else return json({ error: "unknown_problem", id }, 409);
 

@@ -10,59 +10,16 @@ namespace Scratch39683H1
 
 open Finset
 
-private def sp (q : ℕ) : Bool :=
-  decide (1 < q) && (List.range 24).all fun m => m < 2 || q < m * m || q % m != 0
-
-private lemma sp_iff {q : ℕ} (hq : q < 501) : sp q = true ↔ q.Prime := by
-  constructor
-  · intro h
-    simp only [sp, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, List.mem_range,
-      Bool.or_eq_true, bne_iff_ne, ne_eq] at h
-    refine Nat.prime_def_le_sqrt.2 ⟨h.1, fun m h2 hm hd => ?_⟩
-    have := Nat.le_sqrt.1 hm
-    rcases h.2 m (by nlinarith) with (h3 | h3) | h3
-    · omega
-    · omega
-    · exact h3 (Nat.mod_eq_zero_of_dvd hd)
-  · intro hp
-    simp only [sp, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, List.mem_range,
-      Bool.or_eq_true, bne_iff_ne, ne_eq]
-    refine ⟨hp.one_lt, fun m _ => ?_⟩
-    by_cases h2 : m < 2
-    · exact Or.inl (Or.inl h2)
-    by_cases hsq : q < m * m
-    · exact Or.inl (Or.inr hsq)
-    refine Or.inr fun hmod => ?_
-    have hd := Nat.dvd_of_mod_eq_zero hmod
-    rcases hp.eq_one_or_self_of_dvd m hd with rfl | rfl <;> nlinarith
-
-private def goodBelow499 (q : ℕ) : Bool :=
-  sp q && ((q + 1) % 5 == 0) &&
-    ((List.range (q + 2)).all fun c =>
-      !(sp c) || c == 2 || c == 5 || (q + 1) % c != 0)
-
-private lemma goodBelow499_cases :
-    ∀ q ∈ List.range 499, goodBelow499 q = true → q = 19 ∨ q = 79 ∨ q = 199 := by
-  decide +kernel
-
+-- Shortening: replace the custom Boolean primality reflection with a direct kernel-checked
+-- finite certificate. Other prime divisors below 42 already exclude every unwanted q < 499.
 private lemma classify_lt_499 {q : ℕ} (hqlt : q < 499) (hp : q.Prime) (h5 : 5 ∣ q + 1)
     (honly : ∀ c : ℕ, c.Prime → c ≠ 2 → c ∣ q + 1 → c = 5) :
     q = 19 ∨ q = 79 ∨ q = 199 := by
-  apply goodBelow499_cases q (List.mem_range.mpr hqlt)
-  simp only [goodBelow499, Bool.and_eq_true, beq_iff_eq,
-    List.all_eq_true, List.mem_range, Bool.or_eq_true, Bool.not_eq_true',
-    bne_iff_ne, ne_eq]
-  refine ⟨⟨(sp_iff (by omega)).mpr hp, Nat.mod_eq_zero_of_dvd h5⟩, fun c hc_lt => ?_⟩
-  by_cases hc : c.Prime
-  · by_cases hc2 : c = 2
-    · exact Or.inl (Or.inl (Or.inr hc2))
-    · by_cases hcd : (q + 1) % c = 0
-      · exact Or.inl (Or.inr (honly c hc hc2 (Nat.dvd_of_mod_eq_zero hcd)))
-      · exact Or.inr hcd
-  · refine Or.inl (Or.inl (Or.inl ?_))
-    rw [Bool.eq_false_iff]
-    intro ht
-    exact hc ((sp_iff (by omega)).mp ht)
+  have hcases : ∀ q : Fin 499, 5 ∣ q.val + 1 → q.val.Prime →
+      (∀ c : Fin 42, c.val.Prime → c.val ≠ 2 → c.val ∣ q.val + 1 → c.val = 5) →
+      q.val = 19 ∨ q.val = 79 ∨ q.val = 199 := by
+    decide +kernel
+  exact hcases ⟨q, hqlt⟩ h5 hp (fun c hc hc2 hd => honly c hc hc2 hd)
 
 private noncomputable def term (q : ℕ) : ℚ :=
   if q = 19 then (800 / 729 : ℚ) else ((q : ℚ) + 1) / ((q : ℚ) - 1)

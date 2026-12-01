@@ -86,7 +86,7 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a068962.main := by
         · exact ⟨32, by decide⟩
         · exact ⟨37, by decide⟩
         · exact ⟨42, by decide⟩
-      · obtain ⟨k, rfl⟩ : ∃ k, n = k + 15 := ⟨n - 15, by omega⟩
+      · obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le' (by omega : 15 ≤ n)
         obtain ⟨m, hm⟩ := ih k (by omega)
         exact ⟨m + 6 * (k + 8), by rw [hS6j, hm, hT]⟩
   choose p hp using hpos
@@ -170,16 +170,7 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a068962.main := by
     rcases Nat.lt_or_ge m 17 with hm | hm
     · interval_cases m <;>
         norm_num [a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16]
-    · obtain ⟨k, rfl⟩ : ∃ k, m = k + 17 := ⟨m - 17, by omega⟩
-      rw [if_pos (show 16 ≤ k + 17 by omega), if_pos (show 15 ≤ k + 17 by omega),
-        if_pos (show 1 ≤ k + 17 by omega),
-        if_neg (show ¬ (k + 17 = 15) by omega), if_neg (show ¬ (k + 17 = 11) by omega),
-        if_neg (show ¬ (k + 17 = 10) by omega), if_neg (show ¬ (k + 17 = 9) by omega),
-        if_neg (show ¬ (k + 17 = 8) by omega), if_neg (show ¬ (k + 17 = 7) by omega),
-        if_neg (show ¬ (k + 17 = 6) by omega), if_neg (show ¬ (k + 17 = 5) by omega),
-        if_neg (show ¬ (k + 17 = 1) by omega),
-        show k + 17 - 16 = k + 1 by omega, show k + 17 - 15 = k + 2 by omega,
-        show k + 17 - 1 = k + 1 + 15 by omega, show k + 17 = k + 2 + 15 by omega,
-        hshift (k + 1) (by omega), hshift (k + 2) (by omega)]
+    · obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le' (by omega : 17 ≤ m)
+      simp (disch := omega) only [if_pos, if_neg, show k + 17 - 1 = k + 1 + 15 by omega, show k + 17 = k + 2 + 15 by omega, hshift (k + 1) (by omega), hshift (k + 2) (by omega), Nat.add_sub_assoc, Nat.reduceSub, Nat.add_zero]
       push_cast
       ring

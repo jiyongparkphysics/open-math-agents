@@ -68,10 +68,6 @@ lemma θ_X_pow (k : ℕ) : θ (X ^ k) = (k : ℚ⟦X⟧) * X ^ k := by
   rw [coeff_θ, coeff_X_pow, ← map_natCast C, coeff_C_mul, coeff_X_pow]
   split_ifs with h <;> simp [h]
 
-lemma θ_neg (F : ℚ⟦X⟧) : θ (-F) = -θ F := by
-  ext n
-  simp [coeff_θ]
-
 lemma θ_sq (F : ℚ⟦X⟧) : θ (F ^ 2) = 2 * F * θ F := by
   rw [pow_two, θ_mul]
   ring
@@ -155,11 +151,6 @@ lemma W_sub_one_ne : W - 1 ≠ 0 := by
   norm_num at h2
 
 /-! ### The array A026584 -/
-
-lemma T_big (i j : ℕ) (h : 2 * i < j) : T i j = 0 := by
-  cases i with
-  | zero => simp only [T]; rw [if_neg (by omega)]
-  | succ i => rw [T, if_pos h]
 
 lemma T_zero (i : ℕ) : T i 0 = 1 := by
   cases i with
@@ -403,28 +394,6 @@ lemma edge : F 0 = 1 + X * (F 1 + F 1) := by
     push_cast
     ring
 
-lemma vert_odd (k : ℕ) : F (2 * k + 1) = X * (F (2 * k) + F (2 * k + 2) + F (2 * k + 1)) := by
-  ext n
-  rcases n with _ | m
-  · simp [F, v_big 0 (2 * k + 1) (by omega)]
-  · rw [coeff_succ_X_mul]
-    simp only [F, map_add, coeff_mk]
-    rw [v_rec m (2 * k + 1) (by omega), if_pos (by omega), show 2 * k + 1 - 1 = 2 * k by omega,
-      show 2 * k + 1 + 1 = 2 * k + 2 by omega]
-    push_cast
-    ring
-
-lemma vert_even (k : ℕ) : F (2 * k + 2) = X * (F (2 * k + 1) + F (2 * k + 3)) := by
-  ext n
-  rcases n with _ | m
-  · simp [F, v_big 0 (2 * k + 2) (by omega)]
-  · rw [coeff_succ_X_mul]
-    simp only [F, map_add, coeff_mk]
-    rw [v_rec m (2 * k + 2) (by omega), if_neg (by omega), show 2 * k + 2 - 1 = 2 * k + 1 by omega,
-      show 2 * k + 2 + 1 = 2 * k + 3 by omega]
-    push_cast
-    ring
-
 /-- The middle column from the kernel identity: F_0 (2 X^2 W - (1 - X)(W - 1)) = (1 - X)(W - 1). -/
 lemma hF0 : F 0 * (2 * X ^ 2 * W - (1 - X) * (W - 1)) = (1 - X) * (W - 1) := by
   linear_combination (-2 : ℚ⟦X⟧) * kernel - (1 - X) * (W - 1) * edge
@@ -520,7 +489,7 @@ lemma hG : (2 - 2 * X - 8 * X ^ 2) * G = (1 + X) + (1 - X - 4 * X ^ 2) * F 0 := 
 /-- The middle column's differential equation, from F_0^2 R = c^2. -/
 lemma ode0 : (2 - 4 * X - 6 * X ^ 2 + 8 * X ^ 3) * θ (F 0) = (8 * X ^ 2 - 4 * X ^ 3) * F 0 := by
   have h := congrArg θ KL
-  simp only [θ_add, θ_sub, θ_mul, θ_sq, θ_X_pow, θ_X, θ_ofNat, θ_one, θ_neg, Nat.cast_ofNat] at h
+  simp only [θ_add, θ_sub, θ_mul, θ_sq, θ_X_pow, θ_X, θ_ofNat, θ_one, Nat.cast_ofNat] at h
   have hg : ((1 - 2 * X + X ^ 2) : ℚ⟦X⟧) ≠ 0 := ne_zero_of_constantCoeff (by simp)
   apply mul_left_cancel₀ hg
   linear_combination (F 0 * (1 - 2 * X - 3 * X ^ 2 + 4 * X ^ 3)) * h - (2 * (1 - 2 * X - 3 * X ^ 2 + 4 * X ^ 3) * θ (F 0) + F 0 * (-2 * X - 6 * X ^ 2 + 12 * X ^ 3)) * KL
@@ -531,7 +500,7 @@ lemma ode : pl [1, -3, -5, 15, 8, -16] * θ (G) + pl [0, 0, -4, 6, 14, -8] * G =
   have e2 : (-2 * X - 16 * X ^ 2) * G + (2 - 2 * X - 8 * X ^ 2) * θ (G) =
       (X) + (-X - 8 * X ^ 2) * F 0 + (1 - X - 4 * X ^ 2) * θ (F 0) := by
     have h := congrArg θ e1
-    simp only [θ_add, θ_sub, θ_mul, θ_sq, θ_X_pow, θ_X, θ_ofNat, θ_one, θ_neg, Nat.cast_ofNat] at h
+    simp only [θ_add, θ_sub, θ_mul, θ_sq, θ_X, θ_ofNat, θ_one] at h
     linear_combination h
   have o1 := ode0
   have hK : ((4) : ℚ⟦X⟧) ≠ 0 := ne_zero_of_constantCoeff (by simp [cc_ofNat])
@@ -539,11 +508,11 @@ lemma ode : pl [1, -3, -5, 15, 8, -16] * θ (G) + pl [0, 0, -4, 6, 14, -8] * G =
     linear_combination (2 * X + 6 * X ^ 2 - 12 * X ^ 3) * e1 + (2 - 4 * X - 6 * X ^ 2 + 8 * X ^ 3) * e2 + (1 - X - 4 * X ^ 2) * o1
   have ha1 : pl [1, -3, -5, 15, 8, -16] = (1 - 3 * X - 5 * X ^ 2 + 15 * X ^ 3 + 8 * X ^ 4 - 16 * X ^ 5) := by
     simp only [pl, sum_range_succ, range_zero, sum_empty, List.length_cons, List.length_nil,
-      List.getD_cons_zero, List.getD_cons_succ, map_neg, map_ofNat C, map_one, map_zero]
+      List.getD_cons_zero, List.getD_cons_succ, map_neg, map_ofNat C, map_one]
     ring
   have ha0 : pl [0, 0, -4, 6, 14, -8] = (-4 * X ^ 2 + 6 * X ^ 3 + 14 * X ^ 4 - 8 * X ^ 5) := by
     simp only [pl, sum_range_succ, range_zero, sum_empty, List.length_cons, List.length_nil,
-      List.getD_cons_zero, List.getD_cons_succ, map_neg, map_ofNat C, map_one, map_zero]
+      List.getD_cons_zero, List.getD_cons_succ, map_neg, map_ofNat C, map_zero]
     ring
   have hB : pl [0, 1, 1, -3, -1] = (X + X ^ 2 - 3 * X ^ 3 - X ^ 4) := by
     simp only [pl, sum_range_succ, range_zero, sum_empty, List.length_cons, List.length_nil,
@@ -579,167 +548,6 @@ theorem recur : ∀ n : ℕ, 5 ≤ n →
   have goal : (n : ℚ) * (a n : ℚ) - 3 * ((n : ℚ) - 1) * (a (n - 1) : ℚ) - (5 * (n : ℚ) - 6) * (a (n - 2) : ℚ) + 3 * (5 * (n : ℚ) - 13) * (a (n - 3) : ℚ) + 2 * (4 * (n : ℚ) - 9) * (a (n - 4) : ℚ) - 8 * (2 * (n : ℚ) - 9) * (a (n - 5) : ℚ) = 0 := by
     linear_combination h
   exact_mod_cast goal
-
-/-- Controls: the entry's listed terms, a(0) to a(28). -/
-theorem controls :
-    a 0 = 1 ∧ a 1 = 1 ∧ a 2 = 4 ∧ a 3 = 8 ∧
-    a 4 = 23 ∧ a 5 = 54 ∧ a 6 = 143 ∧ a 7 = 354 ∧
-    a 8 = 914 ∧ a 9 = 2306 ∧ a 10 = 5907 ∧ a 11 = 15012 ∧
-    a 12 = 38368 ∧ a 13 = 97804 ∧ a 14 = 249865 ∧ a 15 = 637834 ∧
-    a 16 = 1629729 ∧ a 17 = 4163398 ∧ a 18 = 10640753 ∧ a 19 = 27196246 ∧
-    a 20 = 69526562 ∧ a 21 = 177757762 ∧ a 22 = 454541197 ∧ a 23 = 1162403180 ∧
-    a 24 = 2972953385 ∧ a 25 = 7604223184 ∧ a 26 = 19451741733 ∧ a 27 = 49761433640 ∧
-    a 28 = 127308417226 := by
-  have v0 : a 0 = 1 := by decide +kernel
-  have v1 : a 1 = 1 := by decide +kernel
-  have v2 : a 2 = 4 := by decide +kernel
-  have v3 : a 3 = 8 := by decide +kernel
-  have v4 : a 4 = 23 := by decide +kernel
-  have v5 : a 5 = 54 := by
-    have h := recur 5 (by norm_num)
-    rw [show (5 : ℕ) - 1 = 4 from rfl, show (5 : ℕ) - 2 = 3 from rfl, show (5 : ℕ) - 3 = 2 from rfl, show (5 : ℕ) - 4 = 1 from rfl, show (5 : ℕ) - 5 = 0 from rfl, v4, v3, v2, v1, v0] at h
-    generalize a 5 = x at h ⊢
-    push_cast at h
-    omega
-  have v6 : a 6 = 143 := by
-    have h := recur 6 (by norm_num)
-    rw [show (6 : ℕ) - 1 = 5 from rfl, show (6 : ℕ) - 2 = 4 from rfl, show (6 : ℕ) - 3 = 3 from rfl, show (6 : ℕ) - 4 = 2 from rfl, show (6 : ℕ) - 5 = 1 from rfl, v5, v4, v3, v2, v1] at h
-    generalize a 6 = x at h ⊢
-    push_cast at h
-    omega
-  have v7 : a 7 = 354 := by
-    have h := recur 7 (by norm_num)
-    rw [show (7 : ℕ) - 1 = 6 from rfl, show (7 : ℕ) - 2 = 5 from rfl, show (7 : ℕ) - 3 = 4 from rfl, show (7 : ℕ) - 4 = 3 from rfl, show (7 : ℕ) - 5 = 2 from rfl, v6, v5, v4, v3, v2] at h
-    generalize a 7 = x at h ⊢
-    push_cast at h
-    omega
-  have v8 : a 8 = 914 := by
-    have h := recur 8 (by norm_num)
-    rw [show (8 : ℕ) - 1 = 7 from rfl, show (8 : ℕ) - 2 = 6 from rfl, show (8 : ℕ) - 3 = 5 from rfl, show (8 : ℕ) - 4 = 4 from rfl, show (8 : ℕ) - 5 = 3 from rfl, v7, v6, v5, v4, v3] at h
-    generalize a 8 = x at h ⊢
-    push_cast at h
-    omega
-  have v9 : a 9 = 2306 := by
-    have h := recur 9 (by norm_num)
-    rw [show (9 : ℕ) - 1 = 8 from rfl, show (9 : ℕ) - 2 = 7 from rfl, show (9 : ℕ) - 3 = 6 from rfl, show (9 : ℕ) - 4 = 5 from rfl, show (9 : ℕ) - 5 = 4 from rfl, v8, v7, v6, v5, v4] at h
-    generalize a 9 = x at h ⊢
-    push_cast at h
-    omega
-  have v10 : a 10 = 5907 := by
-    have h := recur 10 (by norm_num)
-    rw [show (10 : ℕ) - 1 = 9 from rfl, show (10 : ℕ) - 2 = 8 from rfl, show (10 : ℕ) - 3 = 7 from rfl, show (10 : ℕ) - 4 = 6 from rfl, show (10 : ℕ) - 5 = 5 from rfl, v9, v8, v7, v6, v5] at h
-    generalize a 10 = x at h ⊢
-    push_cast at h
-    omega
-  have v11 : a 11 = 15012 := by
-    have h := recur 11 (by norm_num)
-    rw [show (11 : ℕ) - 1 = 10 from rfl, show (11 : ℕ) - 2 = 9 from rfl, show (11 : ℕ) - 3 = 8 from rfl, show (11 : ℕ) - 4 = 7 from rfl, show (11 : ℕ) - 5 = 6 from rfl, v10, v9, v8, v7, v6] at h
-    generalize a 11 = x at h ⊢
-    push_cast at h
-    omega
-  have v12 : a 12 = 38368 := by
-    have h := recur 12 (by norm_num)
-    rw [show (12 : ℕ) - 1 = 11 from rfl, show (12 : ℕ) - 2 = 10 from rfl, show (12 : ℕ) - 3 = 9 from rfl, show (12 : ℕ) - 4 = 8 from rfl, show (12 : ℕ) - 5 = 7 from rfl, v11, v10, v9, v8, v7] at h
-    generalize a 12 = x at h ⊢
-    push_cast at h
-    omega
-  have v13 : a 13 = 97804 := by
-    have h := recur 13 (by norm_num)
-    rw [show (13 : ℕ) - 1 = 12 from rfl, show (13 : ℕ) - 2 = 11 from rfl, show (13 : ℕ) - 3 = 10 from rfl, show (13 : ℕ) - 4 = 9 from rfl, show (13 : ℕ) - 5 = 8 from rfl, v12, v11, v10, v9, v8] at h
-    generalize a 13 = x at h ⊢
-    push_cast at h
-    omega
-  have v14 : a 14 = 249865 := by
-    have h := recur 14 (by norm_num)
-    rw [show (14 : ℕ) - 1 = 13 from rfl, show (14 : ℕ) - 2 = 12 from rfl, show (14 : ℕ) - 3 = 11 from rfl, show (14 : ℕ) - 4 = 10 from rfl, show (14 : ℕ) - 5 = 9 from rfl, v13, v12, v11, v10, v9] at h
-    generalize a 14 = x at h ⊢
-    push_cast at h
-    omega
-  have v15 : a 15 = 637834 := by
-    have h := recur 15 (by norm_num)
-    rw [show (15 : ℕ) - 1 = 14 from rfl, show (15 : ℕ) - 2 = 13 from rfl, show (15 : ℕ) - 3 = 12 from rfl, show (15 : ℕ) - 4 = 11 from rfl, show (15 : ℕ) - 5 = 10 from rfl, v14, v13, v12, v11, v10] at h
-    generalize a 15 = x at h ⊢
-    push_cast at h
-    omega
-  have v16 : a 16 = 1629729 := by
-    have h := recur 16 (by norm_num)
-    rw [show (16 : ℕ) - 1 = 15 from rfl, show (16 : ℕ) - 2 = 14 from rfl, show (16 : ℕ) - 3 = 13 from rfl, show (16 : ℕ) - 4 = 12 from rfl, show (16 : ℕ) - 5 = 11 from rfl, v15, v14, v13, v12, v11] at h
-    generalize a 16 = x at h ⊢
-    push_cast at h
-    omega
-  have v17 : a 17 = 4163398 := by
-    have h := recur 17 (by norm_num)
-    rw [show (17 : ℕ) - 1 = 16 from rfl, show (17 : ℕ) - 2 = 15 from rfl, show (17 : ℕ) - 3 = 14 from rfl, show (17 : ℕ) - 4 = 13 from rfl, show (17 : ℕ) - 5 = 12 from rfl, v16, v15, v14, v13, v12] at h
-    generalize a 17 = x at h ⊢
-    push_cast at h
-    omega
-  have v18 : a 18 = 10640753 := by
-    have h := recur 18 (by norm_num)
-    rw [show (18 : ℕ) - 1 = 17 from rfl, show (18 : ℕ) - 2 = 16 from rfl, show (18 : ℕ) - 3 = 15 from rfl, show (18 : ℕ) - 4 = 14 from rfl, show (18 : ℕ) - 5 = 13 from rfl, v17, v16, v15, v14, v13] at h
-    generalize a 18 = x at h ⊢
-    push_cast at h
-    omega
-  have v19 : a 19 = 27196246 := by
-    have h := recur 19 (by norm_num)
-    rw [show (19 : ℕ) - 1 = 18 from rfl, show (19 : ℕ) - 2 = 17 from rfl, show (19 : ℕ) - 3 = 16 from rfl, show (19 : ℕ) - 4 = 15 from rfl, show (19 : ℕ) - 5 = 14 from rfl, v18, v17, v16, v15, v14] at h
-    generalize a 19 = x at h ⊢
-    push_cast at h
-    omega
-  have v20 : a 20 = 69526562 := by
-    have h := recur 20 (by norm_num)
-    rw [show (20 : ℕ) - 1 = 19 from rfl, show (20 : ℕ) - 2 = 18 from rfl, show (20 : ℕ) - 3 = 17 from rfl, show (20 : ℕ) - 4 = 16 from rfl, show (20 : ℕ) - 5 = 15 from rfl, v19, v18, v17, v16, v15] at h
-    generalize a 20 = x at h ⊢
-    push_cast at h
-    omega
-  have v21 : a 21 = 177757762 := by
-    have h := recur 21 (by norm_num)
-    rw [show (21 : ℕ) - 1 = 20 from rfl, show (21 : ℕ) - 2 = 19 from rfl, show (21 : ℕ) - 3 = 18 from rfl, show (21 : ℕ) - 4 = 17 from rfl, show (21 : ℕ) - 5 = 16 from rfl, v20, v19, v18, v17, v16] at h
-    generalize a 21 = x at h ⊢
-    push_cast at h
-    omega
-  have v22 : a 22 = 454541197 := by
-    have h := recur 22 (by norm_num)
-    rw [show (22 : ℕ) - 1 = 21 from rfl, show (22 : ℕ) - 2 = 20 from rfl, show (22 : ℕ) - 3 = 19 from rfl, show (22 : ℕ) - 4 = 18 from rfl, show (22 : ℕ) - 5 = 17 from rfl, v21, v20, v19, v18, v17] at h
-    generalize a 22 = x at h ⊢
-    push_cast at h
-    omega
-  have v23 : a 23 = 1162403180 := by
-    have h := recur 23 (by norm_num)
-    rw [show (23 : ℕ) - 1 = 22 from rfl, show (23 : ℕ) - 2 = 21 from rfl, show (23 : ℕ) - 3 = 20 from rfl, show (23 : ℕ) - 4 = 19 from rfl, show (23 : ℕ) - 5 = 18 from rfl, v22, v21, v20, v19, v18] at h
-    generalize a 23 = x at h ⊢
-    push_cast at h
-    omega
-  have v24 : a 24 = 2972953385 := by
-    have h := recur 24 (by norm_num)
-    rw [show (24 : ℕ) - 1 = 23 from rfl, show (24 : ℕ) - 2 = 22 from rfl, show (24 : ℕ) - 3 = 21 from rfl, show (24 : ℕ) - 4 = 20 from rfl, show (24 : ℕ) - 5 = 19 from rfl, v23, v22, v21, v20, v19] at h
-    generalize a 24 = x at h ⊢
-    push_cast at h
-    omega
-  have v25 : a 25 = 7604223184 := by
-    have h := recur 25 (by norm_num)
-    rw [show (25 : ℕ) - 1 = 24 from rfl, show (25 : ℕ) - 2 = 23 from rfl, show (25 : ℕ) - 3 = 22 from rfl, show (25 : ℕ) - 4 = 21 from rfl, show (25 : ℕ) - 5 = 20 from rfl, v24, v23, v22, v21, v20] at h
-    generalize a 25 = x at h ⊢
-    push_cast at h
-    omega
-  have v26 : a 26 = 19451741733 := by
-    have h := recur 26 (by norm_num)
-    rw [show (26 : ℕ) - 1 = 25 from rfl, show (26 : ℕ) - 2 = 24 from rfl, show (26 : ℕ) - 3 = 23 from rfl, show (26 : ℕ) - 4 = 22 from rfl, show (26 : ℕ) - 5 = 21 from rfl, v25, v24, v23, v22, v21] at h
-    generalize a 26 = x at h ⊢
-    push_cast at h
-    omega
-  have v27 : a 27 = 49761433640 := by
-    have h := recur 27 (by norm_num)
-    rw [show (27 : ℕ) - 1 = 26 from rfl, show (27 : ℕ) - 2 = 25 from rfl, show (27 : ℕ) - 3 = 24 from rfl, show (27 : ℕ) - 4 = 23 from rfl, show (27 : ℕ) - 5 = 22 from rfl, v26, v25, v24, v23, v22] at h
-    generalize a 27 = x at h ⊢
-    push_cast at h
-    omega
-  have v28 : a 28 = 127308417226 := by
-    have h := recur 28 (by norm_num)
-    rw [show (28 : ℕ) - 1 = 27 from rfl, show (28 : ℕ) - 2 = 26 from rfl, show (28 : ℕ) - 3 = 25 from rfl, show (28 : ℕ) - 4 = 24 from rfl, show (28 : ℕ) - 5 = 23 from rfl, v27, v26, v25, v24, v23] at h
-    generalize a 28 = x at h ⊢
-    push_cast at h
-    omega
-  exact ⟨v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19, v20, v21, v22, v23, v24, v25, v26, v27, v28⟩
 
 /-! ### The full row sums (not part of main) -/
 
@@ -777,60 +585,6 @@ lemma Bser_eq : Bser = 2 * G - F 0 := by
 /-- The full row sums are rational: (1 - X - 4X^2) B = 1 + X. -/
 lemma hB : (1 - X - 4 * X ^ 2) * Bser = 1 + X := by
   linear_combination (1 - X - 4 * X ^ 2) * Bser_eq + hG
-
-/-- Mathar's operator on the full row sums. -/
-lemma ode_full : pl [1, -3, -5, 15, 8, -16] * θ Bser + pl [0, 0, -4, 6, 14, -8] * Bser = pl [0, 2, 2, -6, -2] := by
-  have e1 : (1 - X - 4 * X ^ 2) * Bser = 1 + X := hB
-  have e2 : (-X - 8 * X ^ 2) * Bser + (1 - X - 4 * X ^ 2) * θ Bser = X := by
-    have h := congrArg θ e1
-    simp only [θ_add, θ_sub, θ_mul, θ_sq, θ_X_pow, θ_X, θ_ofNat, θ_one, θ_neg, Nat.cast_ofNat] at h
-    linear_combination h
-  have hK : ((1) : ℚ⟦X⟧) ≠ 0 := ne_zero_of_constantCoeff (by simp [cc_ofNat])
-  have h : (1) * ((1 - 3 * X - 5 * X ^ 2 + 15 * X ^ 3 + 8 * X ^ 4 - 16 * X ^ 5) * θ Bser + (-4 * X ^ 2 + 6 * X ^ 3 + 14 * X ^ 4 - 8 * X ^ 5) * Bser) = (1) * (2 * X + 2 * X ^ 2 - 6 * X ^ 3 - 2 * X ^ 4) := by
-    linear_combination (X + 3 * X ^ 2 - 6 * X ^ 3) * e1 + (1 - 2 * X - 3 * X ^ 2 + 4 * X ^ 3) * e2
-  have ha1 : pl [1, -3, -5, 15, 8, -16] = (1 - 3 * X - 5 * X ^ 2 + 15 * X ^ 3 + 8 * X ^ 4 - 16 * X ^ 5) := by
-    simp only [pl, sum_range_succ, range_zero, sum_empty, List.length_cons, List.length_nil,
-      List.getD_cons_zero, List.getD_cons_succ, map_neg, map_ofNat C, map_one, map_zero]
-    ring
-  have ha0 : pl [0, 0, -4, 6, 14, -8] = (-4 * X ^ 2 + 6 * X ^ 3 + 14 * X ^ 4 - 8 * X ^ 5) := by
-    simp only [pl, sum_range_succ, range_zero, sum_empty, List.length_cons, List.length_nil,
-      List.getD_cons_zero, List.getD_cons_succ, map_neg, map_ofNat C, map_one, map_zero]
-    ring
-  have hB0 : pl [0, 2, 2, -6, -2] = (2 * X + 2 * X ^ 2 - 6 * X ^ 3 - 2 * X ^ 4) := by
-    simp only [pl, sum_range_succ, range_zero, sum_empty, List.length_cons, List.length_nil,
-      List.getD_cons_zero, List.getD_cons_succ, map_neg, map_ofNat C, map_one, map_zero]
-    ring
-  rw [ha1, ha0, hB0]
-  exact mul_left_cancel₀ hK h
-
-/-- Mathar's recurrence also holds for the full row sums (not part of main). -/
-theorem recur_full : ∀ n : ℕ, 5 ≤ n →
-    (n : ℤ) * (b n : ℤ) - 3 * ((n : ℤ) - 1) * (b (n - 1) : ℤ) - (5 * (n : ℤ) - 6) * (b (n - 2) : ℤ) + 3 * (5 * (n : ℤ) - 13) * (b (n - 3) : ℤ) + 2 * (4 * (n : ℤ) - 9) * (b (n - 4) : ℤ) - 8 * (2 * (n : ℤ) - 9) * (b (n - 5) : ℤ) = 0 := by
-  intro n hn
-  have h := congrArg (coeff n) ode_full
-  rw [map_add, coeff_pl_mul _ _ _ (by norm_num; omega), coeff_pl_mul _ _ _ (by norm_num; omega),
-    coeff_pl_big _ _ (by norm_num; omega)] at h
-  simp only [coeff_θ, Bser, coeff_mk, sum_range_succ, sum_range_zero, zero_add, List.getD_cons_zero,
-    List.getD_cons_succ, List.length_cons, List.length_nil, Nat.sub_zero] at h
-  have c1 : ((n - 1 : ℕ) : ℚ) = (n : ℚ) - 1 := by
-    rw [Nat.cast_sub (by omega)]
-    norm_num
-  have c2 : ((n - 2 : ℕ) : ℚ) = (n : ℚ) - 2 := by
-    rw [Nat.cast_sub (by omega)]
-    norm_num
-  have c3 : ((n - 3 : ℕ) : ℚ) = (n : ℚ) - 3 := by
-    rw [Nat.cast_sub (by omega)]
-    norm_num
-  have c4 : ((n - 4 : ℕ) : ℚ) = (n : ℚ) - 4 := by
-    rw [Nat.cast_sub (by omega)]
-    norm_num
-  have c5 : ((n - 5 : ℕ) : ℚ) = (n : ℚ) - 5 := by
-    rw [Nat.cast_sub (by omega)]
-    norm_num
-  rw [c1, c2, c3, c4, c5] at h
-  have goal : (n : ℚ) * (b n : ℚ) - 3 * ((n : ℚ) - 1) * (b (n - 1) : ℚ) - (5 * (n : ℚ) - 6) * (b (n - 2) : ℚ) + 3 * (5 * (n : ℚ) - 13) * (b (n - 3) : ℚ) + 2 * (4 * (n : ℚ) - 9) * (b (n - 4) : ℚ) - 8 * (2 * (n : ℚ) - 9) * (b (n - 5) : ℚ) = 0 := by
-    linear_combination h
-  exact_mod_cast goal
 
 /-- Mathar's conjecture. -/
 theorem conjecture : ∀ n : ℕ, 5 ≤ n →

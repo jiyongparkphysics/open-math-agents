@@ -25,19 +25,12 @@ lemma B (t : ℕ) (h : 0 < t) : (black t : ℤ) = if t % 2 = 1 then 2 * (t : ℤ
     omega
 
 lemma K (n : ℕ) (hn : 0 < n) : 2 * (a n : ℤ) = -2 * ((-1) ^ n - 1) * n + 3 * (-1) ^ n + 1 := by
-  rw [a, B n hn]
-  rcases Nat.even_or_odd n with h | h
-  · rw [h.neg_one_pow, if_neg (by rw [Nat.even_iff] at h; omega)]; ring
-  · rw [h.neg_one_pow, if_pos (Nat.odd_iff.mp h)]; ring
+  rw [a, B n hn, neg_one_pow_eq_pow_mod_two]
+  rcases Nat.mod_two_eq_zero_or_one n with h | h <;> simp [h] <;> ring
 
 lemma R (n : ℕ) (hn : 4 < n) : (a n : ℤ) = 2 * a (n - 2) - a (n - 4) := by
-  obtain ⟨m, rfl⟩ : ∃ m, n = m + 5 := ⟨n - 5, by omega⟩
-  have h0 := K (m + 5) (by omega)
-  have h2 := K (m + 3) (by omega)
-  have h4 := K (m + 1) (by omega)
-  simp only [pow_add, show m + 5 - 2 = m + 3 by omega, show m + 5 - 4 = m + 1 by omega] at *
-  push_cast at *
-  linarith
+  simp only [a, B _ (by omega : 0 < n), B _ (by omega : 0 < n - 2), B _ (by omega : 0 < n - 4)]
+  split_ifs <;> omega
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a266256.main := by
   refine ⟨K, R, ?_⟩
@@ -50,6 +43,6 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a266256.main := by
   ext n
   simp only [map_add, map_sub, map_zsmul, coeff_mul_X_pow', F, coeff_mk, coeff_X_pow, smul_eq_mul]
   rcases Nat.lt_or_ge n 5 with h | h
-  · interval_cases n <;> simp [v.1, v.2.1, v.2.2.1, v.2.2.2.1, v.2.2.2.2]
+  · interval_cases n <;> simp [v]
   · have := R n (by omega)
-    split_ifs <;> first | omega | linarith
+    split_ifs <;> omega

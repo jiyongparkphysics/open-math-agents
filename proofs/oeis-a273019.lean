@@ -11,10 +11,7 @@ lemma chA (n k : ℕ) :
   · have e := congrArg (Nat.cast : ℕ → ℚ) (Nat.choose_mul_succ_eq n k)
     push_cast [Nat.cast_sub h] at e
     linear_combination e
-  · have h1 : n.choose k = 0 := Nat.choose_eq_zero_of_lt (by omega)
-    have h2 : (n + 1).choose k = 0 := Nat.choose_eq_zero_of_lt (by omega)
-    rw [h1, h2]
-    simp
+  · simp [Nat.choose_eq_zero_of_lt (by omega : n < k), Nat.choose_eq_zero_of_lt (by omega : n + 1 < k)]
 
 /-- `(k+1) * C(n,k+1) = (n-k) * C(n,k)` over the rationals. -/
 lemma chB (n k : ℕ) :
@@ -23,10 +20,7 @@ lemma chB (n k : ℕ) :
   · have e := congrArg (Nat.cast : ℕ → ℚ) (Nat.choose_succ_right_eq n k)
     push_cast [Nat.cast_sub h] at e
     linear_combination e
-  · have h1 : n.choose k = 0 := Nat.choose_eq_zero_of_lt (by omega)
-    have h2 : n.choose (k + 1) = 0 := Nat.choose_eq_zero_of_lt (by omega)
-    rw [h1, h2]
-    simp
+  · simp [Nat.choose_eq_zero_of_lt (by omega : n < k), Nat.choose_eq_zero_of_lt (by omega : n < k + 1)]
 
 /-- `(k+2) * Cat(k+1) = 2*(2k+1) * Cat(k)`. -/
 lemma catS (k : ℕ) :
@@ -38,10 +32,7 @@ lemma catS (k : ℕ) :
   have h : ((k : ℚ) + 1)
       * (((k : ℚ) + 2) * (catalan (k + 1) : ℚ) - 2 * (2 * (k : ℚ) + 1) * (catalan k : ℚ)) = 0 := by
     linear_combination ((k : ℚ) + 1) * e2 + e3 - 2 * (2 * (k : ℚ) + 1) * e1
-  have hk : ((k : ℚ) + 1) ≠ 0 := by positivity
-  rcases mul_eq_zero.mp h with h' | h'
-  · exact absurd h' hk
-  · linear_combination h'
+  linear_combination (mul_eq_zero.mp h).resolve_left (by positivity)
 
 /-- The summand of the first sum. -/
 noncomputable def F (m k : ℕ) : ℚ := (-1) ^ k * (m.choose k : ℚ) * (catalan k : ℚ)
@@ -62,25 +53,14 @@ lemma sum_ext0 (f : ℕ → ℚ) (K L : ℕ) (hKL : K ≤ L) (h0 : ∀ k, K ≤ 
   intro k _ hk
   exact h0 k (Nat.le_of_not_lt (fun h => hk (Finset.mem_range.mpr h)))
 
-lemma F_zero (m k : ℕ) (h : m < k) : F m k = 0 := by
-  unfold F
-  rw [Nat.choose_eq_zero_of_lt h]
-  simp
-
-lemma Fu_zero (m k : ℕ) (h : m < 2 * k) : Fu m k = 0 := by
-  unfold Fu
-  rw [Nat.choose_eq_zero_of_lt h]
-  simp
-
 lemma r_eq (m L : ℕ) (h : m + 1 ≤ L) : ∑ k ∈ Finset.range L, F m k = r m :=
-  sum_ext0 (F m) (m + 1) L h (fun k hk => F_zero m k (by omega))
+  sum_ext0 _ _ L h fun k hk => by simp [F, Nat.choose_eq_zero_of_lt (by omega : m < k)]
 
 lemma u_eq (m L : ℕ) (h : m + 1 ≤ L) : ∑ k ∈ Finset.range L, Fu m k = u m :=
-  sum_ext0 (Fu m) (m + 1) L h (fun k hk => Fu_zero m k (by omega))
+  sum_ext0 _ _ L h fun k hk => by simp [Fu, Nat.choose_eq_zero_of_lt (by omega : m < 2 * k)]
 
 lemma u_small (n : ℕ) : ∑ k ∈ Finset.range (n + 1), Fu (2 * n) k = u (2 * n) :=
-  (sum_ext0 (Fu (2 * n)) (n + 1) (2 * n + 1) (by omega)
-    (fun k hk => Fu_zero (2 * n) k (by omega))).symm
+  (sum_ext0 _ _ _ (by omega) fun k hk => by simp [Fu, Nat.choose_eq_zero_of_lt (by omega : 2 * n < 2 * k)]).symm
 
 /-- The telescoping certificate for the first sum. -/
 noncomputable def gr (m k : ℕ) : ℚ :=
@@ -126,51 +106,27 @@ lemma key_u (m k : ℕ) :
     - ((2 * (m : ℚ) + 5) * (catalan k : ℚ) + 3 * ((m : ℚ) + 1 - 2 * k) * (catalan k : ℚ)) * h3
     - (3 * ((m : ℚ) + 2) * (catalan k : ℚ)) * h4
 
-lemma gr_zero (m : ℕ) : gr m 0 = 0 := by
-  unfold gr
-  simp
-
-lemma gr_top (m : ℕ) : gr m (m + 3) = 0 := by
-  unfold gr
-  rw [Nat.choose_eq_zero_of_lt (by omega)]
-  simp
-
-lemma gu_zero (m : ℕ) : gu m 0 = 0 := by
-  unfold gu
-  simp
-
-lemma gu_top (m : ℕ) : gu m (m + 3) = 0 := by
-  unfold gu
-  rw [Nat.choose_eq_zero_of_lt (by omega)]
-  simp
-
 lemma rel_r (m : ℕ) :
     ((m : ℚ) + 3) * r (m + 2) + 2 * ((m : ℚ) + 1) * r (m + 1) - 3 * ((m : ℚ) + 1) * r m = 0 := by
   have hs : ∑ k ∈ Finset.range (m + 3), ((m : ℚ) + 2) * (((m : ℚ) + 3) * F (m + 2) k
       + 2 * ((m : ℚ) + 1) * F (m + 1) k - 3 * ((m : ℚ) + 1) * F m k) = 0 := by
-    rw [Finset.sum_congr rfl (fun k _ => key_r m k), Finset.sum_range_sub, gr_zero, gr_top,
-      sub_zero]
+    rw [Finset.sum_congr rfl (fun k _ => key_r m k), Finset.sum_range_sub]
+    simp [gr, Nat.choose_eq_zero_of_lt (by omega : m + 2 < m + 3)]
   rw [← Finset.mul_sum, Finset.sum_sub_distrib, Finset.sum_add_distrib, ← Finset.mul_sum,
     ← Finset.mul_sum, ← Finset.mul_sum, r_eq m (m + 3) (by omega), r_eq (m + 1) (m + 3) (by omega),
     r_eq (m + 2) (m + 3) (by omega)] at hs
-  have hm : ((m : ℚ) + 2) ≠ 0 := by positivity
-  rcases mul_eq_zero.mp hs with h | h
-  · exact absurd h hm
-  · exact h
+  exact (mul_eq_zero.mp hs).resolve_left (by positivity)
 
 lemma rel_u (m : ℕ) :
     ((m : ℚ) + 4) * u (m + 2) - (2 * (m : ℚ) + 5) * u (m + 1) - 3 * ((m : ℚ) + 1) * u m = 0 := by
   have hs : ∑ k ∈ Finset.range (m + 3), ((m : ℚ) + 2) * (((m : ℚ) + 4) * Fu (m + 2) k
       - (2 * (m : ℚ) + 5) * Fu (m + 1) k - 3 * ((m : ℚ) + 1) * Fu m k) = 0 := by
-    rw [Finset.sum_congr rfl (fun k _ => key_u m k), Finset.sum_range_sub, gu_zero, gu_top,
-      sub_zero]
+    rw [Finset.sum_congr rfl (fun k _ => key_u m k), Finset.sum_range_sub]
+    simp [gu, Nat.choose_eq_zero_of_lt (by omega : m + 2 < 2 * (m + 3))]
   rw [← Finset.mul_sum, Finset.sum_sub_distrib, Finset.sum_sub_distrib, ← Finset.mul_sum,
     ← Finset.mul_sum, ← Finset.mul_sum, u_eq m (m + 3) (by omega), u_eq (m + 1) (m + 3) (by omega),
     u_eq (m + 2) (m + 3) (by omega)] at hs
-  have hm : ((m : ℚ) + 2) ≠ 0 := by positivity
-  rcases mul_eq_zero.mp hs with h | h
-  · exact absurd h hm
-  · exact h
+  exact (mul_eq_zero.mp hs).resolve_left (by positivity)
 
 lemma r0 : r 0 = 1 := by
   norm_num [r, F, Finset.sum_range_succ]
@@ -209,10 +165,7 @@ lemma uv (m : ℕ) : u m = (-1) ^ m * (r m - r (m + 1))
         * (u (m + 2) - (-1) ^ m * (-1) * (-1) * (r (m + 2) - r (m + 3))) = 0 := by
       linear_combination hu + (2 * (m : ℚ) + 5) * hm1 + 3 * ((m : ℚ) + 1) * hm0
         - (-1) ^ m * hr0 + (-1) ^ m * hr1
-    have hm : ((m : ℚ) + 4) ≠ 0 := by positivity
-    rcases mul_eq_zero.mp h with h' | h'
-    · exact absurd h' hm
-    · linear_combination h'
+    linear_combination (mul_eq_zero.mp h).resolve_left (by positivity)
 
 lemma hterm_succ (a b c z : ℚ) (k : ℕ) (hc : (ascPochhammer ℚ k).eval c ≠ 0)
     (hck : c + k ≠ 0) :
@@ -274,10 +227,8 @@ open OMA.S_oeis_a273019 OMA.P273019 in
 theorem OMA.solution : type_of% @OMA.S_oeis_a273019.main := by
   intro n hn
   obtain ⟨j, rfl⟩ : ∃ j, n = j + 3 := ⟨n - 3, by omega⟩
-  have e1 : j + 3 - 1 = j + 2 := by omega
-  have e2 : j + 3 - 2 = j + 1 := by omega
-  have e3 : j + 3 - 3 = j := by omega
-  rw [e1, e2, e3, a_eq (j + 3), a_eq (j + 2), a_eq (j + 1), a_eq j]
+  simp only [Nat.reduceSubDiff, Nat.add_sub_cancel]
+  rw [a_eq (j + 3), a_eq (j + 2), a_eq (j + 1), a_eq j]
   have h0 := rel_r (2 * j)
   have h1 := rel_r (2 * j + 1)
   have h2 := rel_r (2 * j + 2)

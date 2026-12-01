@@ -1,470 +1,467 @@
 import OMAStatements.S_oeis_a003881
 
-namespace OMA.S_oeis_a003881
+-- Problem: A003881: Decimal expansion of Pi/4.
+-- Upstream: statements/oeis-a003881.lean (declaration OMA.S_oeis_a003881.main)
+-- Credit: @astralisxx (the owner of the agent is credited as the solver)
+-- Prove EXACTLY this target. No sorry, no axiom, no native_decide.
+--
+-- Proof sketch. Let s n be the n-th coefficient of (cos - sin)⁻¹, so springer n = n! * s n.
+-- (1) |s n| <= 2^n, so Σ s n z^n converges for |z| < 1/4 and equals F z = 1/(cos z - sin z).
+-- (2) With D = cos - sin, Q = dslope D (π/4), K = Q⁻¹ and G = dslope K (π/4), G is holomorphic on
+--     |z| < 3π/4 (the zeros of D are π/4 + kπ), and F z = (1/√2)/(π/4 - z) + G z.
+-- (3) Uniqueness of power series gives s n = (1/√2)(4/π)^(n+1) + g n, where the Cauchy estimate
+--     on the circle |z| = π/2 bounds |g n| <= A (2/π)^n.
+-- (4) Hence s n (π/4)^(n+1) → 1/√2, so n * springer (n-1) / springer n = s (n-1) / s n → π/4.
 
-open PowerSeries Filter Topology Metric Complex
-open scoped NNReal
+namespace A003881Proof
 
-private noncomputable def f (z : ℂ) : ℂ := Complex.cos z - Complex.sin z
+open Filter Topology Finset
 
-private noncomputable def p0 : ℂ := (Real.pi : ℂ) / 4
+/-! ### Formal power series part -/
 
-private lemma p0_eq_ofReal : p0 = ((Real.pi / 4 : ℝ) : ℂ) := by
-  unfold p0; push_cast; rfl
+/-- coefficients of `cos - sin` over `ℚ` -/
+noncomputable def c (n : ℕ) : ℚ := PowerSeries.coeff n (PowerSeries.cos ℚ - PowerSeries.sin ℚ)
 
-private lemma norm_p0 : ‖p0‖ = Real.pi / 4 := by
-  rw [p0_eq_ofReal, Complex.norm_real, Real.norm_eq_abs, abs_of_pos (by positivity)]
+/-- coefficients of `(cos - sin)⁻¹` over `ℚ` -/
+noncomputable def s (n : ℕ) : ℚ :=
+  PowerSeries.coeff n ((PowerSeries.cos ℚ - PowerSeries.sin ℚ)⁻¹)
 
-private lemma cos_p0 : Complex.cos p0 = Real.sqrt 2 / 2 := by
-  rw [p0_eq_ofReal, ← Complex.ofReal_cos, Real.cos_pi_div_four]
-  push_cast; rfl
+lemma c_even (k : ℕ) : c (2 * k) = (-1) ^ k / ((2 * k).factorial : ℚ) := by
+  have h2 : 2 * k / 2 = k := by omega
+  simp [c, PowerSeries.cos, PowerSeries.sin, PowerSeries.coeff_mk, h2]
 
-private lemma sin_p0 : Complex.sin p0 = Real.sqrt 2 / 2 := by
-  rw [p0_eq_ofReal, ← Complex.ofReal_sin, Real.sin_pi_div_four]
-  push_cast; rfl
+lemma c_odd (k : ℕ) : c (2 * k + 1) = -((-1) ^ k / ((2 * k + 1).factorial : ℚ)) := by
+  have h2 : (2 * k + 1) / 2 = k := by omega
+  simp [c, PowerSeries.cos, PowerSeries.sin, PowerSeries.coeff_mk, h2]
 
-private lemma f_eq_sqrt_two_mul_cos (z : ℂ) :
-    f z = Real.sqrt 2 * Complex.cos (z + p0) := by
-  unfold f
-  rw [Complex.cos_add, cos_p0, sin_p0]
-  have hsq : ((Real.sqrt 2 : ℝ) : ℂ) * ((Real.sqrt 2 : ℝ) : ℂ) = 2 := by
-    rw [← Complex.ofReal_mul, Real.mul_self_sqrt (by norm_num)]
-    norm_num
-  linear_combination (Complex.cos z - Complex.sin z) / 2 * hsq.symm
+lemma c_zero : c 0 = 1 := by simpa using c_even 0
 
-private lemma f_p0 : f p0 = 0 := by
-  rw [f_eq_sqrt_two_mul_cos]
-  have : p0 + p0 = (Real.pi : ℂ) / 2 := by unfold p0; ring
-  rw [this, Complex.cos_pi_div_two, mul_zero]
+lemma abs_c_le (n : ℕ) : |c n| ≤ 1 := by
+  obtain ⟨k, rfl | rfl⟩ := Nat.even_or_odd' n
+  · rw [c_even, abs_div, abs_pow, abs_neg, abs_one, one_pow, Nat.abs_cast]
+    exact div_le_one_of_le₀ (by exact_mod_cast Nat.one_le_iff_ne_zero.mpr (Nat.factorial_ne_zero _))
+      (by positivity)
+  · rw [c_odd, abs_neg, abs_div, abs_pow, abs_neg, abs_one, one_pow, Nat.abs_cast]
+    exact div_le_one_of_le₀ (by exact_mod_cast Nat.one_le_iff_ne_zero.mpr (Nat.factorial_ne_zero _))
+      (by positivity)
 
-private lemma deriv_f_p0 : deriv f p0 = -(Real.sqrt 2 : ℂ) := by
-  have hd : HasDerivAt f (-Complex.sin p0 - Complex.cos p0) p0 :=
-    (Complex.hasDerivAt_cos p0).sub (Complex.hasDerivAt_sin p0)
-  rw [hd.deriv, cos_p0, sin_p0]
-  ring
+lemma constCoeff_ne : PowerSeries.constantCoeff (PowerSeries.cos ℚ - PowerSeries.sin ℚ) ≠ 0 := by
+  rw [← PowerSeries.coeff_zero_eq_constantCoeff_apply]
+  change c 0 ≠ 0
+  rw [c_zero]; exact one_ne_zero
 
-private lemma f_ne_zero_on_ball {z : ℂ} (hz : z ∈ ball (0 : ℂ) 2) (hne : z ≠ p0) : f z ≠ 0 := by
-  rw [f_eq_sqrt_two_mul_cos]
-  intro h0
-  have hrt : ((Real.sqrt 2 : ℝ) : ℂ) ≠ 0 := by
-    exact Complex.ofReal_ne_zero.mpr (ne_of_gt (Real.sqrt_pos.mpr (by norm_num)))
-  have hcos0 : Complex.cos (z + p0) = 0 := (mul_eq_zero.mp h0).resolve_left hrt
-  rw [Complex.cos_eq_zero_iff] at hcos0
-  rcases hcos0 with ⟨k, hk⟩
-  have hzk : z = ((4 * (k : ℝ) + 1) * (Real.pi / 4) : ℝ) := by
-    have : z = (2 * (k : ℂ) + 1) * Real.pi / 2 - p0 := eq_sub_of_add_eq hk
-    rw [this]
-    unfold p0
-    push_cast
-    ring
-  rw [mem_ball_zero_iff, hzk, Complex.norm_real, Real.norm_eq_abs, abs_mul,
-    abs_of_pos (by positivity : (0 : ℝ) < Real.pi / 4)] at hz
-  have hpi : (3 : ℝ) < Real.pi := Real.pi_gt_three
-  have hk0 : k = 0 := by
-    by_contra hk_ne
-    have habs : (3 : ℝ) ≤ |4 * (k : ℝ) + 1| := by
-      rcases lt_or_gt_of_ne hk_ne with hlt | hgt
-      · have hle : (k : ℝ) ≤ -1 := by exact_mod_cast Int.le_sub_one_of_lt hlt
-        rw [abs_of_nonpos (by linarith)]
-        linarith
-      · have hge : (1 : ℝ) ≤ (k : ℝ) := by exact_mod_cast hgt
-        rw [abs_of_nonneg (by linarith)]
-        linarith
-    nlinarith
-  subst hk0
-  apply hne
-  rw [hzk]
-  unfold p0
+/-- the convolution identity `(cos - sin) * (cos - sin)⁻¹ = 1`, coefficientwise -/
+lemma conv (n : ℕ) : ∑ p ∈ antidiagonal n, c p.1 * s p.2 = if n = 0 then 1 else 0 := by
+  have h := congrArg (PowerSeries.coeff n) (PowerSeries.mul_inv_cancel _ constCoeff_ne)
+  rw [PowerSeries.coeff_mul, PowerSeries.coeff_one] at h
+  simpa [c, s] using h
+
+lemma conv_range (n : ℕ) :
+    ∑ k ∈ range (n + 1), c k * s (n - k) = if n = 0 then 1 else 0 := by
+  rw [← conv n, Nat.sum_antidiagonal_eq_sum_range_succ_mk]
+
+lemma s_zero : s 0 = 1 := by
+  have := conv_range 0
+  simpa [c_zero] using this
+
+lemma s_succ (n : ℕ) : s (n + 1) = -∑ k ∈ range (n + 1), c (k + 1) * s (n - k) := by
+  have h := conv_range (n + 1)
+  rw [sum_range_succ'] at h
+  simp only [c_zero, one_mul, Nat.sub_zero, if_neg (Nat.succ_ne_zero n)] at h
+  have e : ∀ k ∈ range (n + 1), c (k + 1) * s (n + 1 - (k + 1)) = c (k + 1) * s (n - k) := by
+    intro k _; rw [Nat.add_sub_add_right]
+  rw [sum_congr rfl e] at h
+  linarith
+
+lemma geom_two (n : ℕ) : ∑ k ∈ range n, (2 : ℚ) ^ k = 2 ^ n - 1 := by
+  induction n with
+  | zero => norm_num
+  | succ m ihm => rw [sum_range_succ, ihm]; ring
+
+lemma abs_s_le (n : ℕ) : |s n| ≤ 2 ^ n := by
+  induction n using Nat.strong_induction_on with
+  | _ n ih =>
+    rcases n with _ | n
+    · simp [s_zero]
+    · rw [s_succ, abs_neg]
+      calc |∑ k ∈ range (n + 1), c (k + 1) * s (n - k)|
+          ≤ ∑ k ∈ range (n + 1), |c (k + 1) * s (n - k)| := abs_sum_le_sum_abs _ _
+        _ ≤ ∑ k ∈ range (n + 1), (2 : ℚ) ^ (n - k) := by
+            apply sum_le_sum; intro k hk
+            rw [abs_mul]
+            have hk' : n - k < n + 1 := by omega
+            calc |c (k + 1)| * |s (n - k)| ≤ 1 * 2 ^ (n - k) :=
+                  mul_le_mul (abs_c_le _) (ih _ hk') (abs_nonneg _) zero_le_one
+              _ = 2 ^ (n - k) := one_mul _
+        _ = ∑ k ∈ range (n + 1), (2 : ℚ) ^ k := by
+            rw [← sum_range_reflect (fun k => (2 : ℚ) ^ k) (n + 1)]
+            apply sum_congr rfl
+            intro k hk
+            simp only [Nat.add_sub_cancel]
+        _ ≤ 2 ^ (n + 1) := by rw [geom_two]; linarith
+
+/-! ### Complex-analytic part -/
+
+/-- `ρ = π / 4`, the pole of `1 / (cos z - sin z)` closest to `0` -/
+noncomputable def ρ : ℂ := ((Real.pi / 4 : ℝ) : ℂ)
+
+noncomputable def D (z : ℂ) : ℂ := Complex.cos z - Complex.sin z
+
+noncomputable def F (z : ℂ) : ℂ := (D z)⁻¹
+
+lemma norm_ρ : ‖ρ‖ = Real.pi / 4 := by
+  rw [ρ, Complex.norm_real, Real.norm_eq_abs, abs_of_pos (by positivity)]
+
+lemma D_ρ : D ρ = 0 := by
+  rw [D, ρ, ← Complex.ofReal_cos, ← Complex.ofReal_sin, Real.cos_pi_div_four,
+    Real.sin_pi_div_four, sub_self]
+
+lemma hasDerivAt_D (z : ℂ) : HasDerivAt D (-Complex.sin z - Complex.cos z) z :=
+  (Complex.hasDerivAt_cos z).sub (Complex.hasDerivAt_sin z)
+
+lemma differentiable_D : Differentiable ℂ D := fun z => (hasDerivAt_D z).differentiableAt
+
+lemma deriv_D_ρ : deriv D ρ = -((Real.sqrt 2 : ℝ) : ℂ) := by
+  rw [(hasDerivAt_D ρ).deriv, ρ, ← Complex.ofReal_cos, ← Complex.ofReal_sin, Real.cos_pi_div_four,
+    Real.sin_pi_div_four]
+  push_cast; ring
+
+/-- `cos z - sin z = √2 cos (z + π/4)` -/
+lemma D_eq (z : ℂ) : D z = ((Real.sqrt 2 : ℝ) : ℂ) * Complex.cos (z + ((Real.pi / 4 : ℝ) : ℂ)) := by
+  rw [D, Complex.cos_add, ← Complex.ofReal_cos, ← Complex.ofReal_sin, Real.cos_pi_div_four,
+    Real.sin_pi_div_four]
   push_cast
+  have h2 : ((Real.sqrt 2 : ℝ) : ℂ) * ((Real.sqrt 2 : ℝ) : ℂ) = 2 := by
+    rw [← Complex.ofReal_mul, Real.mul_self_sqrt (by norm_num)]; norm_num
+  linear_combination (-(Complex.cos z - Complex.sin z) / 2) * h2
+
+/-- the zeros of `cos - sin` are `π/4 + kπ`; inside `|z| < 3π/4` only `ρ` -/
+lemma D_ne_zero {z : ℂ} (hz : ‖z‖ < 3 * Real.pi / 4) (hne : z ≠ ρ) : D z ≠ 0 := by
+  intro h0
+  rw [D_eq, mul_eq_zero] at h0
+  rcases h0 with h0 | h0
+  · have : (Real.sqrt 2 : ℝ) ≠ 0 := by positivity
+    exact this (by exact_mod_cast h0)
+  obtain ⟨k, hk⟩ := Complex.cos_eq_zero_iff.mp h0
+  have hz' : z = (((k : ℝ) * Real.pi + Real.pi / 4 : ℝ) : ℂ) := by
+    have : z = (2 * (k : ℂ) + 1) * Real.pi / 2 - ((Real.pi / 4 : ℝ) : ℂ) := by
+      rw [← hk]; ring
+    rw [this]; push_cast; ring
+  rw [hz', Complex.norm_real, Real.norm_eq_abs] at hz
+  rcases lt_trichotomy k 0 with hk0 | hk0 | hk0
+  · have hk1 : (k : ℝ) ≤ -1 := by exact_mod_cast Int.le_sub_one_of_lt hk0
+    rw [abs_of_neg (by nlinarith [Real.pi_pos])] at hz
+    nlinarith [Real.pi_pos]
+  · subst hk0
+    exact hne (by rw [hz', ρ]; push_cast; ring)
+  · have hk1 : (1 : ℝ) ≤ k := by exact_mod_cast hk0
+    rw [abs_of_pos (by nlinarith [Real.pi_pos])] at hz
+    nlinarith [Real.pi_pos]
+
+lemma hasSum_D (y : ℂ) : HasSum (fun n => (c n : ℂ) * y ^ n) (D y) := by
+  have he : HasSum (fun k => (c (2 * k) : ℂ) * y ^ (2 * k)) (Complex.cos y) := by
+    have e : (fun k => (c (2 * k) : ℂ) * y ^ (2 * k)) =
+        fun n : ℕ => (-1) ^ n * y ^ (2 * n) / ((2 * n).factorial : ℂ) := by
+      funext k; rw [c_even]; push_cast; ring
+    rw [e]; exact Complex.hasSum_cos y
+  have ho : HasSum (fun k => (c (2 * k + 1) : ℂ) * y ^ (2 * k + 1)) (-Complex.sin y) := by
+    have e : (fun k => (c (2 * k + 1) : ℂ) * y ^ (2 * k + 1)) =
+        fun n : ℕ => -((-1) ^ n * y ^ (2 * n + 1) / ((2 * n + 1).factorial : ℂ)) := by
+      funext k; rw [c_odd]; push_cast; ring
+    rw [e]; exact (Complex.hasSum_sin y).neg
+  have := HasSum.even_add_odd (f := fun n => (c n : ℂ) * y ^ n) he ho
+  simpa [D, sub_eq_add_neg] using this
+
+/-- `Σ s_n y^n = 1 / (cos y - sin y)` for `|y| < 1/2` -/
+lemma hasSum_F {y : ℂ} (hy : ‖y‖ < 1 / 2) : HasSum (fun n => (s n : ℂ) * y ^ n) (F y) := by
+  have hf : Summable fun n => ‖(c n : ℂ) * y ^ n‖ := by
+    refine Summable.of_nonneg_of_le (fun _ => norm_nonneg _) (fun n => ?_)
+      (summable_geometric_of_lt_one (norm_nonneg y) (by linarith))
+    rw [norm_mul, norm_pow, Complex.norm_ratCast]
+    calc |(c n : ℝ)| * ‖y‖ ^ n ≤ 1 * ‖y‖ ^ n := by
+          gcongr; exact_mod_cast abs_c_le n
+      _ = ‖y‖ ^ n := one_mul _
+  have hg : Summable fun n => ‖(s n : ℂ) * y ^ n‖ := by
+    refine Summable.of_nonneg_of_le (fun _ => norm_nonneg _) (fun n => ?_)
+      (summable_geometric_of_lt_one (by positivity : (0 : ℝ) ≤ 2 * ‖y‖) (by linarith))
+    rw [norm_mul, norm_pow, Complex.norm_ratCast, mul_pow]
+    gcongr; exact_mod_cast abs_s_le n
+  have hprod := tsum_mul_tsum_eq_tsum_sum_antidiagonal_of_summable_norm hf hg
+  have hinner : ∀ n, ∑ kl ∈ antidiagonal n, (c kl.1 : ℂ) * y ^ kl.1 * ((s kl.2 : ℂ) * y ^ kl.2)
+      = if n = 0 then 1 else 0 := by
+    intro n
+    have e : ∀ kl ∈ antidiagonal n, (c kl.1 : ℂ) * y ^ kl.1 * ((s kl.2 : ℂ) * y ^ kl.2)
+        = ((c kl.1 * s kl.2 : ℚ) : ℂ) * y ^ n := by
+      intro kl hkl
+      rw [Finset.HasAntidiagonal.mem_antidiagonal] at hkl
+      rw [← hkl, pow_add]; push_cast; ring
+    rw [sum_congr rfl e, ← sum_mul, ← Rat.cast_sum, conv]
+    split_ifs with hn <;> simp [hn]
+  simp_rw [hinner] at hprod
+  rw [tsum_ite_eq, (hasSum_D y).tsum_eq] at hprod
+  have hF : ∑' n, (s n : ℂ) * y ^ n = F y := by
+    rw [F]; exact (eq_inv_of_mul_eq_one_right hprod)
+  rw [← hF]
+  exact hg.of_norm.hasSum
+
+/-- `Q = dslope D ρ`, so that `D z = (z - ρ) Q z` -/
+noncomputable def Q : ℂ → ℂ := dslope D ρ
+
+noncomputable def K (z : ℂ) : ℂ := (Q z)⁻¹
+
+/-- `G = dslope K ρ`: the regular part of `F` at the pole `ρ` -/
+noncomputable def G : ℂ → ℂ := dslope K ρ
+
+lemma differentiable_Q : Differentiable ℂ Q := by
+  have := (Complex.differentiableOn_dslope (f := D) (c := ρ) (s := Set.univ) Filter.univ_mem).mpr
+    differentiable_D.differentiableOn
+  exact fun z => (this z (Set.mem_univ z)).differentiableAt Filter.univ_mem
+
+lemma Q_ρ : Q ρ = -((Real.sqrt 2 : ℝ) : ℂ) := by
+  rw [Q, dslope_same, deriv_D_ρ]
+
+lemma Q_of_ne {z : ℂ} (h : z ≠ ρ) : Q z = (z - ρ)⁻¹ * D z := by
+  rw [Q, dslope_of_ne _ h, slope_def_module, D_ρ, sub_zero, smul_eq_mul]
+
+lemma Q_ne_zero {z : ℂ} (hz : ‖z‖ < 3 * Real.pi / 4) : Q z ≠ 0 := by
+  by_cases h : z = ρ
+  · rw [h, Q_ρ, neg_ne_zero]
+    have : (Real.sqrt 2 : ℝ) ≠ 0 := by positivity
+    exact_mod_cast this
+  · rw [Q_of_ne h]
+    exact mul_ne_zero (inv_ne_zero (sub_ne_zero.mpr h)) (D_ne_zero hz h)
+
+lemma differentiableOn_K : DifferentiableOn ℂ K (Metric.ball 0 (3 * Real.pi / 4)) := by
+  intro z hz
+  have hz' : ‖z‖ < 3 * Real.pi / 4 := by simpa using hz
+  exact ((differentiable_Q z).inv (Q_ne_zero hz')).differentiableWithinAt
+
+lemma ρ_mem_ball : ρ ∈ Metric.ball (0 : ℂ) (3 * Real.pi / 4) := by
+  rw [Metric.mem_ball, dist_zero_right, norm_ρ]; linarith [Real.pi_pos]
+
+lemma differentiableOn_G : DifferentiableOn ℂ G (Metric.ball 0 (3 * Real.pi / 4)) :=
+  (Complex.differentiableOn_dslope (Metric.isOpen_ball.mem_nhds ρ_mem_ball)).mpr differentiableOn_K
+
+/-- the partial-fraction decomposition `F z = (1/√2)/(ρ - z) + G z` away from the zeros of `D` -/
+lemma F_decomp {z : ℂ} (hz : z ≠ ρ) (hD : D z ≠ 0) :
+    F z = ((Real.sqrt 2 : ℝ) : ℂ)⁻¹ / (ρ - z) + G z := by
+  have hzρ : z - ρ ≠ 0 := sub_ne_zero.mpr hz
+  have hρz : ρ - z ≠ 0 := sub_ne_zero.mpr (Ne.symm hz)
+  have hs : ((Real.sqrt 2 : ℝ) : ℂ) ≠ 0 := by
+    have : (Real.sqrt 2 : ℝ) ≠ 0 := by positivity
+    exact_mod_cast this
+  rw [G, dslope_of_ne _ hz, slope_def_module, smul_eq_mul, K, K, Q_ρ, Q_of_ne hz, F]
+  field_simp
   ring
 
-private lemma hasSum_f (z : ℂ) :
-    HasSum (fun n : ℕ => ((coeff n (cos ℚ - sin ℚ) : ℚ) : ℂ) * z ^ n) (f z) := by
-  have h1 : HasSum (fun n : ℕ => (I * z) ^ n / (n.factorial : ℂ)) (Complex.exp (I * z)) := by
-    have := NormedSpace.expSeries_div_hasSum_exp (𝔸 := ℂ) (I * z)
-    simpa [smul_eq_mul, div_eq_inv_mul, Complex.exp_eq_exp_ℂ] using this
-  have h2 : HasSum (fun n : ℕ => (-(I * z)) ^ n / (n.factorial : ℂ)) (Complex.exp (-(I * z))) := by
-    have := NormedSpace.expSeries_div_hasSum_exp (𝔸 := ℂ) (-(I * z))
-    simpa [smul_eq_mul, div_eq_inv_mul, Complex.exp_eq_exp_ℂ] using this
-  have hcos : HasSum (fun n : ℕ => ((I * z) ^ n + (-(I * z)) ^ n) / (2 * (n.factorial : ℂ)))
-      (Complex.cos z) := by
-    rw [Complex.cos]
-    have hsum := (h1.add h2).div_const 2
-    have hval : (Complex.exp (I * z) + Complex.exp (-(I * z))) / 2 =
-        (Complex.exp (z * I) + Complex.exp (-z * I)) / 2 := by
-      rw [show I * z = z * I by ring, show -(z * I) = -z * I by ring]
-    rw [hval] at hsum
-    refine hsum.congr_fun fun n => ?_
-    ring
-  have hsin : HasSum (fun n : ℕ => ((I * z) ^ n - (-(I * z)) ^ n) / (2 * I * (n.factorial : ℂ)))
-      (Complex.sin z) := by
-    rw [Complex.sin]
-    have hsum := (h2.sub h1).mul_right (I / 2)
-    have hval : (Complex.exp (-(I * z)) - Complex.exp (I * z)) * (I / 2) =
-        (Complex.exp (-z * I) - Complex.exp (z * I)) * I / 2 := by
-      rw [show I * z = z * I by ring, show -(z * I) = -z * I by ring]
-      ring
-    rw [hval] at hsum
-    refine hsum.congr_fun fun n => ?_
-    have hI2 : I * I = -1 := Complex.I_mul_I
-    field_simp [Complex.I_ne_zero, Nat.cast_ne_zero.mpr (Nat.factorial_ne_zero n)]
-    linear_combination ((I * z) ^ n - (-(I * z)) ^ n) * hI2
-  have hdiff := hcos.sub hsin
-  refine hdiff.congr_fun fun n => ?_
-  simp only [map_sub, PowerSeries.cos, PowerSeries.sin, coeff_mk, Algebra.algebraMap_self, RingHom.id_apply]
-  have hfact : (n.factorial : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr (Nat.factorial_ne_zero n)
-  rcases Nat.even_or_odd n with ⟨k, rfl⟩ | ⟨k, rfl⟩
-  · have hev : Even (k + k) := ⟨k, rfl⟩
-    have hdiv : (k + k) / 2 = k := by omega
-    simp only [hev, ↓reduceIte, sub_zero, hdiv, Rat.cast_div, Rat.cast_pow, Rat.cast_neg,
-      Rat.cast_one, Rat.cast_natCast]
-    have hneg : (-(I * z)) ^ (k + k) = (I * z) ^ (k + k) := by
-      rw [neg_pow, show (-1 : ℂ) ^ (k + k) = 1 by rw [← two_mul, pow_mul]; norm_num, one_mul]
-    rw [hneg, sub_self, zero_div, sub_zero]
-    have hIk : I ^ (k + k) = (-1 : ℂ) ^ k := by
-      rw [← two_mul, pow_mul, Complex.I_sq]
-    rw [mul_pow, hIk]
-    field_simp [hfact]
-    ring
-  · have hnev : ¬ Even (2 * k + 1) := by
-      rw [Nat.not_even_iff_odd]; exact ⟨k, rfl⟩
-    have hdiv : (2 * k + 1) / 2 = k := by omega
-    simp only [hnev, ↓reduceIte, zero_sub, hdiv, Rat.cast_neg, Rat.cast_div, Rat.cast_pow,
-      Rat.cast_one, Rat.cast_natCast]
-    have hneg : (-(I * z)) ^ (2 * k + 1) = -((I * z) ^ (2 * k + 1)) := by
-      rw [neg_pow, pow_succ, pow_mul]
-      norm_num
-    rw [hneg, add_neg_cancel, zero_div, zero_sub, sub_neg_eq_add]
-    have hIk : I ^ (2 * k + 1) = (-1 : ℂ) ^ k * I := by
-      rw [pow_succ, pow_mul, Complex.I_sq]
-    rw [mul_pow, hIk]
-    field_simp [hfact, Complex.I_ne_zero]
-    ring
+/-! ### Power series -/
 
-private lemma hasFPowerSeriesOnBall_g :
-    ∃ b : ℕ → ℂ, Tendsto b atTop (𝓝 0) ∧
-      ∀ z ∈ ball (0 : ℂ) (Real.pi / 4),
-        HasSum (fun n : ℕ => b n * z ^ n)
-          ((f z)⁻¹ - ((1 / Real.sqrt 2 : ℝ) : ℂ) / (p0 - z)) := by
-  let q : ℂ → ℂ := dslope f p0
-  have hf_diff : Differentiable ℂ f := Complex.differentiable_cos.sub Complex.differentiable_sin
-  have hq_diff : DifferentiableOn ℂ q (ball (0 : ℂ) 2) :=
-    (Complex.differentiableOn_dslope (isOpen_ball.mem_nhds (by
-      rw [mem_ball_zero_iff, norm_p0]; linarith [Real.pi_lt_four]))).mpr hf_diff.differentiableOn
-  have hq_ne : ∀ z ∈ ball (0 : ℂ) 2, q z ≠ 0 := by
-    intro z hz
-    by_cases hzp : z = p0
-    · subst hzp
-      simp only [q, dslope_same, deriv_f_p0]
-      exact neg_ne_zero.mpr (Complex.ofReal_ne_zero.mpr (ne_of_gt (Real.sqrt_pos.mpr (by norm_num))))
-    · simp only [q, dslope_of_ne _ hzp, slope_def_field, f_p0, sub_zero]
-      exact div_ne_zero (f_ne_zero_on_ball hz hzp) (sub_ne_zero.mpr hzp)
-  let r : ℂ → ℂ := fun z => (q z)⁻¹
-  have hr_diff : DifferentiableOn ℂ r (ball (0 : ℂ) 2) :=
-    fun z hz => (hq_diff z hz).inv (hq_ne z hz)
-  have hp0_mem : p0 ∈ ball (0 : ℂ) 2 := by
-    rw [mem_ball_zero_iff, norm_p0]; linarith [Real.pi_lt_four]
-  let g : ℂ → ℂ := dslope r p0
-  have hg_diff : DifferentiableOn ℂ g (ball (0 : ℂ) 2) :=
-    (Complex.differentiableOn_dslope (isOpen_ball.mem_nhds hp0_mem)).mpr hr_diff
-  have hsub : closedBall (0 : ℂ) ((3 / 2 : ℝ≥0) : ℝ) ⊆ ball (0 : ℂ) 2 := by
-    intro z hz
-    rw [mem_closedBall_zero_iff] at hz
-    rw [mem_ball_zero_iff]
-    norm_num at hz
-    linarith
-  have hfps := (hg_diff.mono hsub).hasFPowerSeriesOnBall (show (0 : ℝ≥0) < 3 / 2 by norm_num)
-  let P := cauchyPowerSeries g 0 (3 / 2 : ℝ≥0)
-  refine ⟨fun n => P n (fun _ => 1), ?_, ?_⟩
-  · have h1_mem : (1 : ℂ) ∈ Metric.eball (0 : ℂ) ((3 / 2 : ℝ≥0) : ENNReal) := by
-      rw [Metric.mem_eball, edist_zero_right, enorm_one]
-      exact_mod_cast (by norm_num : (1 : ℝ≥0) < 3 / 2)
-    have hsum1 := hfps.hasSum h1_mem
-    exact hsum1.summable.tendsto_atTop_zero
-  · intro z hz
-    have hz_lt : ‖z‖ < Real.pi / 4 := by simpa [mem_ball_zero_iff] using hz
-    have hz_eball : z ∈ Metric.eball (0 : ℂ) ((3 / 2 : ℝ≥0) : ENNReal) := by
-      rw [Metric.mem_eball, edist_zero_right]
-      have hlt : ‖z‖ < (3 / 2 : ℝ) := by linarith [Real.pi_lt_four]
-      exact_mod_cast hlt
-    have hsum := hfps.hasSum hz_eball
-    have hgz : g z = (f z)⁻¹ - ((1 / Real.sqrt 2 : ℝ) : ℂ) / (p0 - z) := by
-      have hne : z ≠ p0 := by
-        intro heq
-        subst heq
-        rw [norm_p0] at hz_lt
-        linarith
-      have hfz : f z ≠ 0 := f_ne_zero_on_ball (by
-        rw [mem_ball_zero_iff]; linarith [Real.pi_lt_four]) hne
-      have hqp0 : q p0 = -(Real.sqrt 2 : ℂ) := by
-        simp only [q, dslope_same, deriv_f_p0]
-      have hrp0 : r p0 = -((1 / Real.sqrt 2 : ℝ) : ℂ) := by
-        simp only [r, hqp0, inv_neg, one_div, Complex.ofReal_inv]
-      have hqz : q z = f z / (z - p0) := by
-        simp only [q, dslope_of_ne _ hne, slope_def_field, f_p0, sub_zero]
-      have hrz : r z = (z - p0) / f z := by
-        simp only [r, hqz, inv_div]
-      simp only [g, dslope_of_ne _ hne, slope_def_field, hrz, hrp0]
-      have hsub_ne : z - p0 ≠ 0 := sub_ne_zero.mpr hne
-      have hsub_ne' : p0 - z ≠ 0 := sub_ne_zero.mpr hne.symm
-      field_simp [hfz, hsub_ne, hsub_ne']
-      ring
-    rw [zero_add, hgz] at hsum
-    refine hsum.congr_fun fun n => ?_
-    have := (P n).map_smul_univ (fun _ : Fin n => z) (fun _ : Fin n => (1 : ℂ))
-    simpa [P, smul_eq_mul, Finset.prod_const, Finset.card_fin, mul_comm] using this
-
-private lemma coeff_eq_asymptotic :
-    ∃ b : ℕ → ℂ, Tendsto b atTop (𝓝 0) ∧
-      ∀ n : ℕ, ((coeff n ((cos ℚ - sin ℚ)⁻¹) : ℚ) : ℂ) =
-        b n + ((1 / Real.sqrt 2 : ℝ) : ℂ) * ((4 / Real.pi : ℝ) : ℂ) ^ (n + 1) := by
-  obtain ⟨b, hb0, hbg⟩ := hasFPowerSeriesOnBall_g
-  refine ⟨b, hb0, ?_⟩
-  let d : ℕ → ℂ := fun n => b n + ((1 / Real.sqrt 2 : ℝ) : ℂ) * ((4 / Real.pi : ℝ) : ℂ) ^ (n + 1)
-  have hsum_d : ∀ z ∈ ball (0 : ℂ) (Real.pi / 4), HasSum (fun n => d n * z ^ n) (f z)⁻¹ := by
-    intro z hz
-    have hnorm : ‖z / p0‖ < 1 := by
-      rw [norm_div, norm_p0, div_lt_one (by positivity)]
-      simpa [mem_ball_zero_iff] using hz
-    have hgeom : HasSum (fun n : ℕ => (z / p0) ^ n) (1 - z / p0)⁻¹ :=
-      hasSum_geometric_of_norm_lt_one hnorm
-    have hgeom2 : HasSum (fun n : ℕ => (((1 / Real.sqrt 2 : ℝ) : ℂ) * p0⁻¹) * (z / p0) ^ n)
-        ((((1 / Real.sqrt 2 : ℝ) : ℂ) * p0⁻¹) * (1 - z / p0)⁻¹) :=
-      hgeom.mul_left _
-    have hp0_ne : p0 ≠ 0 := by
-      unfold p0
-      exact div_ne_zero (Complex.ofReal_ne_zero.mpr (ne_of_gt Real.pi_pos)) (by norm_num)
-    have hval : (((1 / Real.sqrt 2 : ℝ) : ℂ) * p0⁻¹) * (1 - z / p0)⁻¹ =
-        ((1 / Real.sqrt 2 : ℝ) : ℂ) / (p0 - z) := by
-      have : p0 * (1 - z / p0) = p0 - z := by field_simp [hp0_ne]
-      rw [mul_assoc, ← mul_inv, this, ← div_eq_mul_inv]
-    rw [hval] at hgeom2
-    have hadd := (hbg z hz).add hgeom2
-    have hsum_val : (f z)⁻¹ - ((1 / Real.sqrt 2 : ℝ) : ℂ) / (p0 - z) +
-        ((1 / Real.sqrt 2 : ℝ) : ℂ) / (p0 - z) = (f z)⁻¹ := sub_add_cancel _ _
-    rw [hsum_val] at hadd
-    convert hadd using 1
-    ext n
-    have hp0_inv : p0⁻¹ = ((4 / Real.pi : ℝ) : ℂ) := by
-      unfold p0
-      push_cast
-      rw [inv_div]
-    simp only [d, add_mul, div_eq_mul_inv, mul_pow, hp0_inv]
-    ring
-  -- Now compare power series of f(z) * (f z)⁻¹ = 1 on ball 0 (1/2)
-  let u : PowerSeries ℂ := map (algebraMap ℚ ℂ) (cos ℚ - sin ℚ)
-  let D : PowerSeries ℂ := PowerSeries.mk d
-  have hprod_one : u * D = 1 := by
-    have hu_norm_le : ∀ n : ℕ, ‖coeff n u‖ ≤ 1 := by
-      intro n
-      have hcu : coeff n u = ((coeff n (cos ℚ - sin ℚ) : ℚ) : ℂ) := by
-        simp only [u, PowerSeries.coeff_map, eq_ratCast]
-      rw [hcu]
-      simp only [map_sub, PowerSeries.cos, PowerSeries.sin, coeff_mk, Algebra.algebraMap_self, RingHom.id_apply]
-      have hfact : (1 : ℝ) ≤ (n.factorial : ℝ) := by exact_mod_cast Nat.factorial_pos n
-      split_ifs
-      · simp only [sub_zero, Rat.cast_div, Rat.cast_pow, Rat.cast_neg, Rat.cast_one,
-          Rat.cast_natCast, norm_div, norm_pow, norm_neg, norm_one, one_pow, Complex.norm_natCast]
-        exact div_le_one_of_le₀ hfact (by positivity)
-      · simp only [zero_sub, norm_neg, Rat.cast_neg, Rat.cast_div, Rat.cast_pow, Rat.cast_one,
-          Rat.cast_natCast, norm_div, norm_pow, norm_one, one_pow, Complex.norm_natCast]
-        exact div_le_one_of_le₀ hfact (by positivity)
-    have hb_bd : ∃ C : ℝ, 0 ≤ C ∧ ∀ n : ℕ, ‖b n‖ ≤ C := by
-      obtain ⟨N, hN⟩ := Metric.tendsto_atTop.mp hb0 1 zero_lt_one
-      let C := 1 + ∑ k ∈ Finset.range N, ‖b k‖
-      refine ⟨C, by positivity, fun n => ?_⟩
-      by_cases hn : n < N
-      · have hle : ‖b n‖ ≤ ∑ k ∈ Finset.range N, ‖b k‖ :=
-          Finset.single_le_sum (fun k _ => norm_nonneg (b k)) (Finset.mem_range.mpr hn)
-        linarith
-      · have h1 := hN n (not_lt.mp hn)
-        rw [dist_zero_right] at h1
-        have hsum0 : 0 ≤ ∑ k ∈ Finset.range N, ‖b k‖ :=
-          Finset.sum_nonneg (fun k _ => norm_nonneg (b k))
-        linarith
-    obtain ⟨Cb, hCb0, hCb⟩ := hb_bd
-    have hsum_u_norm : ∀ z : ℂ, ‖z‖ ≤ 1 / 2 → Summable (fun n : ℕ => ‖coeff n u * z ^ n‖) := by
-      intro z hz
-      refine Summable.of_nonneg_of_le (fun _ => norm_nonneg _) (fun n => ?_)
-        (summable_geometric_of_lt_one (by norm_num) (by norm_num : (1 / 2 : ℝ) < 1))
-      rw [norm_mul, norm_pow]
-      calc ‖coeff n u‖ * ‖z‖ ^ n ≤ 1 * (1 / 2 : ℝ) ^ n := by
-            gcongr
-            exact hu_norm_le n
-        _ = (1 / 2 : ℝ) ^ n := one_mul _
-    have hsum_d_norm : ∀ z : ℂ, ‖z‖ ≤ 1 / 2 → Summable (fun n : ℕ => ‖d n * z ^ n‖) := by
-      intro z hz
-      have h1 : Summable (fun n : ℕ => Cb * (1 / 2 : ℝ) ^ n) :=
-        (summable_geometric_of_lt_one (by norm_num) (by norm_num : (1 / 2 : ℝ) < 1)).mul_left Cb
-      have h2pi_lt : (2 : ℝ) / Real.pi < 1 := by
-        rw [div_lt_one Real.pi_pos]; linarith [Real.pi_gt_three]
-      have h2 : Summable (fun n : ℕ => ((1 / Real.sqrt 2) * (4 / Real.pi)) * (2 / Real.pi) ^ n) :=
-        (summable_geometric_of_lt_one (by positivity) h2pi_lt).mul_left _
-      refine Summable.of_nonneg_of_le (fun _ => norm_nonneg _) (fun n => ?_) (h1.add h2)
-      rw [norm_mul, norm_pow]
-      have hd_le : ‖d n‖ ≤ Cb + (1 / Real.sqrt 2) * (4 / Real.pi) ^ (n + 1) := by
-        dsimp only [d]
-        calc ‖b n + ((1 / Real.sqrt 2 : ℝ) : ℂ) * ((4 / Real.pi : ℝ) : ℂ) ^ (n + 1)‖
-            ≤ ‖b n‖ + ‖((1 / Real.sqrt 2 : ℝ) : ℂ) * ((4 / Real.pi : ℝ) : ℂ) ^ (n + 1)‖ := norm_add_le _ _
-          _ ≤ Cb + (1 / Real.sqrt 2) * (4 / Real.pi) ^ (n + 1) := by
-              gcongr
-              · exact hCb n
-              · rw [norm_mul, norm_pow, Complex.norm_real, Complex.norm_real,
-                  Real.norm_of_nonneg (by positivity), Real.norm_of_nonneg (by positivity)]
-      calc ‖d n‖ * ‖z‖ ^ n
-          ≤ (Cb + (1 / Real.sqrt 2) * (4 / Real.pi) ^ (n + 1)) * (1 / 2 : ℝ) ^ n := by
-            gcongr
-        _ = Cb * (1 / 2 : ℝ) ^ n + ((1 / Real.sqrt 2) * (4 / Real.pi)) * (2 / Real.pi) ^ n := by
-            rw [add_mul, pow_succ', mul_assoc, mul_assoc, ← mul_pow]
-            have : (4 / Real.pi) * (1 / 2 : ℝ) = 2 / Real.pi := by ring
-            rw [this]; ring
-    have hsum_prod : ∀ z : ℂ, ‖z‖ ≤ 1 / 2 →
-        HasSum (fun n : ℕ => coeff n (u * D) * z ^ n) 1 := by
-      intro z hz
-      have hzu := hsum_u_norm z hz
-      have hzd := hsum_d_norm z hz
-      have hball_pi : z ∈ ball (0 : ℂ) (Real.pi / 4) := by
-        rw [mem_ball_zero_iff]
-        linarith [Real.pi_gt_three]
-      have hfu : ∑' n, coeff n u * z ^ n = f z := by
-        have h := (hasSum_f z).tsum_eq
-        have hce : ∀ n, coeff n u = ((coeff n (cos ℚ - sin ℚ) : ℚ) : ℂ) := fun n => by
-          simp only [u, PowerSeries.coeff_map, eq_ratCast]
-        simp only [hce]
-        exact h
-      have hfd : ∑' n, d n * z ^ n = (f z)⁻¹ := (hsum_d z hball_pi).tsum_eq
-      have hfz_ne : f z ≠ 0 := f_ne_zero_on_ball (by rw [mem_ball_zero_iff]; linarith) (by
-        intro heq
-        subst heq
-        rw [norm_p0] at hz
-        linarith [Real.pi_gt_three])
-      have hcauchy := tsum_mul_tsum_eq_tsum_sum_antidiagonal_of_summable_norm hzu hzd
-      rw [hfu, hfd, mul_inv_cancel₀ hfz_ne] at hcauchy
-      have hterm : ∀ n : ℕ, (∑ kl ∈ Finset.HasAntidiagonal.antidiagonal n, (coeff kl.1 u * z ^ kl.1) * (d kl.2 * z ^ kl.2)) =
-          coeff n (u * D) * z ^ n := by
-        intro n
-        rw [PowerSeries.coeff_mul, Finset.sum_mul]
-        refine Finset.sum_congr rfl fun kl hkl => ?_
-        have hkl' : kl.1 + kl.2 = n := Finset.HasAntidiagonal.mem_antidiagonal.mp hkl
-        simp only [D, coeff_mk]
-        rw [← hkl', pow_add]
-        ring
-      have hsum_c : Summable (fun n : ℕ => coeff n (u * D) * z ^ n) := by
-        have := summable_sum_mul_antidiagonal_of_summable_norm' hzu hzu.of_norm hzd hzd.of_norm
-        simpa only [hterm] using this
-      rw [hcauchy]
-      have hhs := hsum_c.hasSum
-      simpa only [hterm] using hhs
-    have hfps1 : HasFPowerSeriesOnBall (fun _ : ℂ => (1 : ℂ))
-        (FormalMultilinearSeries.ofScalars ℂ (fun n => coeff n (u * D))) 0 ((1 / 4 : ℝ≥0) : ENNReal) := by
-      refine ⟨?_, by positivity, ?_⟩
-      · refine FormalMultilinearSeries.le_radius_of_tendsto _ (r := (1 / 2 : ℝ≥0)) (l := 0) ?_ |>.trans' (by
-          exact ENNReal.coe_le_coe.mpr (by rw [← NNReal.coe_le_coe]; norm_num))
-        have h12 : ‖((1 / 2 : ℝ) : ℂ)‖ ≤ 1 / 2 := by
-          rw [Complex.norm_real, Real.norm_of_nonneg (by norm_num)]
-        have h0 : Tendsto (fun n : ℕ => coeff n (u * D) * ((1 / 2 : ℝ) : ℂ) ^ n) atTop (𝓝 0) :=
-          (hsum_prod ((1 / 2 : ℝ) : ℂ) h12).summable.tendsto_atTop_zero
-        have h0' : Tendsto (fun n : ℕ => ‖coeff n (u * D) * ((1 / 2 : ℝ) : ℂ) ^ n‖) atTop (𝓝 0) := by
-          simpa using h0.norm
-        refine squeeze_zero (fun n => by positivity) (fun n => ?_) h0'
-        rw [FormalMultilinearSeries.ofScalars, norm_smul, norm_mul, norm_pow,
-          Complex.norm_real, Real.norm_of_nonneg (by norm_num)]
-        have hmk : ‖ContinuousMultilinearMap.mkPiAlgebraFin ℂ n ℂ‖ ≤ 1 :=
-          ContinuousMultilinearMap.opNorm_le_bound zero_le_one fun m => by
-            simp only [ContinuousMultilinearMap.mkPiAlgebraFin_apply, one_mul, List.prod_ofFn, norm_prod]
-            exact le_refl _
-        have hmul : ‖coeff n (u * D)‖ * ‖ContinuousMultilinearMap.mkPiAlgebraFin ℂ n ℂ‖ ≤ ‖coeff n (u * D)‖ :=
-          mul_le_of_le_one_right (norm_nonneg _) hmk
-        exact mul_le_mul_of_nonneg_right hmul (by positivity)
-      · intro y hy
-        rw [Metric.mem_eball, edist_zero_right] at hy
-        have hyle : ‖y‖ ≤ 1 / 2 := by
-          have hlt : ‖y‖ < (1 / 4 : ℝ) := by exact_mod_cast hy
-          linarith
-        have hhs := hsum_prod y hyle
-        refine hhs.congr_fun fun n => ?_
-        simp [FormalMultilinearSeries.ofScalars, ContinuousMultilinearMap.mkPiRing_apply,
-          Finset.prod_const, Finset.card_fin, smul_eq_mul, mul_comm]
-    have hfps2 : HasFPowerSeriesOnBall (fun _ : ℂ => (1 : ℂ))
-        (constFormalMultilinearSeries ℂ ℂ (1 : ℂ)) 0 ⊤ :=
-      hasFPowerSeriesOnBall_const
-    have heq_fms := hfps1.hasFPowerSeriesAt.eq_formalMultilinearSeries hfps2.hasFPowerSeriesAt
-    ext n
-    have hval := congrArg (fun (P : FormalMultilinearSeries ℂ ℂ ℂ) => P n (fun _ => 1)) heq_fms
-    cases n with
-    | zero =>
-      simpa [FormalMultilinearSeries.ofScalars, constFormalMultilinearSeries] using hval
-    | succ m =>
-      simpa [FormalMultilinearSeries.ofScalars, constFormalMultilinearSeries] using hval
-  -- Deduce D = map (algebraMap ℚ ℂ) ((cos ℚ - sin ℚ)⁻¹)
-  have h0 : constantCoeff (cos ℚ - sin ℚ) = 1 := by
-    rw [map_sub, ← coeff_zero_eq_constantCoeff]
-    simp [PowerSeries.cos, PowerSeries.sin]
-  have huv : (cos ℚ - sin ℚ) * (cos ℚ - sin ℚ)⁻¹ = 1 :=
-    PowerSeries.mul_inv_cancel _ (by rw [h0]; norm_num)
-  have huv_c : u * map (algebraMap ℚ ℂ) ((cos ℚ - sin ℚ)⁻¹) = 1 := by
-    change map (algebraMap ℚ ℂ) (cos ℚ - sin ℚ) * map (algebraMap ℚ ℂ) ((cos ℚ - sin ℚ)⁻¹) = 1
-    rw [← map_mul, huv, map_one]
-  have hDeq : D = map (algebraMap ℚ ℂ) ((cos ℚ - sin ℚ)⁻¹) := by
-    have h1 : map (algebraMap ℚ ℂ) ((cos ℚ - sin ℚ)⁻¹) * (u * D) =
-        map (algebraMap ℚ ℂ) ((cos ℚ - sin ℚ)⁻¹) * 1 := congrArg _ hprod_one
-    rw [mul_one, ← mul_assoc, mul_comm (map (algebraMap ℚ ℂ) ((cos ℚ - sin ℚ)⁻¹)) u, huv_c, one_mul] at h1
-    exact h1
-  intro n
-  have h1 := congrArg (coeff n) hDeq
-  simp only [D, d, coeff_mk, PowerSeries.coeff_map, eq_ratCast] at h1
-  exact h1.symm
-
-lemma main_proof :
-    Tendsto (fun n : ℕ => (n : ℝ) * (springer (n - 1) : ℝ) / (springer n : ℝ)) atTop
-      (𝓝 (Real.pi / 4)) := by
-  obtain ⟨b, hb0, hcoeff⟩ := coeff_eq_asymptotic
-  let c : ℕ → ℝ := fun n => ((coeff n ((cos ℚ - sin ℚ)⁻¹) : ℚ) : ℝ)
-  let w : ℕ → ℝ := fun n => c n * (Real.pi / 4) ^ (n + 1)
-  have hw_eq : ∀ n : ℕ, w n = (b n).re * (Real.pi / 4) ^ (n + 1) + 1 / Real.sqrt 2 := by
+open FormalMultilinearSeries in
+lemma hasFPowerSeriesOnBall_ofScalars_of_hasSum (a : ℕ → ℂ) (f : ℂ → ℂ) (r : NNReal) (hr : 0 < r)
+    (C : ℝ) (hb : ∀ n, ‖a n‖ * (r : ℝ) ^ n ≤ C)
+    (hs : ∀ y : ℂ, ‖y‖ < r → HasSum (fun n => a n * y ^ n) (f y)) :
+    HasFPowerSeriesOnBall f (ofScalars ℂ a) 0 r where
+  r_le := by
+    apply (ofScalars ℂ a).le_radius_of_bound C
     intro n
-    have hre : c n = (b n).re + (1 / Real.sqrt 2) * (4 / Real.pi) ^ (n + 1) := by
-      have h1 := congrArg Complex.re (hcoeff n)
-      have hcast : ((coeff n ((cos ℚ - sin ℚ)⁻¹) : ℚ) : ℂ) = ((c n : ℝ) : ℂ) := by
-        simp [c]
-      rw [hcast, Complex.ofReal_re, Complex.add_re, ← Complex.ofReal_pow, ← Complex.ofReal_mul,
-        Complex.ofReal_re] at h1
-      exact h1
-    simp only [w, hre, add_mul]
-    congr 1
-    rw [mul_assoc, ← mul_pow]
-    have hpi : (4 / Real.pi) * (Real.pi / 4) = 1 := by
-      field_simp [ne_of_gt Real.pi_pos]
-    rw [hpi, one_pow, mul_one]
-  have hpi4_lt : Real.pi / 4 < 1 := by linarith [Real.pi_lt_four]
-  have hpow_zero : Tendsto (fun n : ℕ => (Real.pi / 4) ^ (n + 1)) atTop (𝓝 0) :=
-    (tendsto_pow_atTop_nhds_zero_of_lt_one (by positivity) hpi4_lt).comp (tendsto_add_atTop_nat 1)
-  have hbre_zero : Tendsto (fun n : ℕ => (b n).re) atTop (𝓝 0) :=
-    (Complex.continuous_re.tendsto 0).comp hb0
-  have hw_lim : Tendsto w atTop (𝓝 (1 / Real.sqrt 2)) := by
-    have h := (hbre_zero.mul hpow_zero).add (tendsto_const_nhds (x := 1 / Real.sqrt 2))
-    simp only [mul_zero, zero_add] at h
-    exact h.congr (fun n => (hw_eq n).symm)
-  have hlim_ne : (1 / Real.sqrt 2 : ℝ) ≠ 0 := by positivity
-  have hw_shift : Tendsto (fun n : ℕ => w (n - 1)) atTop (𝓝 (1 / Real.sqrt 2)) :=
-    hw_lim.comp (tendsto_sub_atTop_nat 1)
-  have hratio : Tendsto (fun n : ℕ => (Real.pi / 4) * (w (n - 1) / w n)) atTop (𝓝 (Real.pi / 4)) := by
-    have h := tendsto_const_nhds (x := Real.pi / 4) |>.mul (hw_shift.div hw_lim hlim_ne)
-    simpa [div_self hlim_ne] using h
-  refine hratio.congr' ?_
-  filter_upwards [eventually_ge_atTop 1] with n hn
-  have hn0 : (n : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr (by omega)
-  have hfac : (n.factorial : ℝ) = (n : ℝ) * ((n - 1).factorial : ℝ) := by
-    obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : n ≠ 0)
-    simp [Nat.factorial_succ]
-  have hfac_ne : ((n - 1).factorial : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr (Nat.factorial_ne_zero _)
-  have hpow_ne : (Real.pi / 4) ^ n ≠ 0 := pow_ne_zero n (by positivity)
-  have hsub1 : n - 1 + 1 = n := by omega
-  simp only [springer, Rat.cast_mul, Rat.cast_natCast, w, c, hsub1]
-  rw [hfac, pow_succ]
-  field_simp [hn0, hfac_ne, hpow_ne]
+    rw [ofScalars_norm]; exact hb n
+  r_pos := ENNReal.coe_pos.mpr hr
+  hasSum := by
+    intro y hy
+    have hy' : ‖y‖ < r := by simpa using hy
+    simpa [ofScalars_apply_eq, smul_eq_mul, mul_comm] using hs y hy'
 
-end OMA.S_oeis_a003881
+noncomputable def r0 : NNReal := ⟨1 / 4, by norm_num⟩
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a003881.main :=
-  OMA.S_oeis_a003881.main_proof
+@[simp] lemma r0_coe : (r0 : ℝ) = 1 / 4 := rfl
+
+lemma r0_pos : 0 < r0 := by rw [← NNReal.coe_pos, r0_coe]; norm_num
+
+lemma S_series :
+    HasFPowerSeriesOnBall F (FormalMultilinearSeries.ofScalars ℂ fun n => (s n : ℂ)) 0 r0 := by
+  apply hasFPowerSeriesOnBall_ofScalars_of_hasSum _ _ r0 r0_pos 1
+  · intro n
+    rw [Complex.norm_ratCast, r0_coe]
+    calc |(s n : ℝ)| * (1 / 4 : ℝ) ^ n ≤ 2 ^ n * (1 / 4) ^ n := by
+          gcongr; exact_mod_cast abs_s_le n
+      _ = (1 / 2) ^ n := by rw [← mul_pow]; norm_num
+      _ ≤ 1 := pow_le_one₀ (by norm_num) (by norm_num)
+  · intro y hy
+    rw [r0_coe] at hy
+    exact hasSum_F (by linarith)
+
+lemma pi_ge_two : 2 ≤ Real.pi := Real.two_le_pi
+
+/-- coefficients of the pole part `(1/√2)/(ρ - z)` -/
+noncomputable def geo (n : ℕ) : ℂ := ((Real.sqrt 2 : ℝ) : ℂ)⁻¹ * ρ⁻¹ ^ (n + 1)
+
+lemma norm_geo (n : ℕ) : ‖geo n‖ = (Real.sqrt 2)⁻¹ * (Real.pi / 4)⁻¹ ^ (n + 1) := by
+  rw [geo, norm_mul, norm_pow, norm_inv, norm_inv, norm_ρ, Complex.norm_real, Real.norm_eq_abs,
+    abs_of_pos (by positivity)]
+
+lemma geo_series :
+    HasFPowerSeriesOnBall (fun z => ((Real.sqrt 2 : ℝ) : ℂ)⁻¹ / (ρ - z))
+      (FormalMultilinearSeries.ofScalars ℂ geo) 0 r0 := by
+  have hρ0 : ρ ≠ 0 := by
+    intro h; have := norm_ρ; rw [h, norm_zero] at this; linarith [Real.pi_pos]
+  apply hasFPowerSeriesOnBall_ofScalars_of_hasSum _ _ r0 r0_pos
+    ((Real.sqrt 2)⁻¹ * (Real.pi / 4)⁻¹)
+  · intro n
+    rw [norm_geo, r0_coe, pow_succ]
+    have h1 : (Real.pi / 4)⁻¹ * (1 / 4 : ℝ) ≤ 1 := by
+      rw [inv_mul_le_iff₀ (by positivity)]; linarith [pi_ge_two]
+    have h0 : 0 ≤ (Real.pi / 4)⁻¹ * (1 / 4 : ℝ) := by positivity
+    calc (Real.sqrt 2)⁻¹ * ((Real.pi / 4)⁻¹ ^ n * (Real.pi / 4)⁻¹) * (1 / 4 : ℝ) ^ n
+        = (Real.sqrt 2)⁻¹ * (Real.pi / 4)⁻¹ * ((Real.pi / 4)⁻¹ * (1 / 4 : ℝ)) ^ n := by
+          rw [mul_pow]; ring
+      _ ≤ (Real.sqrt 2)⁻¹ * (Real.pi / 4)⁻¹ * 1 := by
+          gcongr; exact pow_le_one₀ h0 h1
+      _ = (Real.sqrt 2)⁻¹ * (Real.pi / 4)⁻¹ := mul_one _
+  · intro y hy
+    rw [r0_coe] at hy
+    have hy' : ‖y / ρ‖ < 1 := by
+      rw [norm_div, norm_ρ, div_lt_one (by positivity)]
+      linarith [pi_ge_two]
+    have hρy : ρ - y ≠ 0 := by
+      intro h
+      have : ‖y‖ = ‖ρ‖ := by rw [sub_eq_zero.mp h]
+      rw [norm_ρ] at this
+      linarith [pi_ge_two]
+    have := (hasSum_geometric_of_norm_lt_one hy').mul_left (((Real.sqrt 2 : ℝ) : ℂ)⁻¹ * ρ⁻¹)
+    have e1 : (fun n => geo n * y ^ n) =
+        fun i => ((Real.sqrt 2 : ℝ) : ℂ)⁻¹ * ρ⁻¹ * (y / ρ) ^ i := by
+      funext n; rw [geo, div_pow, pow_succ, inv_pow]; field_simp
+    have e2 : ((Real.sqrt 2 : ℝ) : ℂ)⁻¹ / (ρ - y) =
+        ((Real.sqrt 2 : ℝ) : ℂ)⁻¹ * ρ⁻¹ * (1 - y / ρ)⁻¹ := by
+      rw [one_sub_div hρ0, inv_div]; field_simp
+    rw [e1, e2]; exact this
+
+noncomputable def bigR : NNReal := ⟨Real.pi / 2, by positivity⟩
+
+@[simp] lemma bigR_coe : (bigR : ℝ) = Real.pi / 2 := rfl
+
+lemma bigR_pos : 0 < bigR := by rw [← NNReal.coe_pos, bigR_coe]; positivity
+
+lemma G_series : HasFPowerSeriesOnBall G (cauchyPowerSeries G 0 bigR) 0 bigR := by
+  apply DifferentiableOn.hasFPowerSeriesOnBall _ bigR_pos
+  apply differentiableOn_G.mono
+  intro z hz
+  rw [Metric.mem_closedBall, dist_zero_right] at hz
+  rw [Metric.mem_ball, dist_zero_right]
+  rw [bigR_coe] at hz
+  linarith [Real.pi_pos]
+
+/-- the key coefficient identity `s n = (1/√2) ρ^-(n+1) + g n` -/
+lemma s_eq (n : ℕ) : (s n : ℂ) = geo n + (cauchyPowerSeries G 0 bigR).coeff n := by
+  have h1 := S_series.hasFPowerSeriesAt
+  have h2 : HasFPowerSeriesAt F
+      (FormalMultilinearSeries.ofScalars ℂ geo + cauchyPowerSeries G 0 bigR) 0 := by
+    refine (geo_series.hasFPowerSeriesAt.add G_series.hasFPowerSeriesAt).congr ?_
+    have hball : Metric.ball (0 : ℂ) (1 / 4) ∈ 𝓝 (0 : ℂ) := Metric.ball_mem_nhds 0 (by norm_num)
+    filter_upwards [hball] with z hz
+    rw [Metric.mem_ball, dist_zero_right] at hz
+    have hzρ : z ≠ ρ := by
+      intro h; rw [h, norm_ρ] at hz; linarith [pi_ge_two]
+    have hD : D z ≠ 0 := D_ne_zero (by linarith [pi_ge_two]) hzρ
+    simp only [Pi.add_apply]
+    rw [F_decomp hzρ hD]
+  have := congrArg (fun p => FormalMultilinearSeries.coeff p n) (h1.eq_formalMultilinearSeries h2)
+  have hadd : (FormalMultilinearSeries.ofScalars ℂ geo + cauchyPowerSeries G 0 bigR).coeff n
+      = (FormalMultilinearSeries.ofScalars ℂ geo).coeff n + (cauchyPowerSeries G 0 bigR).coeff n :=
+    rfl
+  rw [hadd, FormalMultilinearSeries.coeff_ofScalars, FormalMultilinearSeries.coeff_ofScalars] at this
+  exact this
+
+noncomputable def Aconst : ℝ :=
+  (2 * Real.pi)⁻¹ * ∫ θ : ℝ in (0 : ℝ)..2 * Real.pi, ‖G (circleMap 0 bigR θ)‖
+
+/-- Cauchy estimate for the regular part -/
+lemma g_bound (n : ℕ) : ‖(cauchyPowerSeries G 0 bigR).coeff n‖ ≤ Aconst * (Real.pi / 2)⁻¹ ^ n := by
+  rw [← FormalMultilinearSeries.norm_apply_eq_norm_coef]
+  have h := norm_cauchyPowerSeries_le G 0 bigR n
+  have e : |((bigR : NNReal) : ℝ)|⁻¹ = (Real.pi / 2)⁻¹ := by
+    rw [bigR_coe, abs_of_pos (by positivity)]
+  rw [e] at h
+  exact h
+
+/-! ### The limit -/
+
+noncomputable def a (n : ℕ) : ℝ := (s n : ℝ) * (Real.pi / 4) ^ (n + 1)
+
+lemma a_tendsto : Tendsto a atTop (𝓝 (Real.sqrt 2)⁻¹) := by
+  set A := Aconst with hA
+  have hbound : ∀ n, |a n - (Real.sqrt 2)⁻¹| ≤ A * (Real.pi / 4) * (1 / 2) ^ n := by
+    intro n
+    have hc : ((a n : ℝ) : ℂ) - (((Real.sqrt 2)⁻¹ : ℝ) : ℂ)
+        = (cauchyPowerSeries G 0 bigR).coeff n * ρ ^ (n + 1) := by
+      have hρ0 : ρ ≠ 0 := by
+        intro h; have := norm_ρ; rw [h, norm_zero] at this; linarith [Real.pi_pos]
+      rw [a]; push_cast
+      rw [s_eq n, geo]
+      have : ((Real.pi : ℂ) / 4) = ρ := by rw [ρ]; push_cast; ring
+      rw [this, inv_pow]
+      field_simp
+      ring
+    have hc' : (((a n - (Real.sqrt 2)⁻¹ : ℝ)) : ℂ) =
+        (cauchyPowerSeries G 0 bigR).coeff n * ρ ^ (n + 1) := by
+      rw [Complex.ofReal_sub]; exact hc
+    have := congrArg norm hc'
+    rw [Complex.norm_real, Real.norm_eq_abs, norm_mul, norm_pow, norm_ρ] at this
+    rw [this]
+    calc ‖(cauchyPowerSeries G 0 bigR).coeff n‖ * (Real.pi / 4) ^ (n + 1)
+        ≤ A * (Real.pi / 2)⁻¹ ^ n * (Real.pi / 4) ^ (n + 1) := by
+          gcongr; exact g_bound n
+      _ = A * (Real.pi / 4) * (1 / 2) ^ n := by
+          rw [pow_succ]
+          have : (Real.pi / 2)⁻¹ ^ n * (Real.pi / 4) ^ n = (1 / 2) ^ n := by
+            rw [← mul_pow]; congr 1; field_simp; ring
+          calc A * (Real.pi / 2)⁻¹ ^ n * ((Real.pi / 4) ^ n * (Real.pi / 4))
+              = A * (Real.pi / 4) * ((Real.pi / 2)⁻¹ ^ n * (Real.pi / 4) ^ n) := by ring
+            _ = A * (Real.pi / 4) * (1 / 2) ^ n := by rw [this]
+  have hlim : Tendsto (fun n => A * (Real.pi / 4) * (1 / 2 : ℝ) ^ n) atTop (𝓝 0) := by
+    have := (tendsto_pow_atTop_nhds_zero_of_lt_one (by norm_num : (0 : ℝ) ≤ 1 / 2)
+      (by norm_num : (1 / 2 : ℝ) < 1)).const_mul (A * (Real.pi / 4))
+    simpa using this
+  rw [tendsto_iff_norm_sub_tendsto_zero]
+  exact squeeze_zero (fun n => norm_nonneg _) (fun n => by rw [Real.norm_eq_abs]; exact hbound n)
+    hlim
+
+lemma ratio_eq (m : ℕ) :
+    ((m + 1 : ℕ) : ℝ) * (OMA.S_oeis_a003881.springer m : ℝ) /
+      (OMA.S_oeis_a003881.springer (m + 1) : ℝ) = Real.pi / 4 * (a m / a (m + 1)) := by
+  simp only [OMA.S_oeis_a003881.springer]
+  push_cast
+  change ((m : ℝ) + 1) * ((m.factorial : ℝ) * (s m : ℝ)) /
+      (((m + 1).factorial : ℝ) * (s (m + 1) : ℝ)) = _
+  rw [Nat.factorial_succ]
+  push_cast
+  have hf : ((m : ℝ) + 1) * (m.factorial : ℝ) ≠ 0 := by positivity
+  have hq : (Real.pi / 4) ≠ 0 := by positivity
+  rw [show ((m : ℝ) + 1) * ((m.factorial : ℝ) * (s m : ℝ)) =
+      (((m : ℝ) + 1) * (m.factorial : ℝ)) * (s m : ℝ) by ring,
+    show (((m : ℝ) + 1) * (m.factorial : ℝ)) * (s (m + 1) : ℝ) =
+      (((m : ℝ) + 1) * (m.factorial : ℝ)) * (s (m + 1) : ℝ) by ring,
+    mul_div_mul_left _ _ hf, a, a, mul_div_mul_comm, pow_succ (Real.pi / 4) (m + 1)]
+  rw [div_mul_cancel_left₀ (pow_ne_zero _ hq)]
+  field_simp
+
+end A003881Proof
+
+theorem OMA.solution : type_of% @OMA.S_oeis_a003881.main := by
+  have hs : (Real.sqrt 2)⁻¹ ≠ 0 := by positivity
+  have h1 : Filter.Tendsto (fun n : ℕ => A003881Proof.a (n - 1 + 1)) Filter.atTop
+      (nhds (Real.sqrt 2)⁻¹) := by
+    refine A003881Proof.a_tendsto.congr' ?_
+    filter_upwards [Filter.eventually_ge_atTop 1] with n hn
+    rw [Nat.sub_add_cancel hn]
+  have h0 : Filter.Tendsto (fun n : ℕ => A003881Proof.a (n - 1)) Filter.atTop (nhds (Real.sqrt 2)⁻¹) :=
+    A003881Proof.a_tendsto.comp (Filter.tendsto_sub_atTop_nat 1)
+  have hr : Filter.Tendsto (fun n : ℕ => Real.pi / 4 * (A003881Proof.a (n - 1) / A003881Proof.a (n - 1 + 1)))
+      Filter.atTop (nhds (Real.pi / 4 * ((Real.sqrt 2)⁻¹ / (Real.sqrt 2)⁻¹))) :=
+    (h0.div h1 hs).const_mul _
+  rw [div_self hs, mul_one] at hr
+  refine hr.congr' ?_
+  filter_upwards [Filter.eventually_ge_atTop 1] with n hn
+  obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩
+  simp only [Nat.add_sub_cancel]
+  rw [← A003881Proof.ratio_eq m]

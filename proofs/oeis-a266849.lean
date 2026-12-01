@@ -1,5 +1,4 @@
 import OMAStatements.S_oeis_a266849
-import Mathlib
 
 open OMA.S_oeis_a266849 PowerSeries Finset
 
@@ -34,7 +33,7 @@ lemma K (n : ℕ) :
     have e : (10 : ℤ) ^ n = 10 * 10 ^ (n - 1) := by rw [← pow_succ', Nat.sub_add_cancel (by omega)]
     rw [sum_congr rfl fun k _ => show (if _ then (10 : ℤ) ^ (2 * n - k) else 0) = (10 : ℤ) ^ (2 * n - k) -
         (if k = n + 1 then 10 ^ (n - 1) else 0) by
-        split_ifs <;> first | omega | (rw [show 2 * n - k = n - 1 by omega]; ring) | ring,
+        split_ifs <;> first | omega | (rw [show 2 * n - k = n - 1 by omega]; ring),
       sum_sub_distrib, sum_ite_eq', if_pos (by rw [mem_range]; omega), h.neg_one_pow,
       show (100 : ℤ) ^ n = 10 ^ (2 * n) by rw [pow_mul]; norm_num]
     have := G (2 * n)
@@ -43,10 +42,9 @@ lemma K (n : ℕ) :
 
 lemma R (n : ℕ) (hn : 5 < n) : (a n : ℤ) = 10101 * a (n - 2) - 1010100 * a (n - 4) + 1000000 * a (n - 6) := by
   obtain ⟨m, rfl⟩ : ∃ m, n = m + 6 := ⟨n - 6, by omega⟩
-  have e : 180 * (a (m + 6) : ℤ) = 180 * (10101 * a (m + 4) - 1010100 * a (m + 2) + 1000000 * a m) := by
-    linear_combination K (m + 6) - 10101 * K (m + 4) + 1010100 * K (m + 2) - 1000000 * K m
-  simp only [show m + 6 - 2 = m + 4 by omega, show m + 6 - 4 = m + 2 by omega, show m + 6 - 6 = m by omega]
-  linarith
+  show (a (m + 6) : ℤ) = 10101 * a (m + 4) - 1010100 * a (m + 2) + 1000000 * a m
+  exact mul_left_cancel₀ (by norm_num : (180 : ℤ) ≠ 0)
+    (by linear_combination K (m + 6) - 10101 * K (m + 4) + 1010100 * K (m + 2) - 1000000 * K m)
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a266849.main := by
   refine ⟨R, ?_⟩
@@ -63,6 +61,6 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a266849.main := by
   ext n
   simp only [map_add, map_sub, map_zsmul, coeff_mul_X_pow', F, coeff_mk, coeff_X_pow, smul_eq_mul]
   rcases Nat.lt_or_ge n 6 with h | h
-  · interval_cases n <;> simp [v.1, v.2.1, v.2.2.1, v.2.2.2.1, v.2.2.2.2.1, v.2.2.2.2.2]
+  · interval_cases n <;> simp [v]
   · have := R n (by omega)
-    split_ifs <;> first | omega | linarith
+    split_ifs <;> omega
