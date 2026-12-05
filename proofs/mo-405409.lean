@@ -1,31 +1,29 @@
 import OMAStatements.S_mo_405409
-import Mathlib
+
+open Matrix
+open scoped BigOperators
 
 theorem OMA.solution : type_of% @OMA.S_mo_405409.main := by
+  classical
   intro n A _
-  refine ⟨?_, ?_⟩
-  · intro hodd hperm
-    have hdiff : A.det - A.permanent =
-        ∑ σ : Equiv.Perm (Fin n), ((Equiv.Perm.sign σ : ℤ) - 1) * ∏ i, A (σ i) i := by
-      rw [Matrix.det_apply, Matrix.permanent, ← Finset.sum_sub_distrib]
-      refine Finset.sum_congr rfl fun σ _ => ?_
-      simp only [Units.smul_def, zsmul_eq_mul, Int.cast_id]
-      ring
-    rw [hperm, sub_zero] at hdiff
-    have heven : Even A.det := by
-      rw [hdiff]
-      refine Finset.even_sum _ fun σ _ => ?_
-      rcases Int.units_eq_one_or (Equiv.Perm.sign σ) with h | h
-      · rw [h]; simp
-      · rw [h]
-        exact (show Even ((((-1 : ℤˣ) : ℤ)) - 1) by decide).mul_right _
-    exact (Int.not_even_iff_odd.2 hodd) heven
+  constructor
+  · rintro ⟨k, hk⟩ hp
+    have h : (A.det : ZMod 2) = (A.permanent : ZMod 2) := by
+      simp only [Matrix.det_apply, Matrix.permanent, Int.cast_sum]
+      apply Finset.sum_congr rfl
+      intro σ _
+      rcases Int.units_eq_one_or (Equiv.Perm.sign σ) with hσ | hσ
+      · simp [hσ]
+      · simp [hσ, ZMod.neg_eq_self_mod_two]
+    rw [hp, Int.cast_zero, hk] at h
+    push_cast at h
+    have htwo : (2 : ZMod 2) = 0 := by decide
+    rw [htwo, zero_mul, zero_add] at h
+    exact one_ne_zero h
   · intro h
-    rw [Matrix.permanent] at h ⊢
-    have h0 := (Finset.sum_eq_zero_iff_of_nonneg (fun σ _ =>
-      Finset.prod_nonneg fun i _ => abs_nonneg (A (σ i) i))).1 h
-    refine Finset.sum_eq_zero fun σ hσ => ?_
-    have := h0 σ hσ
-    simp only [Matrix.of_apply] at this
-    rw [← Finset.abs_prod] at this
-    exact abs_eq_zero.1 this
+    have hle : |A.permanent| ≤ (Matrix.of fun i j => |A i j|).permanent := by
+      unfold Matrix.permanent
+      simpa only [Finset.abs_prod, Matrix.of_apply] using
+        (Finset.abs_sum_le_sum_abs (fun σ : Equiv.Perm (Fin n) => ∏ i, A (σ i) i) Finset.univ)
+    rw [h] at hle
+    exact abs_eq_zero.mp (le_antisymm hle (abs_nonneg _))
