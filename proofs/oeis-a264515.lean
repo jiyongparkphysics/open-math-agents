@@ -1,5 +1,5 @@
 import OMAStatements.S_oeis_a264515
-import Mathlib.Data.Fintype.Perm
+import Mathlib.GroupTheory.Perm.Finite
 import Mathlib.Data.Fin.Basic
 import Mathlib.Data.Set.Finite.Basic
 import Mathlib.Data.Sum.Basic
@@ -33,11 +33,8 @@ def transport (e : V ≃ W) (R : V → V → Prop) (S : W → W → Prop)
       apply (h x (σ x)).mpr
       simpa using hσ (e x))
 
-theorem card_transport (e : V ≃ W) (R : V → V → Prop) (S : W → W → Prop)
-    (h : ∀ x y, R x y ↔ S (e x) (e y)) : Nat.card (Legal R) = Nat.card (Legal S) :=
-  Nat.card_congr (transport e R S h)
-
-noncomputable def split (R : α → α → Prop) (S : β → β → Prop) :
+/-- A legal permutation of the disjoint union is a pair of legal permutations. -/
+noncomputable def split [Finite α] [Finite β] (R : α → α → Prop) (S : β → β → Prop) :
     Legal (sumRel R S) ≃ (Legal R × Legal S) := by
   let join : Legal R × Legal S → Legal (sumRel R S) := fun p =>
     ⟨Equiv.sumCongr p.1.val p.2.val, fun x => by cases x with
@@ -45,52 +42,19 @@ noncomputable def split (R : α → α → Prop) (S : β → β → Prop) :
       | inr x => exact p.2.property x⟩
   have hinj : Function.Injective join := by
     intro p q h
-    have hval := congrArg Subtype.val h
-    apply Prod.ext
-    · apply Subtype.ext
-      apply Equiv.ext
-      intro a
-      exact Sum.inl_injective (β := β) (congrArg (fun σ : Equiv.Perm (α ⊕ β) => σ (.inl a)) hval)
-    · apply Subtype.ext
-      apply Equiv.ext
-      intro b
-      exact Sum.inr_injective (α := α) (congrArg (fun σ : Equiv.Perm (α ⊕ β) => σ (.inr b)) hval)
+    apply Subtype.val_injective.prodMap Subtype.val_injective
+    exact Equiv.Perm.sumCongrHom_injective (congrArg Subtype.val h)
   have hsurj : Function.Surjective join := by
-    intro p
-    have hl (x : α) : ∃ y : α, p.val (.inl x) = .inl y ∧ R x y := by
-      have hr := p.property (.inl x)
-      cases hh : p.val (.inl x) with
-      | inl y => exact ⟨y, rfl, by simpa [hh, sumRel] using hr⟩
-      | inr y => simp [hh, sumRel] at hr
-    have hr (x : β) : ∃ y : β, p.val (.inr x) = .inr y ∧ S x y := by
-      have ht := p.property (.inr x)
-      cases hh : p.val (.inr x) with
-      | inr y => exact ⟨y, rfl, by simpa [hh, sumRel] using ht⟩
-      | inl y => simp [hh, sumRel] at ht
-    let f := fun a => (hl a).choose
-    let g := fun b => (hr b).choose
-    have hm : Sum.map f g = (p.val : α ⊕ β → α ⊕ β) := by
-      funext x
-      cases x with
-      | inl a => exact (hl a).choose_spec.1.symm
-      | inr b => exact (hr b).choose_spec.1.symm
-    have hfg := Sum.map_bijective.mp (hm.symm ▸ p.val.bijective)
-    refine ⟨(⟨Equiv.ofBijective f hfg.1, fun a => (hl a).choose_spec.2⟩,
-      ⟨Equiv.ofBijective g hfg.2, fun b => (hr b).choose_spec.2⟩), ?_⟩
-    apply Subtype.ext
-    apply Equiv.ext
-    exact congrFun hm
+    rintro ⟨σ, hσ⟩
+    have left : Set.MapsTo σ (Set.range Sum.inl) (Set.range Sum.inl) := by
+      rintro _ ⟨a, rfl⟩
+      have h := hσ (.inl a)
+      cases hv : σ (.inl a) with
+      | inl b => exact ⟨b, rfl⟩
+      | inr b => simp [hv, sumRel] at h
+    obtain ⟨⟨l, r⟩, rfl⟩ := Equiv.Perm.mem_sumCongrHom_range_of_perm_mapsTo_inl left
+    exact ⟨(⟨l, fun a => hσ (.inl a)⟩, ⟨r, fun b => hσ (.inr b)⟩), rfl⟩
   exact (Equiv.ofBijective join ⟨hinj, hsurj⟩).symm
-
-theorem card_split (R : α → α → Prop) (S : β → β → Prop) :
-    Nat.card (Legal (sumRel R S)) = Nat.card (Legal R) * Nat.card (Legal S) :=
-  (Nat.card_congr (split R S)).trans (Nat.card_prod _ _)
-
-theorem card_transport_split (e : V ≃ α ⊕ β) (T : V → V → Prop)
-    (R : α → α → Prop) (S : β → β → Prop)
-    (h : ∀ x y, T x y ↔ sumRel R S (e x) (e y)) :
-    Nat.card (Legal T) = Nat.card (Legal R) * Nat.card (Legal S) :=
-  (card_transport e T (sumRel R S) h).trans (card_split R S)
 
 end OMA.PermBlocks
 
@@ -130,8 +94,9 @@ private theorem boards_move (n : ℕ) (u v : Wide n) :
 
 end OMA.S_oeis_a264515
 
-open OMA.S_oeis_a264515 in
+open OMA.S_oeis_a264515 OMA.PermBlocks in
 theorem OMA.solution : type_of% @OMA.S_oeis_a264515.main := by
   intro n _
-  simpa only [a515, a507, pow_two, OMA.PermBlocks.Legal] using
-    OMA.PermBlocks.card_transport_split (boards n) wideMove narrowMove narrowMove (boards_move n)
+  let e := (transport (boards n) wideMove (sumRel narrowMove narrowMove) (boards_move n)).trans
+    (split narrowMove narrowMove)
+  simpa only [a515, a507, pow_two, Legal] using (Nat.card_congr e).trans (Nat.card_prod _ _)
