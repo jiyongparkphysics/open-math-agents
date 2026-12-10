@@ -1,23 +1,22 @@
 import OMAStatements.S_oeis_a182959
 
--- The proof uses the central binomial coefficient recurrence twice and
--- clears the positive rational denominators in one step.
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/d0295e8a4d6cc2f87080fdfd3674ff43403fc390/proofs/oeis-a182959.lean (via LTS Wiki)
 
 open OMA.S_oeis_a182959
 
-private lemma centralBinom_ratio (m : ℕ) :
+private lemma ratio (m : ℕ) :
     ((m + 1).centralBinom : ℚ) = 2 * (2 * (m : ℚ) + 1) * m.centralBinom / (m + 1) := by
   apply (eq_div_iff (by positivity)).2
   rw [mul_comm]
   exact_mod_cast Nat.succ_mul_centralBinom_succ m
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a182959.main := by
-  refine ⟨4, fun n hn => ?_⟩
-  obtain ⟨m, rfl⟩ : ∃ m, n = m + 2 + 2 := ⟨n - 4, by omega⟩
-  rw [show m + 2 + 2 - 1 = m + 1 + 2 by omega, show m + 2 + 2 - 2 = m + 2 by omega]
-  simp only [a]
-  rw [show m + 2 + 1 = m + 1 + 1 + 1 by omega,
-    centralBinom_ratio (m + 1 + 1), centralBinom_ratio (m + 1)]
+theorem OMA.a182959_from_four : ∀ n ≥ (4 : ℕ), let x : ℚ := n
+    (x + 1) * a n + (-7 * x + 3) * a (n - 1) + 4 * (-2 * x + 5) * a (n - 2) = 0 := by
+  rintro (_ | _ | _ | _ | k) h <;> try omega
+  simp [a]
+  rw [ratio (k + 1 + 1), ratio (k + 1)]
   push_cast
   field_simp (disch := positivity)
   ring
+
+theorem OMA.solution : type_of% @OMA.S_oeis_a182959.main := ⟨4, OMA.a182959_from_four⟩
