@@ -63,17 +63,14 @@ lemma shape (m : ℕ) (h : s m = 1 + padicValNat 2 (m + 1)) : ∃ i j, j < i ∧
       exact ⟨i + 1, j + 1, by omega, by rw [show 2 * q + 1 + 1 = 2 * (q + 1) by ring, e]; ring⟩
 
 lemma fuss_mul (n : ℕ) : fuss n * (3 * n + 1) = (4 * n).choose n := by
-  unfold fuss
+  have cop : (3 * n + 1).Coprime (4 * n + 1) := by
+    rw [show 4 * n + 1 = n + (3 * n + 1) by omega, Nat.coprime_add_self_right,
+      Nat.coprime_mul_right_add_left]
+    simp
+  have h := Nat.choose_mul_succ_eq (4 * n) n
+  rw [show 4 * n + 1 - n = 3 * n + 1 by omega] at h
   apply Nat.div_mul_cancel
-  rcases Nat.eq_zero_or_pos n with rfl | hn
-  · simp
-  · obtain ⟨k, rfl⟩ : ∃ k, n = k + 1 := ⟨n - 1, by omega⟩
-    have h := Nat.choose_succ_right_eq (4 * (k + 1)) k
-    rw [show 4 * (k + 1) - k = 3 * (k + 1) + 1 by omega] at h
-    have hc : Nat.Coprime (3 * (k + 1) + 1) (k + 1) := by
-      rw [Nat.coprime_mul_right_add_left]
-      exact Nat.coprime_one_left _
-    exact hc.dvd_of_dvd_mul_right ⟨_, by rw [h]; ring⟩
+  exact cop.dvd_of_dvd_mul_right (h ▸ dvd_mul_left _ _)
 
 lemma jac_eq (k : ℕ) : 3 * jac (2 * k) + 1 = 4 ^ k ∧ 3 * jac (2 * k + 1) = 2 * 4 ^ k + 1 := by
   induction k with
@@ -84,14 +81,13 @@ lemma jac_eq (k : ℕ) : 3 * jac (2 * k) + 1 = 4 ^ k ∧ 3 * jac (2 * k + 1) = 2
     rw [e2, e1, pow_succ]
     omega
 
-lemma two_pow_mod (e : ℕ) : 2 ^ e % 3 = if e % 2 = 0 then 1 else 2 := by
-  induction e with
-  | zero => rfl
-  | succ e ih =>
+lemma two_pow_mod (r : ℕ) :
+    2 ^ r % 3 = if r % 2 = 0 then 1 else 2 := by
+  induction r with
+  | zero => decide
+  | succ r ih =>
     rw [pow_succ, Nat.mul_mod, ih]
-    rcases Nat.mod_two_eq_zero_or_one e with h | h
-    · rw [if_pos h, if_neg (by omega)]
-    · rw [if_neg (by omega), if_pos (by omega)]
+    split <;> split <;> omega
 
 end OMA.A113049
 
@@ -111,16 +107,9 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a113049.main := by
   change (2 - 1) * _ = s n + s (3 * n) - s (4 * n) at h2
   rw [h3, ← h1] at h2
   obtain ⟨i, j, hij, e⟩ := shape (3 * n) (by omega)
-  have m1 := two_pow_mod i
-  have m2 := two_pow_mod j
-  have hi : i % 2 = 1 := by
-    by_contra h
-    rw [if_pos (by omega)] at m1
-    split_ifs at m2 <;> omega
-  have hj : j % 2 = 1 := by
-    by_contra h
-    rw [if_pos (by omega)] at m2
-    split_ifs at m1 <;> omega
+  have hm : ((2 ^ i) % 3 + (2 ^ j) % 3) % 3 = 1 := by rw [← Nat.add_mod, ← e]; omega
+  rw [two_pow_mod, two_pow_mod] at hm
+  have odd : i % 2 = 1 ∧ j % 2 = 1 := by split at hm <;> split at hm <;> omega
   obtain ⟨J, rfl⟩ : ∃ J, j = 2 * J + 1 := ⟨j / 2, by omega⟩
   obtain ⟨I, rfl⟩ : ∃ I, i = 2 * I + 3 := ⟨(i - 3) / 2, by omega⟩
   refine ⟨I, J, by omega, ?_⟩
