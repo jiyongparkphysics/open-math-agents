@@ -1439,17 +1439,37 @@ theorem columns {p : ℕ} {T : List (List (List ℕ))} (cert : validTable p T = 
     exact row.2 _ (List.getElem_mem (h := bound i))
 
 
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 0 in
-theorem valid13 : validTable 13 MatchingData.tables13 = true := by decide +kernel
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 0 in
-theorem valid17 : validTable 17 MatchingData.tables17 = true := by decide +kernel
-set_option maxRecDepth 8192 in
-set_option maxHeartbeats 0 in
-theorem valid19 : validTable 19 MatchingData.tables19 = true := by decide +kernel
+private theorem combineRows {p : ℕ} {T : List (List (List ℕ))}
+    (h : ∀ e : Fin 36, T[e.val]!.all (validRow p MatchingData.omissions[e.val]!) = true) :
+    validTable p T = true := by
+  apply List.all_eq_true.mpr
+  intro e he
+  exact h ⟨e,List.mem_range.mp he⟩
 
-
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 0 in
+private def valid13Checked : PLift (validTable 13 MatchingData.tables13 = true) := by
+  apply PLift.up
+  apply combineRows
+  intro e
+  fin_cases e <;> decide +kernel
+theorem valid13 : validTable 13 MatchingData.tables13 = true := valid13Checked.down
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 0 in
+private def valid17Checked : PLift (validTable 17 MatchingData.tables17 = true) := by
+  apply PLift.up
+  apply combineRows
+  intro e
+  fin_cases e <;> decide +kernel
+theorem valid17 : validTable 17 MatchingData.tables17 = true := valid17Checked.down
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 0 in
+private def valid19Checked : PLift (validTable 19 MatchingData.tables19 = true) := by
+  apply PLift.up
+  apply combineRows
+  intro e
+  fin_cases e <;> decide +kernel
+theorem valid19 : validTable 19 MatchingData.tables19 = true := valid19Checked.down
 end MatchingColumns
 end
 
@@ -2471,110 +2491,139 @@ end MatchingNormalization
 end
 
 section
+namespace MatchingNormalization
+
+def rotateAt (m s w : ℕ) : ℕ := w % 16^s * 16^(m-s) + w / 16^s
+
+private theorem rotateAt_succ {m s : ℕ} (hs : s < m) (w : ℕ) :
+    rotateAt m (s+1) w = rotateDigit (16^(m-1)) (rotateAt m s w) := by
+  let e := 16^(m-(s+1))
+  let l := w % 16^s
+  let q := w / 16^s
+  have hb : rotateAt m s w = 16*(l*e)+q := by
+    simp only [rotateAt, l, q, e, show m-s = (m-(s+1))+1 by omega, pow_succ]
+    ring
+  have hp : 16^(m-1) = 16^s * e := by
+    rw [show m-1 = s+(m-(s+1)) by omega, pow_add]
+  rw [hb, rotateDigit, Nat.mul_add_mod, Nat.mul_add_div (by decide), hp,
+    rotateAt, pow_succ 16 s, Nat.mod_mul, ← Nat.div_div_eq_div_mul]
+  change (l+16^s*(q%16))*e + q/16 = (q%16)*(16^s*e)+(l*e+q/16)
+  ring
+
+private theorem rotateAt_zero (m w : ℕ) : rotateAt m 0 w = w := by simp [rotateAt, Nat.mod_one]
+
+theorem rotateAt_le_of_nibbleMax {m w : ℕ} (hm : 0 < m) (hmax : nibbleMax m w = true)
+    (s : ℕ) (hs : s < m) : rotateAt m s w ≤ w := by
+  have aux (n t j : ℕ) (ht : t + j < m) (hj : j < n)
+      (h : rotationsBelow (16^(m-1)) w n (rotateAt m t w) = true) :
+      rotateAt m (t+j) w ≤ w := by
+    induction n generalizing t j with
+    | zero => omega
+    | succ n ih =>
+      obtain ⟨h₁,h₂⟩ := Bool.and_eq_true_iff.mp h
+      cases j with
+      | zero => simpa using of_decide_eq_true h₁
+      | succ j =>
+        rw [← rotateAt_succ (by omega)] at h₂
+        have h' := ih (t+1) j (by omega) (by omega) h₂
+        simpa [Nat.add_assoc, Nat.add_comm 1 j] using h'
+  by_cases h : s = 0
+  · simp [h,rotateAt_zero]
+  change rotationsBelow _ _ _ (rotateDigit _ w) = true at hmax
+  have h1 : rotateAt m 1 w = rotateDigit (16^(m-1)) w := by
+    simpa [rotateAt_zero] using rotateAt_succ (s := 0) hm w
+  rw [← h1] at hmax
+  have h' := aux (m-1) 1 (s-1) (by omega) (by omega) hmax
+  simpa [show 1+(s-1)=s by omega] using h'
+
+/-- Record the single shift moving each positive digit with maximal
+permitted multiplicity to zero, and test just the recorded shifts. -/
+def sparseSweep (m : ℕ) (valid : List ℕ → Bool) :
+    ℕ → ℕ → List ℕ → ℕ → ℕ → ℕ → List ℕ → Bool
+  | 0, _, pre, w, _, _, shifts =>
+    !(shifts.all fun s => rotateAt m s w ≤ w) || valid pre.reverse
+  | n + 1, lo, pre, w, zeros, run, shifts =>
+    let start := if lo ≠ 0 ∧ zeros ≤ run then lo + 1 else lo
+    (List.range' start (m - start)).all fun a =>
+      let r := if a = lo then run + 1 else 1
+      sparseSweep m valid n a (a :: pre) (w + 16 ^ (m - 1 - a))
+        (if a = 0 then zeros + 1 else zeros) r
+        (if a ≠ 0 ∧ r = zeros then (m-a)::shifts else shifts)
+
+theorem prunedSweep_of_sparse {m : ℕ} (hm : 0 < m) {valid : List ℕ → Bool} (n : ℕ)
+    {lo w zeros run : ℕ} {pre shifts : List ℕ} (hshift : ∀ s ∈ shifts, s < m)
+    (h : sparseSweep m valid n lo pre w zeros run shifts = true) :
+    prunedSweep m valid n lo pre w zeros run = true := by
+  induction n generalizing lo pre w zeros run shifts with
+  | zero =>
+    by_cases hn : nibbleMax m w = true
+    · have hgood : (shifts.all fun s => decide (rotateAt m s w ≤ w)) = true :=
+        List.all_eq_true.mpr fun s hs => decide_eq_true (rotateAt_le_of_nibbleMax hm hn s (hshift s hs))
+      simpa [sparseSweep, prunedSweep, hgood, hn] using h
+    · simp [prunedSweep, hn]
+  | succ n ih =>
+    apply List.all_eq_true.mpr
+    intro a ha
+    apply ih (h := List.all_eq_true.mp h a ha)
+    intro s hs
+    by_cases hh : a ≠ 0 ∧ (if a = lo then run + 1 else 1) = zeros
+    · rw [if_pos hh] at hs
+      obtain rfl|hs := List.mem_cons.mp hs
+      · omega
+      · exact hshift _ hs
+    · rw [if_neg hh] at hs
+      exact hshift s hs
+
+theorem sparseSweep_of_children {m n lo w zeros run : ℕ} {pre shifts : List ℕ}
+    {valid : List ℕ → Bool}
+    (h : ∀ a, (if lo ≠ 0 ∧ zeros ≤ run then lo + 1 else lo) ≤ a → a < m →
+      let r := if a = lo then run + 1 else 1
+      sparseSweep m valid n a (a :: pre) (w + 16 ^ (m - 1 - a))
+        (if a = 0 then zeros + 1 else zeros) r
+        (if a ≠ 0 ∧ r = zeros then (m-a)::shifts else shifts) = true) :
+    sparseSweep m valid (n + 1) lo pre w zeros run shifts = true := by
+  apply List.all_eq_true.mpr
+  intro a ha
+  have := List.mem_range'_1.mp ha
+  exact h a (by omega) (by omega)
+
+end MatchingNormalization
+
+end
+
+section
 namespace MatchingCert13
 open MatchingNormalization
+
+/- Each call to kernel decision covers at most 1,140 nondecreasing completions. -/
 set_option maxRecDepth 32768 in
-set_option maxHeartbeats 8000000 in
-private theorem part0 : prunedSweep 12 test 6 0 [0,0] 0x200000000000 2 2 = true := by
-  apply prunedSweep_of_children
-  intro y hlo hhi
-  change 0 ≤ y at hlo
-  interval_cases y <;> decide +kernel
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 8000000 in
-private theorem part1 : prunedSweep 12 test 6 1 [1,0] 0x110000000000 1 1 = true := by
-  apply prunedSweep_of_children
-  intro y hlo hhi
-  change 2 ≤ y at hlo
-  interval_cases y <;> decide +kernel
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 8000000 in
-private theorem part2 : prunedSweep 12 test 6 2 [2,0] 0x101000000000 1 1 = true := by
-  apply prunedSweep_of_children
-  intro y hlo hhi
-  change 3 ≤ y at hlo
-  interval_cases y <;> decide +kernel
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 8000000 in
-private theorem part3 : prunedSweep 12 test 6 3 [3,0] 0x100100000000 1 1 = true := by
-  apply prunedSweep_of_children
-  intro y hlo hhi
-  change 4 ≤ y at hlo
-  interval_cases y <;> decide +kernel
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 8000000 in
-private theorem part4 : prunedSweep 12 test 6 4 [4,0] 0x100010000000 1 1 = true := by
-  apply prunedSweep_of_children
-  intro y hlo hhi
-  change 5 ≤ y at hlo
-  interval_cases y <;> decide +kernel
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 8000000 in
-private theorem part5 : prunedSweep 12 test 6 5 [5,0] 0x100001000000 1 1 = true := by
-  apply prunedSweep_of_children
-  intro y hlo hhi
-  change 6 ≤ y at hlo
-  interval_cases y <;> decide +kernel
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 8000000 in
-private theorem part6 : prunedSweep 12 test 6 6 [6,0] 0x100000100000 1 1 = true := by
-  apply prunedSweep_of_children
-  intro y hlo hhi
-  change 7 ≤ y at hlo
-  interval_cases y <;> decide +kernel
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 8000000 in
-private theorem part7 : prunedSweep 12 test 6 7 [7,0] 0x100000010000 1 1 = true := by
-  apply prunedSweep_of_children
-  intro y hlo hhi
-  change 8 ≤ y at hlo
-  interval_cases y <;> decide +kernel
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 8000000 in
-private theorem part8 : prunedSweep 12 test 6 8 [8,0] 0x100000001000 1 1 = true := by
-  apply prunedSweep_of_children
-  intro y hlo hhi
-  change 9 ≤ y at hlo
-  interval_cases y <;> decide +kernel
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 8000000 in
-private theorem part9 : prunedSweep 12 test 6 9 [9,0] 0x100000000100 1 1 = true := by
-  apply prunedSweep_of_children
-  intro y hlo hhi
-  change 10 ≤ y at hlo
-  interval_cases y <;> decide +kernel
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 8000000 in
-private theorem part10 : prunedSweep 12 test 6 10 [10,0] 0x100000000010 1 1 = true := by
-  apply prunedSweep_of_children
-  intro y hlo hhi
-  change 11 ≤ y at hlo
-  interval_cases y <;> decide +kernel
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 8000000 in
-private theorem part11 : prunedSweep 12 test 6 11 [11,0] 0x100000000001 1 1 = true := by
-  apply prunedSweep_of_children
-  intro y hlo hhi
-  change 12 ≤ y at hlo
-  interval_cases y <;> decide +kernel
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 8000000 in
-theorem allPatterns : prunedSweep 12 test 7 0 [0] (16^(12-1)) 1 1 = true := by
-  apply prunedSweep_of_children
-  intro x hlo hhi
-  interval_cases x
-  · exact part0
-  · exact part1
-  · exact part2
-  · exact part3
-  · exact part4
-  · exact part5
-  · exact part6
-  · exact part7
-  · exact part8
-  · exact part9
-  · exact part10
-  · exact part11
+set_option maxHeartbeats 100000000 in
+private def sparseAllChecked : PLift (sparseSweep 12 test 7 0 [0] (16^(12-1)) 1 1 [] = true) := by
+  apply PLift.up
+  apply sparseSweep_of_children
+  intro x _hx0 hx1
+  interval_cases x <;> (
+    apply sparseSweep_of_children
+    intro y hy0 hy1
+    norm_num at hy0
+    by_cases hy : y < 4
+    · interval_cases y <;> (
+        apply sparseSweep_of_children
+        intro z hz0 hz1
+        norm_num at hz0
+        by_cases hz : z < 1
+        · interval_cases z <;> (
+            apply sparseSweep_of_children
+            intro t ht0 ht1
+            norm_num at ht0
+            interval_cases t <;> decide +kernel)
+        · have hz' : 1 ≤ z := by omega
+          interval_cases z <;> decide +kernel)
+    · have hy' : 4 ≤ y := by omega
+      interval_cases y <;> decide +kernel)
+private theorem sparseAll : sparseSweep 12 test 7 0 [0] (16^(12-1)) 1 1 [] = true := sparseAllChecked.down
+theorem allPatterns : prunedSweep 12 test 7 0 [0] (16^(12-1)) 1 1 = true :=
+  prunedSweep_of_sparse (m := 12) (valid := test) (by decide) 7 (by simp) sparseAll
 end MatchingCert13
 end
 
@@ -2638,112 +2687,220 @@ namespace MatchingCert13
 open MatchingTranspose MatchingData
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_0 : rowOK 12 nBits q 0 row13_0 = true := by decide +kernel
+private def row_0Checked : PLift (rowOK 12 nBits q 0 row13_0 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_0 : rowOK 12 nBits q 0 row13_0 = true := row_0Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_1 : rowOK 12 nBits q 1 row13_1 = true := by decide +kernel
+private def row_1Checked : PLift (rowOK 12 nBits q 1 row13_1 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_1 : rowOK 12 nBits q 1 row13_1 = true := row_1Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_2 : rowOK 12 nBits q 2 row13_2 = true := by decide +kernel
+private def row_2Checked : PLift (rowOK 12 nBits q 2 row13_2 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_2 : rowOK 12 nBits q 2 row13_2 = true := row_2Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_3 : rowOK 12 nBits q 3 row13_3 = true := by decide +kernel
+private def row_3Checked : PLift (rowOK 12 nBits q 3 row13_3 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_3 : rowOK 12 nBits q 3 row13_3 = true := row_3Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_4 : rowOK 12 nBits q 4 row13_4 = true := by decide +kernel
+private def row_4Checked : PLift (rowOK 12 nBits q 4 row13_4 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_4 : rowOK 12 nBits q 4 row13_4 = true := row_4Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_5 : rowOK 12 nBits q 5 row13_5 = true := by decide +kernel
+private def row_5Checked : PLift (rowOK 12 nBits q 5 row13_5 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_5 : rowOK 12 nBits q 5 row13_5 = true := row_5Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_6 : rowOK 12 nBits q 6 row13_6 = true := by decide +kernel
+private def row_6Checked : PLift (rowOK 12 nBits q 6 row13_6 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_6 : rowOK 12 nBits q 6 row13_6 = true := row_6Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_7 : rowOK 12 nBits q 7 row13_7 = true := by decide +kernel
+private def row_7Checked : PLift (rowOK 12 nBits q 7 row13_7 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_7 : rowOK 12 nBits q 7 row13_7 = true := row_7Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_8 : rowOK 12 nBits q 8 row13_8 = true := by decide +kernel
+private def row_8Checked : PLift (rowOK 12 nBits q 8 row13_8 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_8 : rowOK 12 nBits q 8 row13_8 = true := row_8Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_9 : rowOK 12 nBits q 9 row13_9 = true := by decide +kernel
+private def row_9Checked : PLift (rowOK 12 nBits q 9 row13_9 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_9 : rowOK 12 nBits q 9 row13_9 = true := row_9Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_10 : rowOK 12 nBits q 10 row13_10 = true := by decide +kernel
+private def row_10Checked : PLift (rowOK 12 nBits q 10 row13_10 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_10 : rowOK 12 nBits q 10 row13_10 = true := row_10Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_11 : rowOK 12 nBits q 11 row13_11 = true := by decide +kernel
+private def row_11Checked : PLift (rowOK 12 nBits q 11 row13_11 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_11 : rowOK 12 nBits q 11 row13_11 = true := row_11Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_12 : rowOK 12 nBits q 12 row13_12 = true := by decide +kernel
+private def row_12Checked : PLift (rowOK 12 nBits q 12 row13_12 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_12 : rowOK 12 nBits q 12 row13_12 = true := row_12Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_13 : rowOK 12 nBits q 13 row13_13 = true := by decide +kernel
+private def row_13Checked : PLift (rowOK 12 nBits q 13 row13_13 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_13 : rowOK 12 nBits q 13 row13_13 = true := row_13Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_14 : rowOK 12 nBits q 14 row13_14 = true := by decide +kernel
+private def row_14Checked : PLift (rowOK 12 nBits q 14 row13_14 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_14 : rowOK 12 nBits q 14 row13_14 = true := row_14Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_15 : rowOK 12 nBits q 15 row13_15 = true := by decide +kernel
+private def row_15Checked : PLift (rowOK 12 nBits q 15 row13_15 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_15 : rowOK 12 nBits q 15 row13_15 = true := row_15Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_16 : rowOK 12 nBits q 16 row13_16 = true := by decide +kernel
+private def row_16Checked : PLift (rowOK 12 nBits q 16 row13_16 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_16 : rowOK 12 nBits q 16 row13_16 = true := row_16Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_17 : rowOK 12 nBits q 17 row13_17 = true := by decide +kernel
+private def row_17Checked : PLift (rowOK 12 nBits q 17 row13_17 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_17 : rowOK 12 nBits q 17 row13_17 = true := row_17Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_18 : rowOK 12 nBits q 18 row13_18 = true := by decide +kernel
+private def row_18Checked : PLift (rowOK 12 nBits q 18 row13_18 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_18 : rowOK 12 nBits q 18 row13_18 = true := row_18Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_19 : rowOK 12 nBits q 19 row13_19 = true := by decide +kernel
+private def row_19Checked : PLift (rowOK 12 nBits q 19 row13_19 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_19 : rowOK 12 nBits q 19 row13_19 = true := row_19Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_20 : rowOK 12 nBits q 20 row13_20 = true := by decide +kernel
+private def row_20Checked : PLift (rowOK 12 nBits q 20 row13_20 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_20 : rowOK 12 nBits q 20 row13_20 = true := row_20Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_21 : rowOK 12 nBits q 21 row13_21 = true := by decide +kernel
+private def row_21Checked : PLift (rowOK 12 nBits q 21 row13_21 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_21 : rowOK 12 nBits q 21 row13_21 = true := row_21Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_22 : rowOK 12 nBits q 22 row13_22 = true := by decide +kernel
+private def row_22Checked : PLift (rowOK 12 nBits q 22 row13_22 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_22 : rowOK 12 nBits q 22 row13_22 = true := row_22Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_23 : rowOK 12 nBits q 23 row13_23 = true := by decide +kernel
+private def row_23Checked : PLift (rowOK 12 nBits q 23 row13_23 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_23 : rowOK 12 nBits q 23 row13_23 = true := row_23Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_24 : rowOK 12 nBits q 24 row13_24 = true := by decide +kernel
+private def row_24Checked : PLift (rowOK 12 nBits q 24 row13_24 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_24 : rowOK 12 nBits q 24 row13_24 = true := row_24Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_25 : rowOK 12 nBits q 25 row13_25 = true := by decide +kernel
+private def row_25Checked : PLift (rowOK 12 nBits q 25 row13_25 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_25 : rowOK 12 nBits q 25 row13_25 = true := row_25Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_26 : rowOK 12 nBits q 26 row13_26 = true := by decide +kernel
+private def row_26Checked : PLift (rowOK 12 nBits q 26 row13_26 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_26 : rowOK 12 nBits q 26 row13_26 = true := row_26Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_27 : rowOK 12 nBits q 27 row13_27 = true := by decide +kernel
+private def row_27Checked : PLift (rowOK 12 nBits q 27 row13_27 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_27 : rowOK 12 nBits q 27 row13_27 = true := row_27Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_28 : rowOK 12 nBits q 28 row13_28 = true := by decide +kernel
+private def row_28Checked : PLift (rowOK 12 nBits q 28 row13_28 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_28 : rowOK 12 nBits q 28 row13_28 = true := row_28Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_29 : rowOK 12 nBits q 29 row13_29 = true := by decide +kernel
+private def row_29Checked : PLift (rowOK 12 nBits q 29 row13_29 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_29 : rowOK 12 nBits q 29 row13_29 = true := row_29Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_30 : rowOK 12 nBits q 30 row13_30 = true := by decide +kernel
+private def row_30Checked : PLift (rowOK 12 nBits q 30 row13_30 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_30 : rowOK 12 nBits q 30 row13_30 = true := row_30Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_31 : rowOK 12 nBits q 31 row13_31 = true := by decide +kernel
+private def row_31Checked : PLift (rowOK 12 nBits q 31 row13_31 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_31 : rowOK 12 nBits q 31 row13_31 = true := row_31Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_32 : rowOK 12 nBits q 32 row13_32 = true := by decide +kernel
+private def row_32Checked : PLift (rowOK 12 nBits q 32 row13_32 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_32 : rowOK 12 nBits q 32 row13_32 = true := row_32Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_33 : rowOK 12 nBits q 33 row13_33 = true := by decide +kernel
+private def row_33Checked : PLift (rowOK 12 nBits q 33 row13_33 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_33 : rowOK 12 nBits q 33 row13_33 = true := row_33Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_34 : rowOK 12 nBits q 34 row13_34 = true := by decide +kernel
+private def row_34Checked : PLift (rowOK 12 nBits q 34 row13_34 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_34 : rowOK 12 nBits q 34 row13_34 = true := row_34Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_35 : rowOK 12 nBits q 35 row13_35 = true := by decide +kernel
+private def row_35Checked : PLift (rowOK 12 nBits q 35 row13_35 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_35 : rowOK 12 nBits q 35 row13_35 = true := row_35Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
 theorem rows (e : Fin 36) : rowOK 12 nBits q e.val tables13[e.val]! = true := by
@@ -2786,8 +2943,11 @@ theorem rows (e : Fin 36) : rowOK 12 nBits q e.val tables13[e.val]! = true := by
   · exact row_35
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem vals (e : Fin 36) : validOK nBits valid e.val (tables13[e.val]!).length = true := by
+private def valuesChecked : PLift (∀ e : Fin 36, validOK nBits valid e.val (tables13[e.val]!).length = true) := by
+  apply PLift.up
+  intro e
   fin_cases e <;> decide +kernel
+theorem vals (e : Fin 36) : validOK nBits valid e.val (tables13[e.val]!).length = true := valuesChecked.down e
 end MatchingCert13
 end
 
@@ -2799,10 +2959,11 @@ theorem cert13 (a : Fin 8 → Fin 12)
     (hc : nibbleMax 12 (weightAt 12 (List.ofFn (fun i => (a i).val)) 0) = true)
     (e : Fin 36) : ∃ w ∈ tables13[e.val]!, w.length = 8 ∧
       Function.Injective (fun i : Fin 8 => ((a i).val : ZMod 12) + (w[i.val]! : ZMod 12)) := by
-  have h := valid_of_prunedSweep (by decide) allPatterns a ha hc
+  have h : test (List.ofFn (fun i => (a i).val)) = true :=
+    valid_of_prunedSweep (m := 12) (valid := test) (by decide) allPatterns a ha hc
   unfold test at h
   rw [fast_eq] at h
-  exact choose (selected e) h (rows e) (vals e)
+  exact @choose nBits valid firsts 12 q e a tables13[e.val]! (selected e) h (rows e) (vals e)
 end MatchingCert13
 end
 
@@ -3172,140 +3333,36 @@ end
 section
 namespace MatchingCert17
 open MatchingNormalization
+
+/- Each call to kernel decision covers at most 1,140 nondecreasing completions. -/
 set_option maxRecDepth 32768 in
-set_option maxHeartbeats 8000000 in
-private theorem part0 : prunedSweep 16 test 6 0 [0,0] 0x2000000000000000 2 2 = true := by
-  apply prunedSweep_of_children
-  intro y hlo hhi
-  change 0 ≤ y at hlo
-  interval_cases y <;> decide +kernel
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 8000000 in
-private theorem part1 : prunedSweep 16 test 6 1 [1,0] 0x1100000000000000 1 1 = true := by
-  apply prunedSweep_of_children
-  intro y hlo hhi
-  change 2 ≤ y at hlo
-  interval_cases y <;> decide +kernel
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 8000000 in
-private theorem part2 : prunedSweep 16 test 6 2 [2,0] 0x1010000000000000 1 1 = true := by
-  apply prunedSweep_of_children
-  intro y hlo hhi
-  change 3 ≤ y at hlo
-  interval_cases y <;> decide +kernel
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 8000000 in
-private theorem part3 : prunedSweep 16 test 6 3 [3,0] 0x1001000000000000 1 1 = true := by
-  apply prunedSweep_of_children
-  intro y hlo hhi
-  change 4 ≤ y at hlo
-  interval_cases y <;> decide +kernel
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 8000000 in
-private theorem part4 : prunedSweep 16 test 6 4 [4,0] 0x1000100000000000 1 1 = true := by
-  apply prunedSweep_of_children
-  intro y hlo hhi
-  change 5 ≤ y at hlo
-  interval_cases y <;> decide +kernel
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 8000000 in
-private theorem part5 : prunedSweep 16 test 6 5 [5,0] 0x1000010000000000 1 1 = true := by
-  apply prunedSweep_of_children
-  intro y hlo hhi
-  change 6 ≤ y at hlo
-  interval_cases y <;> decide +kernel
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 8000000 in
-private theorem part6 : prunedSweep 16 test 6 6 [6,0] 0x1000001000000000 1 1 = true := by
-  apply prunedSweep_of_children
-  intro y hlo hhi
-  change 7 ≤ y at hlo
-  interval_cases y <;> decide +kernel
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 8000000 in
-private theorem part7 : prunedSweep 16 test 6 7 [7,0] 0x1000000100000000 1 1 = true := by
-  apply prunedSweep_of_children
-  intro y hlo hhi
-  change 8 ≤ y at hlo
-  interval_cases y <;> decide +kernel
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 8000000 in
-private theorem part8 : prunedSweep 16 test 6 8 [8,0] 0x1000000010000000 1 1 = true := by
-  apply prunedSweep_of_children
-  intro y hlo hhi
-  change 9 ≤ y at hlo
-  interval_cases y <;> decide +kernel
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 8000000 in
-private theorem part9 : prunedSweep 16 test 6 9 [9,0] 0x1000000001000000 1 1 = true := by
-  apply prunedSweep_of_children
-  intro y hlo hhi
-  change 10 ≤ y at hlo
-  interval_cases y <;> decide +kernel
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 8000000 in
-private theorem part10 : prunedSweep 16 test 6 10 [10,0] 0x1000000000100000 1 1 = true := by
-  apply prunedSweep_of_children
-  intro y hlo hhi
-  change 11 ≤ y at hlo
-  interval_cases y <;> decide +kernel
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 8000000 in
-private theorem part11 : prunedSweep 16 test 6 11 [11,0] 0x1000000000010000 1 1 = true := by
-  apply prunedSweep_of_children
-  intro y hlo hhi
-  change 12 ≤ y at hlo
-  interval_cases y <;> decide +kernel
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 8000000 in
-private theorem part12 : prunedSweep 16 test 6 12 [12,0] 0x1000000000001000 1 1 = true := by
-  apply prunedSweep_of_children
-  intro y hlo hhi
-  change 13 ≤ y at hlo
-  interval_cases y <;> decide +kernel
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 8000000 in
-private theorem part13 : prunedSweep 16 test 6 13 [13,0] 0x1000000000000100 1 1 = true := by
-  apply prunedSweep_of_children
-  intro y hlo hhi
-  change 14 ≤ y at hlo
-  interval_cases y <;> decide +kernel
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 8000000 in
-private theorem part14 : prunedSweep 16 test 6 14 [14,0] 0x1000000000000010 1 1 = true := by
-  apply prunedSweep_of_children
-  intro y hlo hhi
-  change 15 ≤ y at hlo
-  interval_cases y <;> decide +kernel
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 8000000 in
-private theorem part15 : prunedSweep 16 test 6 15 [15,0] 0x1000000000000001 1 1 = true := by
-  apply prunedSweep_of_children
-  intro y hlo hhi
-  change 16 ≤ y at hlo
-  interval_cases y <;> decide +kernel
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 8000000 in
-theorem allPatterns : prunedSweep 16 test 7 0 [0] (16^(16-1)) 1 1 = true := by
-  apply prunedSweep_of_children
-  intro x hlo hhi
-  interval_cases x
-  · exact part0
-  · exact part1
-  · exact part2
-  · exact part3
-  · exact part4
-  · exact part5
-  · exact part6
-  · exact part7
-  · exact part8
-  · exact part9
-  · exact part10
-  · exact part11
-  · exact part12
-  · exact part13
-  · exact part14
-  · exact part15
+set_option maxHeartbeats 100000000 in
+private def sparseAllChecked : PLift (sparseSweep 16 test 7 0 [0] (16^(16-1)) 1 1 [] = true) := by
+  apply PLift.up
+  apply sparseSweep_of_children
+  intro x _hx0 hx1
+  interval_cases x <;> (
+    apply sparseSweep_of_children
+    intro y hy0 hy1
+    norm_num at hy0
+    by_cases hy : y < 8
+    · interval_cases y <;> (
+        apply sparseSweep_of_children
+        intro z hz0 hz1
+        norm_num at hz0
+        by_cases hz : z < 5
+        · interval_cases z <;> (
+            apply sparseSweep_of_children
+            intro t ht0 ht1
+            norm_num at ht0
+            interval_cases t <;> decide +kernel)
+        · have hz' : 5 ≤ z := by omega
+          interval_cases z <;> decide +kernel)
+    · have hy' : 8 ≤ y := by omega
+      interval_cases y <;> decide +kernel)
+private theorem sparseAll : sparseSweep 16 test 7 0 [0] (16^(16-1)) 1 1 [] = true := sparseAllChecked.down
+theorem allPatterns : prunedSweep 16 test 7 0 [0] (16^(16-1)) 1 1 = true :=
+  prunedSweep_of_sparse (m := 16) (valid := test) (by decide) 7 (by simp) sparseAll
 end MatchingCert17
 end
 
@@ -3314,112 +3371,220 @@ namespace MatchingCert17
 open MatchingTranspose MatchingData
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_0 : rowOK 16 nBits q 0 row17_0 = true := by decide +kernel
+private def row_0Checked : PLift (rowOK 16 nBits q 0 row17_0 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_0 : rowOK 16 nBits q 0 row17_0 = true := row_0Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_1 : rowOK 16 nBits q 1 row17_1 = true := by decide +kernel
+private def row_1Checked : PLift (rowOK 16 nBits q 1 row17_1 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_1 : rowOK 16 nBits q 1 row17_1 = true := row_1Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_2 : rowOK 16 nBits q 2 row17_2 = true := by decide +kernel
+private def row_2Checked : PLift (rowOK 16 nBits q 2 row17_2 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_2 : rowOK 16 nBits q 2 row17_2 = true := row_2Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_3 : rowOK 16 nBits q 3 row17_3 = true := by decide +kernel
+private def row_3Checked : PLift (rowOK 16 nBits q 3 row17_3 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_3 : rowOK 16 nBits q 3 row17_3 = true := row_3Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_4 : rowOK 16 nBits q 4 row17_4 = true := by decide +kernel
+private def row_4Checked : PLift (rowOK 16 nBits q 4 row17_4 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_4 : rowOK 16 nBits q 4 row17_4 = true := row_4Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_5 : rowOK 16 nBits q 5 row17_5 = true := by decide +kernel
+private def row_5Checked : PLift (rowOK 16 nBits q 5 row17_5 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_5 : rowOK 16 nBits q 5 row17_5 = true := row_5Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_6 : rowOK 16 nBits q 6 row17_6 = true := by decide +kernel
+private def row_6Checked : PLift (rowOK 16 nBits q 6 row17_6 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_6 : rowOK 16 nBits q 6 row17_6 = true := row_6Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_7 : rowOK 16 nBits q 7 row17_7 = true := by decide +kernel
+private def row_7Checked : PLift (rowOK 16 nBits q 7 row17_7 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_7 : rowOK 16 nBits q 7 row17_7 = true := row_7Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_8 : rowOK 16 nBits q 8 row17_8 = true := by decide +kernel
+private def row_8Checked : PLift (rowOK 16 nBits q 8 row17_8 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_8 : rowOK 16 nBits q 8 row17_8 = true := row_8Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_9 : rowOK 16 nBits q 9 row17_9 = true := by decide +kernel
+private def row_9Checked : PLift (rowOK 16 nBits q 9 row17_9 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_9 : rowOK 16 nBits q 9 row17_9 = true := row_9Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_10 : rowOK 16 nBits q 10 row17_10 = true := by decide +kernel
+private def row_10Checked : PLift (rowOK 16 nBits q 10 row17_10 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_10 : rowOK 16 nBits q 10 row17_10 = true := row_10Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_11 : rowOK 16 nBits q 11 row17_11 = true := by decide +kernel
+private def row_11Checked : PLift (rowOK 16 nBits q 11 row17_11 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_11 : rowOK 16 nBits q 11 row17_11 = true := row_11Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_12 : rowOK 16 nBits q 12 row17_12 = true := by decide +kernel
+private def row_12Checked : PLift (rowOK 16 nBits q 12 row17_12 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_12 : rowOK 16 nBits q 12 row17_12 = true := row_12Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_13 : rowOK 16 nBits q 13 row17_13 = true := by decide +kernel
+private def row_13Checked : PLift (rowOK 16 nBits q 13 row17_13 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_13 : rowOK 16 nBits q 13 row17_13 = true := row_13Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_14 : rowOK 16 nBits q 14 row17_14 = true := by decide +kernel
+private def row_14Checked : PLift (rowOK 16 nBits q 14 row17_14 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_14 : rowOK 16 nBits q 14 row17_14 = true := row_14Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_15 : rowOK 16 nBits q 15 row17_15 = true := by decide +kernel
+private def row_15Checked : PLift (rowOK 16 nBits q 15 row17_15 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_15 : rowOK 16 nBits q 15 row17_15 = true := row_15Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_16 : rowOK 16 nBits q 16 row17_16 = true := by decide +kernel
+private def row_16Checked : PLift (rowOK 16 nBits q 16 row17_16 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_16 : rowOK 16 nBits q 16 row17_16 = true := row_16Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_17 : rowOK 16 nBits q 17 row17_17 = true := by decide +kernel
+private def row_17Checked : PLift (rowOK 16 nBits q 17 row17_17 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_17 : rowOK 16 nBits q 17 row17_17 = true := row_17Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_18 : rowOK 16 nBits q 18 row17_18 = true := by decide +kernel
+private def row_18Checked : PLift (rowOK 16 nBits q 18 row17_18 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_18 : rowOK 16 nBits q 18 row17_18 = true := row_18Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_19 : rowOK 16 nBits q 19 row17_19 = true := by decide +kernel
+private def row_19Checked : PLift (rowOK 16 nBits q 19 row17_19 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_19 : rowOK 16 nBits q 19 row17_19 = true := row_19Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_20 : rowOK 16 nBits q 20 row17_20 = true := by decide +kernel
+private def row_20Checked : PLift (rowOK 16 nBits q 20 row17_20 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_20 : rowOK 16 nBits q 20 row17_20 = true := row_20Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_21 : rowOK 16 nBits q 21 row17_21 = true := by decide +kernel
+private def row_21Checked : PLift (rowOK 16 nBits q 21 row17_21 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_21 : rowOK 16 nBits q 21 row17_21 = true := row_21Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_22 : rowOK 16 nBits q 22 row17_22 = true := by decide +kernel
+private def row_22Checked : PLift (rowOK 16 nBits q 22 row17_22 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_22 : rowOK 16 nBits q 22 row17_22 = true := row_22Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_23 : rowOK 16 nBits q 23 row17_23 = true := by decide +kernel
+private def row_23Checked : PLift (rowOK 16 nBits q 23 row17_23 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_23 : rowOK 16 nBits q 23 row17_23 = true := row_23Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_24 : rowOK 16 nBits q 24 row17_24 = true := by decide +kernel
+private def row_24Checked : PLift (rowOK 16 nBits q 24 row17_24 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_24 : rowOK 16 nBits q 24 row17_24 = true := row_24Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_25 : rowOK 16 nBits q 25 row17_25 = true := by decide +kernel
+private def row_25Checked : PLift (rowOK 16 nBits q 25 row17_25 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_25 : rowOK 16 nBits q 25 row17_25 = true := row_25Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_26 : rowOK 16 nBits q 26 row17_26 = true := by decide +kernel
+private def row_26Checked : PLift (rowOK 16 nBits q 26 row17_26 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_26 : rowOK 16 nBits q 26 row17_26 = true := row_26Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_27 : rowOK 16 nBits q 27 row17_27 = true := by decide +kernel
+private def row_27Checked : PLift (rowOK 16 nBits q 27 row17_27 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_27 : rowOK 16 nBits q 27 row17_27 = true := row_27Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_28 : rowOK 16 nBits q 28 row17_28 = true := by decide +kernel
+private def row_28Checked : PLift (rowOK 16 nBits q 28 row17_28 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_28 : rowOK 16 nBits q 28 row17_28 = true := row_28Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_29 : rowOK 16 nBits q 29 row17_29 = true := by decide +kernel
+private def row_29Checked : PLift (rowOK 16 nBits q 29 row17_29 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_29 : rowOK 16 nBits q 29 row17_29 = true := row_29Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_30 : rowOK 16 nBits q 30 row17_30 = true := by decide +kernel
+private def row_30Checked : PLift (rowOK 16 nBits q 30 row17_30 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_30 : rowOK 16 nBits q 30 row17_30 = true := row_30Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_31 : rowOK 16 nBits q 31 row17_31 = true := by decide +kernel
+private def row_31Checked : PLift (rowOK 16 nBits q 31 row17_31 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_31 : rowOK 16 nBits q 31 row17_31 = true := row_31Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_32 : rowOK 16 nBits q 32 row17_32 = true := by decide +kernel
+private def row_32Checked : PLift (rowOK 16 nBits q 32 row17_32 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_32 : rowOK 16 nBits q 32 row17_32 = true := row_32Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_33 : rowOK 16 nBits q 33 row17_33 = true := by decide +kernel
+private def row_33Checked : PLift (rowOK 16 nBits q 33 row17_33 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_33 : rowOK 16 nBits q 33 row17_33 = true := row_33Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_34 : rowOK 16 nBits q 34 row17_34 = true := by decide +kernel
+private def row_34Checked : PLift (rowOK 16 nBits q 34 row17_34 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_34 : rowOK 16 nBits q 34 row17_34 = true := row_34Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_35 : rowOK 16 nBits q 35 row17_35 = true := by decide +kernel
+private def row_35Checked : PLift (rowOK 16 nBits q 35 row17_35 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_35 : rowOK 16 nBits q 35 row17_35 = true := row_35Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
 theorem rows (e : Fin 36) : rowOK 16 nBits q e.val tables17[e.val]! = true := by
@@ -3462,8 +3627,11 @@ theorem rows (e : Fin 36) : rowOK 16 nBits q e.val tables17[e.val]! = true := by
   · exact row_35
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem vals (e : Fin 36) : validOK nBits valid e.val (tables17[e.val]!).length = true := by
+private def valuesChecked : PLift (∀ e : Fin 36, validOK nBits valid e.val (tables17[e.val]!).length = true) := by
+  apply PLift.up
+  intro e
   fin_cases e <;> decide +kernel
+theorem vals (e : Fin 36) : validOK nBits valid e.val (tables17[e.val]!).length = true := valuesChecked.down e
 end MatchingCert17
 end
 
@@ -3475,10 +3643,11 @@ theorem cert17 (a : Fin 8 → Fin 16)
     (hc : nibbleMax 16 (weightAt 16 (List.ofFn (fun i => (a i).val)) 0) = true)
     (e : Fin 36) : ∃ w ∈ tables17[e.val]!, w.length = 8 ∧
       Function.Injective (fun i : Fin 8 => ((a i).val : ZMod 16) + (w[i.val]! : ZMod 16)) := by
-  have h := valid_of_prunedSweep (by decide) allPatterns a ha hc
+  have h : test (List.ofFn (fun i => (a i).val)) = true :=
+    valid_of_prunedSweep (m := 16) (valid := test) (by decide) allPatterns a ha hc
   unfold test at h
   rw [fast_eq] at h
-  exact choose (selected e) h (rows e) (vals e)
+  exact @choose nBits valid firsts 16 q e a tables17[e.val]! (selected e) h (rows e) (vals e)
 end MatchingCert17
 end
 
@@ -3904,156 +4073,36 @@ end
 section
 namespace MatchingCert19
 open MatchingNormalization
+
+/- Each call to kernel decision covers at most 1,140 nondecreasing completions. -/
 set_option maxRecDepth 32768 in
-set_option maxHeartbeats 8000000 in
-private theorem part0 : prunedSweep 18 test 6 0 [0,0] 0x200000000000000000 2 2 = true := by
-  apply prunedSweep_of_children
-  intro y hlo hhi
-  change 0 ≤ y at hlo
-  interval_cases y <;> decide +kernel
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 8000000 in
-private theorem part1 : prunedSweep 18 test 6 1 [1,0] 0x110000000000000000 1 1 = true := by
-  apply prunedSweep_of_children
-  intro y hlo hhi
-  change 2 ≤ y at hlo
-  interval_cases y <;> decide +kernel
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 8000000 in
-private theorem part2 : prunedSweep 18 test 6 2 [2,0] 0x101000000000000000 1 1 = true := by
-  apply prunedSweep_of_children
-  intro y hlo hhi
-  change 3 ≤ y at hlo
-  interval_cases y <;> decide +kernel
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 8000000 in
-private theorem part3 : prunedSweep 18 test 6 3 [3,0] 0x100100000000000000 1 1 = true := by
-  apply prunedSweep_of_children
-  intro y hlo hhi
-  change 4 ≤ y at hlo
-  interval_cases y <;> decide +kernel
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 8000000 in
-private theorem part4 : prunedSweep 18 test 6 4 [4,0] 0x100010000000000000 1 1 = true := by
-  apply prunedSweep_of_children
-  intro y hlo hhi
-  change 5 ≤ y at hlo
-  interval_cases y <;> decide +kernel
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 8000000 in
-private theorem part5 : prunedSweep 18 test 6 5 [5,0] 0x100001000000000000 1 1 = true := by
-  apply prunedSweep_of_children
-  intro y hlo hhi
-  change 6 ≤ y at hlo
-  interval_cases y <;> decide +kernel
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 8000000 in
-private theorem part6 : prunedSweep 18 test 6 6 [6,0] 0x100000100000000000 1 1 = true := by
-  apply prunedSweep_of_children
-  intro y hlo hhi
-  change 7 ≤ y at hlo
-  interval_cases y <;> decide +kernel
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 8000000 in
-private theorem part7 : prunedSweep 18 test 6 7 [7,0] 0x100000010000000000 1 1 = true := by
-  apply prunedSweep_of_children
-  intro y hlo hhi
-  change 8 ≤ y at hlo
-  interval_cases y <;> decide +kernel
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 8000000 in
-private theorem part8 : prunedSweep 18 test 6 8 [8,0] 0x100000001000000000 1 1 = true := by
-  apply prunedSweep_of_children
-  intro y hlo hhi
-  change 9 ≤ y at hlo
-  interval_cases y <;> decide +kernel
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 8000000 in
-private theorem part9 : prunedSweep 18 test 6 9 [9,0] 0x100000000100000000 1 1 = true := by
-  apply prunedSweep_of_children
-  intro y hlo hhi
-  change 10 ≤ y at hlo
-  interval_cases y <;> decide +kernel
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 8000000 in
-private theorem part10 : prunedSweep 18 test 6 10 [10,0] 0x100000000010000000 1 1 = true := by
-  apply prunedSweep_of_children
-  intro y hlo hhi
-  change 11 ≤ y at hlo
-  interval_cases y <;> decide +kernel
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 8000000 in
-private theorem part11 : prunedSweep 18 test 6 11 [11,0] 0x100000000001000000 1 1 = true := by
-  apply prunedSweep_of_children
-  intro y hlo hhi
-  change 12 ≤ y at hlo
-  interval_cases y <;> decide +kernel
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 8000000 in
-private theorem part12 : prunedSweep 18 test 6 12 [12,0] 0x100000000000100000 1 1 = true := by
-  apply prunedSweep_of_children
-  intro y hlo hhi
-  change 13 ≤ y at hlo
-  interval_cases y <;> decide +kernel
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 8000000 in
-private theorem part13 : prunedSweep 18 test 6 13 [13,0] 0x100000000000010000 1 1 = true := by
-  apply prunedSweep_of_children
-  intro y hlo hhi
-  change 14 ≤ y at hlo
-  interval_cases y <;> decide +kernel
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 8000000 in
-private theorem part14 : prunedSweep 18 test 6 14 [14,0] 0x100000000000001000 1 1 = true := by
-  apply prunedSweep_of_children
-  intro y hlo hhi
-  change 15 ≤ y at hlo
-  interval_cases y <;> decide +kernel
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 8000000 in
-private theorem part15 : prunedSweep 18 test 6 15 [15,0] 0x100000000000000100 1 1 = true := by
-  apply prunedSweep_of_children
-  intro y hlo hhi
-  change 16 ≤ y at hlo
-  interval_cases y <;> decide +kernel
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 8000000 in
-private theorem part16 : prunedSweep 18 test 6 16 [16,0] 0x100000000000000010 1 1 = true := by
-  apply prunedSweep_of_children
-  intro y hlo hhi
-  change 17 ≤ y at hlo
-  interval_cases y <;> decide +kernel
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 8000000 in
-private theorem part17 : prunedSweep 18 test 6 17 [17,0] 0x100000000000000001 1 1 = true := by
-  apply prunedSweep_of_children
-  intro y hlo hhi
-  change 18 ≤ y at hlo
-  interval_cases y <;> decide +kernel
-set_option maxRecDepth 32768 in
-set_option maxHeartbeats 8000000 in
-theorem allPatterns : prunedSweep 18 test 7 0 [0] (16^(18-1)) 1 1 = true := by
-  apply prunedSweep_of_children
-  intro x hlo hhi
-  interval_cases x
-  · exact part0
-  · exact part1
-  · exact part2
-  · exact part3
-  · exact part4
-  · exact part5
-  · exact part6
-  · exact part7
-  · exact part8
-  · exact part9
-  · exact part10
-  · exact part11
-  · exact part12
-  · exact part13
-  · exact part14
-  · exact part15
-  · exact part16
-  · exact part17
+set_option maxHeartbeats 100000000 in
+private def sparseAllChecked : PLift (sparseSweep 18 test 7 0 [0] (16^(18-1)) 1 1 [] = true) := by
+  apply PLift.up
+  apply sparseSweep_of_children
+  intro x _hx0 hx1
+  interval_cases x <;> (
+    apply sparseSweep_of_children
+    intro y hy0 hy1
+    norm_num at hy0
+    by_cases hy : y < 10
+    · interval_cases y <;> (
+        apply sparseSweep_of_children
+        intro z hz0 hz1
+        norm_num at hz0
+        by_cases hz : z < 7
+        · interval_cases z <;> (
+            apply sparseSweep_of_children
+            intro t ht0 ht1
+            norm_num at ht0
+            interval_cases t <;> decide +kernel)
+        · have hz' : 7 ≤ z := by omega
+          interval_cases z <;> decide +kernel)
+    · have hy' : 10 ≤ y := by omega
+      interval_cases y <;> decide +kernel)
+private theorem sparseAll : sparseSweep 18 test 7 0 [0] (16^(18-1)) 1 1 [] = true := sparseAllChecked.down
+theorem allPatterns : prunedSweep 18 test 7 0 [0] (16^(18-1)) 1 1 = true :=
+  prunedSweep_of_sparse (m := 18) (valid := test) (by decide) 7 (by simp) sparseAll
 end MatchingCert19
 end
 
@@ -4062,112 +4111,220 @@ namespace MatchingCert19
 open MatchingTranspose MatchingData
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_0 : rowOK 18 nBits q 0 row19_0 = true := by decide +kernel
+private def row_0Checked : PLift (rowOK 18 nBits q 0 row19_0 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_0 : rowOK 18 nBits q 0 row19_0 = true := row_0Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_1 : rowOK 18 nBits q 1 row19_1 = true := by decide +kernel
+private def row_1Checked : PLift (rowOK 18 nBits q 1 row19_1 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_1 : rowOK 18 nBits q 1 row19_1 = true := row_1Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_2 : rowOK 18 nBits q 2 row19_2 = true := by decide +kernel
+private def row_2Checked : PLift (rowOK 18 nBits q 2 row19_2 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_2 : rowOK 18 nBits q 2 row19_2 = true := row_2Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_3 : rowOK 18 nBits q 3 row19_3 = true := by decide +kernel
+private def row_3Checked : PLift (rowOK 18 nBits q 3 row19_3 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_3 : rowOK 18 nBits q 3 row19_3 = true := row_3Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_4 : rowOK 18 nBits q 4 row19_4 = true := by decide +kernel
+private def row_4Checked : PLift (rowOK 18 nBits q 4 row19_4 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_4 : rowOK 18 nBits q 4 row19_4 = true := row_4Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_5 : rowOK 18 nBits q 5 row19_5 = true := by decide +kernel
+private def row_5Checked : PLift (rowOK 18 nBits q 5 row19_5 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_5 : rowOK 18 nBits q 5 row19_5 = true := row_5Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_6 : rowOK 18 nBits q 6 row19_6 = true := by decide +kernel
+private def row_6Checked : PLift (rowOK 18 nBits q 6 row19_6 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_6 : rowOK 18 nBits q 6 row19_6 = true := row_6Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_7 : rowOK 18 nBits q 7 row19_7 = true := by decide +kernel
+private def row_7Checked : PLift (rowOK 18 nBits q 7 row19_7 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_7 : rowOK 18 nBits q 7 row19_7 = true := row_7Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_8 : rowOK 18 nBits q 8 row19_8 = true := by decide +kernel
+private def row_8Checked : PLift (rowOK 18 nBits q 8 row19_8 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_8 : rowOK 18 nBits q 8 row19_8 = true := row_8Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_9 : rowOK 18 nBits q 9 row19_9 = true := by decide +kernel
+private def row_9Checked : PLift (rowOK 18 nBits q 9 row19_9 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_9 : rowOK 18 nBits q 9 row19_9 = true := row_9Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_10 : rowOK 18 nBits q 10 row19_10 = true := by decide +kernel
+private def row_10Checked : PLift (rowOK 18 nBits q 10 row19_10 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_10 : rowOK 18 nBits q 10 row19_10 = true := row_10Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_11 : rowOK 18 nBits q 11 row19_11 = true := by decide +kernel
+private def row_11Checked : PLift (rowOK 18 nBits q 11 row19_11 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_11 : rowOK 18 nBits q 11 row19_11 = true := row_11Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_12 : rowOK 18 nBits q 12 row19_12 = true := by decide +kernel
+private def row_12Checked : PLift (rowOK 18 nBits q 12 row19_12 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_12 : rowOK 18 nBits q 12 row19_12 = true := row_12Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_13 : rowOK 18 nBits q 13 row19_13 = true := by decide +kernel
+private def row_13Checked : PLift (rowOK 18 nBits q 13 row19_13 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_13 : rowOK 18 nBits q 13 row19_13 = true := row_13Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_14 : rowOK 18 nBits q 14 row19_14 = true := by decide +kernel
+private def row_14Checked : PLift (rowOK 18 nBits q 14 row19_14 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_14 : rowOK 18 nBits q 14 row19_14 = true := row_14Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_15 : rowOK 18 nBits q 15 row19_15 = true := by decide +kernel
+private def row_15Checked : PLift (rowOK 18 nBits q 15 row19_15 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_15 : rowOK 18 nBits q 15 row19_15 = true := row_15Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_16 : rowOK 18 nBits q 16 row19_16 = true := by decide +kernel
+private def row_16Checked : PLift (rowOK 18 nBits q 16 row19_16 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_16 : rowOK 18 nBits q 16 row19_16 = true := row_16Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_17 : rowOK 18 nBits q 17 row19_17 = true := by decide +kernel
+private def row_17Checked : PLift (rowOK 18 nBits q 17 row19_17 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_17 : rowOK 18 nBits q 17 row19_17 = true := row_17Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_18 : rowOK 18 nBits q 18 row19_18 = true := by decide +kernel
+private def row_18Checked : PLift (rowOK 18 nBits q 18 row19_18 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_18 : rowOK 18 nBits q 18 row19_18 = true := row_18Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_19 : rowOK 18 nBits q 19 row19_19 = true := by decide +kernel
+private def row_19Checked : PLift (rowOK 18 nBits q 19 row19_19 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_19 : rowOK 18 nBits q 19 row19_19 = true := row_19Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_20 : rowOK 18 nBits q 20 row19_20 = true := by decide +kernel
+private def row_20Checked : PLift (rowOK 18 nBits q 20 row19_20 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_20 : rowOK 18 nBits q 20 row19_20 = true := row_20Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_21 : rowOK 18 nBits q 21 row19_21 = true := by decide +kernel
+private def row_21Checked : PLift (rowOK 18 nBits q 21 row19_21 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_21 : rowOK 18 nBits q 21 row19_21 = true := row_21Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_22 : rowOK 18 nBits q 22 row19_22 = true := by decide +kernel
+private def row_22Checked : PLift (rowOK 18 nBits q 22 row19_22 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_22 : rowOK 18 nBits q 22 row19_22 = true := row_22Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_23 : rowOK 18 nBits q 23 row19_23 = true := by decide +kernel
+private def row_23Checked : PLift (rowOK 18 nBits q 23 row19_23 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_23 : rowOK 18 nBits q 23 row19_23 = true := row_23Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_24 : rowOK 18 nBits q 24 row19_24 = true := by decide +kernel
+private def row_24Checked : PLift (rowOK 18 nBits q 24 row19_24 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_24 : rowOK 18 nBits q 24 row19_24 = true := row_24Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_25 : rowOK 18 nBits q 25 row19_25 = true := by decide +kernel
+private def row_25Checked : PLift (rowOK 18 nBits q 25 row19_25 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_25 : rowOK 18 nBits q 25 row19_25 = true := row_25Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_26 : rowOK 18 nBits q 26 row19_26 = true := by decide +kernel
+private def row_26Checked : PLift (rowOK 18 nBits q 26 row19_26 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_26 : rowOK 18 nBits q 26 row19_26 = true := row_26Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_27 : rowOK 18 nBits q 27 row19_27 = true := by decide +kernel
+private def row_27Checked : PLift (rowOK 18 nBits q 27 row19_27 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_27 : rowOK 18 nBits q 27 row19_27 = true := row_27Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_28 : rowOK 18 nBits q 28 row19_28 = true := by decide +kernel
+private def row_28Checked : PLift (rowOK 18 nBits q 28 row19_28 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_28 : rowOK 18 nBits q 28 row19_28 = true := row_28Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_29 : rowOK 18 nBits q 29 row19_29 = true := by decide +kernel
+private def row_29Checked : PLift (rowOK 18 nBits q 29 row19_29 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_29 : rowOK 18 nBits q 29 row19_29 = true := row_29Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_30 : rowOK 18 nBits q 30 row19_30 = true := by decide +kernel
+private def row_30Checked : PLift (rowOK 18 nBits q 30 row19_30 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_30 : rowOK 18 nBits q 30 row19_30 = true := row_30Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_31 : rowOK 18 nBits q 31 row19_31 = true := by decide +kernel
+private def row_31Checked : PLift (rowOK 18 nBits q 31 row19_31 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_31 : rowOK 18 nBits q 31 row19_31 = true := row_31Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_32 : rowOK 18 nBits q 32 row19_32 = true := by decide +kernel
+private def row_32Checked : PLift (rowOK 18 nBits q 32 row19_32 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_32 : rowOK 18 nBits q 32 row19_32 = true := row_32Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_33 : rowOK 18 nBits q 33 row19_33 = true := by decide +kernel
+private def row_33Checked : PLift (rowOK 18 nBits q 33 row19_33 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_33 : rowOK 18 nBits q 33 row19_33 = true := row_33Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_34 : rowOK 18 nBits q 34 row19_34 = true := by decide +kernel
+private def row_34Checked : PLift (rowOK 18 nBits q 34 row19_34 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_34 : rowOK 18 nBits q 34 row19_34 = true := row_34Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem row_35 : rowOK 18 nBits q 35 row19_35 = true := by decide +kernel
+private def row_35Checked : PLift (rowOK 18 nBits q 35 row19_35 = true) := by
+  apply PLift.up
+  decide +kernel
+theorem row_35 : rowOK 18 nBits q 35 row19_35 = true := row_35Checked.down
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
 theorem rows (e : Fin 36) : rowOK 18 nBits q e.val tables19[e.val]! = true := by
@@ -4210,8 +4367,11 @@ theorem rows (e : Fin 36) : rowOK 18 nBits q e.val tables19[e.val]! = true := by
   · exact row_35
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 8000000 in
-theorem vals (e : Fin 36) : validOK nBits valid e.val (tables19[e.val]!).length = true := by
+private def valuesChecked : PLift (∀ e : Fin 36, validOK nBits valid e.val (tables19[e.val]!).length = true) := by
+  apply PLift.up
+  intro e
   fin_cases e <;> decide +kernel
+theorem vals (e : Fin 36) : validOK nBits valid e.val (tables19[e.val]!).length = true := valuesChecked.down e
 end MatchingCert19
 end
 
@@ -4223,10 +4383,11 @@ theorem cert19 (a : Fin 8 → Fin 18)
     (hc : nibbleMax 18 (weightAt 18 (List.ofFn (fun i => (a i).val)) 0) = true)
     (e : Fin 36) : ∃ w ∈ tables19[e.val]!, w.length = 8 ∧
       Function.Injective (fun i : Fin 8 => ((a i).val : ZMod 18) + (w[i.val]! : ZMod 18)) := by
-  have h := valid_of_prunedSweep (by decide) allPatterns a ha hc
+  have h : test (List.ofFn (fun i => (a i).val)) = true :=
+    valid_of_prunedSweep (m := 18) (valid := test) (by decide) allPatterns a ha hc
   unfold test at h
   rw [fast_eq] at h
-  exact choose (selected e) h (rows e) (vals e)
+  exact @choose nBits valid firsts 18 q e a tables19[e.val]! (selected e) h (rows e) (vals e)
 end MatchingCert19
 end
 
