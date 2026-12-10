@@ -13,6 +13,8 @@ The general statement appears as the first divisibility direction of Max
 Alekseyev's conjecture in https://oeis.org/A046932.
 -/
 
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/a278c3a6f51bc06190a84b9e6ea65183bf1d69de/proofs/oeis-a046932.R1.H1.lean (via LTS Wiki)
+
 namespace OMA
 
 open Polynomial
@@ -35,33 +37,21 @@ private theorem period_iff (f : (ZMod 2)[X]) (s : ℕ) :
   rw [← AdjoinRoot.mk_eq_zero, map_add, map_pow, map_one]
   exact add_one_eq_zero_iff f _
 
-private theorem least_period_dvd (n s : ℕ) (hs : 0 < s)
-    (hp : trinomial n ∣ X ^ s + 1) : a n ∣ s := by
-  let r := AdjoinRoot.root (trinomial n)
-  have hrs : r ^ s = 1 := (period_iff _ s).mp hp
-  have ho : 0 < orderOf r :=
-    (isOfFinOrder_iff_pow_eq_one.mpr ⟨s, hs, hrs⟩).orderOf_pos
-  have he : a n = orderOf r := by
-    apply le_antisymm
-    · exact Nat.sInf_le ⟨ho, (period_iff _ _).mpr (pow_orderOf_eq_one r)⟩
-    · have hne : {j : ℕ | 0 < j ∧ trinomial n ∣ X ^ j + 1}.Nonempty := ⟨s, hs, hp⟩
-      have ha : 0 < a n ∧ trinomial n ∣ X ^ a n + 1 := Nat.sInf_mem hne
-      exact Nat.le_of_dvd ha.1 (orderOf_dvd_of_pow_eq_one ((period_iff _ _).mp ha.2))
-  rw [he]
-  exact orderOf_dvd_of_pow_eq_one hrs
+private theorem period_eq_order (n : ℕ) : a n = orderOf (AdjoinRoot.root (trinomial n)) := by
+  change sInf {s : ℕ | 0 < s ∧ trinomial n ∣ X ^ s + 1} =
+    Function.minimalPeriod (AdjoinRoot.root (trinomial n) * ·) 1
+  simp only [Function.minimalPeriod_eq_sInf_n_pos_IsPeriodicPt, period_iff,
+    isPeriodicPt_mul_iff_pow_eq_one]
+
+private theorem least_period_dvd (n s : ℕ) (hp : trinomial n ∣ X ^ s + 1) : a n ∣ s := by
+  rw [period_eq_order]
+  exact orderOf_dvd_of_pow_eq_one ((period_iff _ s).mp hp)
 
 private theorem transfer_period : H1 := by
   intro k m _ hm
-  by_cases ha : a k = 0
-  · simp [ha]
   have hshort : trinomial k ∣ X ^ a k + 1 := by
-    let periods : Set ℕ := {j : ℕ | 0 < j ∧ trinomial k ∣ X ^ j + 1}
-    have hn : periods.Nonempty := by
-      by_contra! he
-      apply ha
-      change sInf periods = 0
-      rw [he, Nat.sInf_empty]
-    exact (Nat.sInf_mem hn).2
+    rw [period_iff, period_eq_order]
+    exact pow_orderOf_eq_one _
   have hq : 2 ≤ (2 : ℕ) ^ m := by
     simpa using (Nat.pow_le_pow_right (by decide : 0 < (2:ℕ)) hm)
   have geom (j : ℕ) :
@@ -70,13 +60,7 @@ private theorem transfer_period : H1 := by
   let n := (2 ^ (k * m) - 1) / (2 ^ m - 1)
   let s := (2 ^ (a k * m) - 1) / (2 ^ m - 1)
   change a n ∣ s
-  have hs : 0 < s := by
-    dsimp only [s]
-    rw [← geom]
-    obtain ⟨j, hj⟩ := Nat.exists_eq_succ_of_ne_zero ha
-    rw [hj, Finset.sum_range_succ']
-    simp
-  apply least_period_dvd n s hs
+  apply least_period_dvd n s
   let f := trinomial n
   let r := AdjoinRoot.root f
   apply (period_iff f s).mpr
