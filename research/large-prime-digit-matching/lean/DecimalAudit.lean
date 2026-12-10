@@ -1,0 +1,9 @@
+import DecimalTable
+import BlockedSharp
+#print axioms MatchingPeeling.DecimalTable.matching
+#print axioms MatchingPeeling.DecimalTable.prime_count
+#print axioms MatchingPeeling.DecimalTable.distinct_primes
+#print axioms MatchingPeeling.BlockedSharp.blocked_at_211
+#print axioms MatchingPeeling.BlockedSharp.distinct_rows_and_digits
+#print axioms MatchingPeeling.BlockedSharp.diagonal_matches
+#print axioms MatchingPeeling.BlockedSharp.upstream_prime_condition

@@ -1,0 +1,4 @@
+import OddProjection
+#print axioms MatchingPeeling.odd_order_matching
+#print axioms MatchingPeeling.odd_power_projection
+#print axioms MatchingPeeling.odd_square_digits
