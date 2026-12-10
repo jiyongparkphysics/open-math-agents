@@ -92,7 +92,8 @@ private theorem composite_member {w base j d : ℕ} {ds : List ℕ} (h : d ∈ d
 
 def primeMask (w base : ℕ) (ds : List ℕ) : ℕ :=
   let allOnes := 2^w-1
-  allOnes ^^^ ((compositeBits w base ds) &&& allOnes)
+  let localDivisors := ds.filter (fun p => decide (p * p ≤ 2*(base+w)+1))
+  allOnes ^^^ ((compositeBits w base localDivisors) &&& allOnes)
 
 theorem primeMask_sound {w base j : ℕ} {ds : List ℕ}
     (hc : ∀ d : ℕ, 2 ≤ d → d ≤ 10000 → ∃ p ∈ ds, 2 ≤ p ∧ p ∣ d)
@@ -104,7 +105,11 @@ theorem primeMask_sound {w base j : ℕ} {ds : List ℕ}
   have small : (2*(base+j)+1).sqrt < 10000 := Nat.sqrt_lt.mpr htop
   obtain ⟨p,hp,h2p,hpd⟩ := hc d hd (by omega)
   have pd : p ≤ d := Nat.le_of_dvd (by omega) hpd
-  have notPrime := composite_member hp (mark_hits h2p (by omega) hw (hpd.trans dv))
+  have cut : p * p ≤ 2*(base+w)+1 :=
+    (Nat.le_sqrt.mp (pd.trans bound)).trans (by omega)
+  have here : p ∈ ds.filter (fun a => decide (a*a ≤ 2*(base+w)+1)) :=
+    List.mem_filter.mpr ⟨hp, decide_eq_true cut⟩
+  have notPrime := composite_member here (mark_hits h2p (by omega) hw (hpd.trans dv))
   simp [primeMask, Nat.testBit_xor, hw, notPrime] at bit
 
 private structure Layers where
@@ -212,6 +217,7 @@ theorem tile_sound {w base lo hi j : ℕ} {ds ps : List ℕ}
   apply primeMask_sound divs_ok (by omega) (by omega) (by omega) primeBit
 
 end SixOdd
+
 
 
 
@@ -640,29 +646,88 @@ end SixGoldbachData
 
 
 
+
 namespace HighGoldbachRange
-def blockBase (b : ℕ) := 48901 + b * 262144
-def blockHigh (b : ℕ) := min 263244 (50000000 - blockBase b)
+def blockBase (b : ℕ) := 48901 + b * 1048576
+def blockHigh (b : ℕ) := min 1049676 (50000000 - blockBase b)
+-- A set bit at p/2 selects p as one of this tile's minor prime summands.
+private def tapMasks : Array ℕ := #[
+  0x4000000009000008000004008000000000008000004000000008004040000000108000820008008820000004000000009000000000000000200001000000008008861008008020008000140140028004201100a08800005044900309801324240304a2882d129861144a48961205a0434c92196820d864a4c32816d129a64b4cb6e,
+  0x800041209000008020000001800008000000000000200000001004061900200048000020908240048000040100000000220000008940000020000040800004100060008020005000200140900800000000040a40844200044a00109921324240304a2882d129861144a48961205a0434c92196820d864a4c32816d129a64b4cb6e,
+  0x2020404004122d000000000020000000008020021008004000040020004004040a00140220004108060008000044100008000008000004800020021001000000040308000008020021000a00240200064200001148000840220064b08301921324240304a2882d129861144a48961205a0434c92196820d864a4c32816d129a64b4cb6e,
+  0x100000000000000100820000800000400080000002000000804000400006800002080000000000002000002006010004490000080830800100004010000000100012000810180500882812400820000020084c304200148200040225064308349921324240304a2882d129861144a48961205a0434c92196820d864a4c32816d129a64b4cb6e,
+  0x800000840209000000040000009840008000009008000000040021000000800a00000020000000040060100004100000004228020004041020200001000040004308821008908125108800940100860100200100848840225044b08349121324240304a2882d129861144a48961205a0434c92196820d864a4c32816d129a64b4cb6e,
+  0x20002100480004120900000000000000000080080002800004410000000800006184000800800080000002082000004010000080530800100480000000000100004004c109045008828100008200a0010006c200200140a48044224064b08149821324240304a2882d129861144a48961205a0434c92196820d864a4c32816d129a64b4cb6e,
+  0x800100800020028000008000100000000008020000008000004200001004001040200048200824108040800108004900000808004021000041020200001040120000308061048908025008000900340868000000148a48844201064a08149921324240304a2882d129861144a48961205a0434c92196820d864a4c32816d129a64b4cb6e,
+  0x2020080086002c00000c020104000040008020009000000200040060000005040a0000020002080002882000000400000080520800000014000020000124412004c300861048828004008000240200840204001108048840224004108349921324240304a2882d129861144a48961205a0434c92196820d864a4c32816d129a64b4cb6e,
+  0x100000080000000100c220004000004004800000000000000000004200040004040040200008000800b0802006800000000000980000800100884100422080004486800c209865008120125008800a40240848200205148a00844225064208309921324240304a2882d129861144a48961205a0434c92196820d864a4c32816d129a64b4cb6e,
+  0x80000004006002800000c020104100800000021028000004200040021004240000220900220000908060008100044000008025208000048000024000001044040048309060000828125008800800040068204005048248840221064a08309121324240304a2882d129861144a48961205a0434c92196820d864a4c32816d129a64b4cb6e,
+  0x4040000028000000020104001840000020000008004200200068004000140a08000020004208020828100004800009021308001048900004200801044928000308824008808100108000140b40868300001148048040205064b08349821324240304a2882d129861144a48961205a0434c92196820d864a4c32816d129a64b4cb6e,
+  0x102020000004022902000c000000000840000000008008240200140061000041000a0004020080100000086010004480000800410400000010010420000024012800c301865040900121100a00a40900804300205140a08044224044308349801324240304a2882d129861144a48961205a0434c92196820d864a4c32816d129a64b4cb6e,
+  0x100180010080004022c020000020104008800000800001000040200140001004061000008100200001008208820008044000008008320020040800020200000244140044109044008828000108800340b4086c300001140a40840024060b08349921324240304a2882d129861144a48961205a0434c92196820d864a4c32816d129a64b4cb6e,
+  0x10100100000004000820000002000000000000800000000004410000002900004084020814800080100026006810004490000802c30802104c900000000800044068004308061048800024108a00a00b00068204201148a00804225064b08149921324240304a2882d129861144a48961205a0434c92196820d864a4c32816d129a64b4cb6e,
+  0x120100130000000020802000002002400004000800004800800020030006100400000020000020000490802800000000080000002420002004c940020220801244128000308860008900120108800b40b40868204205140a48844225020008149921324240304a2882d129861144a48961205a0434c92196820d864a4c32816d129a64b4cb6e,
+  0x10080020404004022820000000000000920000000100000000010020000100024000020804020080030804896810804480000080010802004494112000080100086800c208841040128125000000b40900868300001148808840224064808349921324240304a2882d129861144a48961205a0434c92196820d864a4c32816d129a64b4cb6e,
+  0x100100000084004002c00400002012410080000002104800904010020006100004004082004802000010802882800804080000082000802000c040020020001244908000208060008920121108a00b0094086c100201048a48840205064808249121324240304a2882d129861144a48961205a0434c92196820d864a4c32816d129a64b4cb6e,
+  0x182110480006022800400000010400884000800000000000010010006800026100020884820082120800806810000400000980812800004c141124220801004108000101060008108020008800340b00048300200148a08840021064b08309921324240304a2882d129861144a48961205a0434c92196820d864a4c32816d129a64b4cb6e,
+  0x1000000004800040228000000020104004800800000008001044000000000000061840a0084822080020002086800804490000082c30800104004100020080124404800c100045008128120108a00240b40064204201040248840224044b08349921324240304a2882d129861144a48961205a0434c92196820d864a4c32816d129a64b4cb6e,
+  0x20000080000084000d02000806012400c800008000048000004004000001000000800a0090000002120802000800004000000080d30800004c94012420100020486000c309041048900105008a00900a40868304205048a48044224040b08149921324240304a2882d129861144a48961205a0434c92196820d864a4c32816d129a64b4cb6e,
+  0x1200020000000000208020000020004109840000000040008000300200029004040040000900000004b08068028108044900008024308020008900020000801240140044308020048828101108a00200b00828304205048208840225024a08149121324240304a2882d129861144a48961205a0434c92196820d864a4c32816d129a64b4cb6e,
+  0x101800100000041208000000000024108a40000000009000044100100040000045100a0804800002580826896000004490000982030800000814002020000100496804c201044008808120100a00b40800848004204140a48040025044308309821324240304a2882d129861144a48961205a0434c92196820d864a4c32816d129a64b4cb6e,
+  0x182000000084122d204000060104004840000021069000204004000000004240840200048220801008220000000044000008805128001004840104220801044800000308060008020025100000340b4002c204201008048844225044b08309921324240304a2882d129861144a48961205a0434c92196820d864a4c32816d129a64b4cb6e,
+  0x80090004084022c200008020100100a0080880004000020430004006100404090022094000080000802884800804400000802d30c020008141000200000044828040208040048800100100800800a40840300200148a40844225064a08349821324240304a2882d129861144a48961205a0434c92196820d864a4c32816d129a64b4cb6e,
+  0x2080400084022c00000c060100104840008800009008240304340060004001940a2884022000400020800000804480000002932c000004841020000000240128008309045040028124008800b00b00848300200148048840021040908248921324240304a2882d129861144a48961205a0434c92196820d864a4c32816d129a64b4cb6e,
+  0x80086022c224000060004000200000820028008204104000001004044000a2814020002010820804800004000000080910800104c14102002180124016800c209820008100021000800300300868304201148a08800204064b08349921324240304a2882d129861144a48961205a0434c92196820d864a4c32816d129a64b4cb6e,
+  0x1820300000040228204000020004100840008821008008204000000020004261800a08148220824b08028068100044900009008000001040900020200000200060000309861040008025108000200b40868300000148a48840201060908301921324240304a2882d129861144a48961205a0434c92196820d864a4c32816d129a64b4cb6e,
+  0x20080130000006122c02400c020124009840008001068000040300300021000061000a08040220000b0024886800004010000802032800004014010400080000084000820906000082802110020030034082c104004148808844221064008349921324240304a2882d129861144a48961205a0434c92196820d864a4c32816d129a64b4cb6e,
+  0x820a0004004020800000004000000904000800104800000400024002800400004020084802000080002886800004080000900d30800004c80102022080104496000c109825048020125108800900b00860304200140a48844225064b08301921324240304a2882d129861144a48961205a0434c92196820d864a4c32816d129a64b4cb6e,
+  0x1000000a0000082102920000402010400104080802100100804000004002000424100020014822000030824812810804490000082c02402000884012020000100416804c308865040828021008a00340300820304205148248840025064a08148921324240304a2882d129861144a48961205a0434c92196820d864a4c32816d129a64b4cb6e,
+  0x1200000b04040040008004000020100001800008021028000004000000061004045800200848200000808220828008000800008808208020040841024220801244048008309861048828104008a00900b40868200205148208844225064308149121324240304a2882d129861144a48961205a0434c92196820d864a4c32816d129a64b4cb6e,
+  0x120400006020802000802010410000000880004800000020034004900404114080010802000000806882810804090000882822c00104c10100022100104012800c108845008800100100a00140b4006c304005148248044224024908349921324240304a2882d129861144a48961205a0434c92196820d864a4c32816d129a64b4cb6e,
+  0x1200000041228020000040124001840008020069000240200340028004265040a00940020800b08240920108044000000828308000000101124200800204160044308865048920024008a00940a40868204200148a08800221040a08148921324240304a2882d129861144a48961205a0434c92196820d864a4c32816d129a64b4cb6e,
+  0x200020004000840208004008020004008200808000048000004300000020004201800000148200020b08000848008040900001808328000004941124000001004048044108800048828025008a00a40a4086c304201148a48840225064b08349921324240304a2882d129861144a48961205a0434c92196820d864a4c32816d129a64b4cb6e,
+  0x30002000004080022c20400c000120004040008000009008000204000029004241140200140020805208060040000000900008808228001040141000200801040960004009065048928104108a0014030006c304001148248844201044b08349921324240304a2882d129861144a48961205a0434c92196820d864a4c32816d129a64b4cb6e,
+  0x10000080004086002820000004000410da0000800104000104420024000000024490082014002082500820806810800000000982930800104804102022000124002004030986104880012510880090010086c204000148a00800224064308308921324240304a2882d129861144a48961205a0434c92196820d864a4c32816d129a64b4cb6e,
+  0x120002000080004022900000002010400d84080802104100004020434006100406090020094002082410026880800004010000980000002000c941020220000000140048309065048808025108a00840a40860004205040a40004201044a08349921324240304a2882d129861144a48961205a0434c92196820d864a4c32816d129a64b4cb6e,
+  0x1001001a04000000008024008020024000800808001009000000004000020000041000a0804822082130820000810800490000980412c000048840104220001244828008309065048908125008200340900068304200148248000224064b08108921324240304a2882d129861144a48961205a0434c92196820d864a4c32816d129a64b4cb6e,
+  0x10002000080082000800400402010400c800008001021009004300040069004061140200100000001308020048000040100000824328021048940020221001040100040209804048908105108200240200820304001148848844225064b08349921324240304a2882d129861144a48961205a0434c92196820d864a4c32816d129a64b4cb6e,
+  0x201820200800060228024004000100109a4000000104900104000420000000400004020004000002180002806810004080000902420c00100c101124220001004868008108865048928125008a00200b40068100200140848040225064b08349921324240304a2882d129861144a48961205a0434c92196820d864a4c32816d129a64b4cb6e,
+  0x10000100000000002c00000c00002410c00000800006100020420410004900004500020094002080030826804810000000000882030000004c10110420100104012804c308065008008105108a00140b0082c304205148a08844221064b08349921324240304a2882d129861144a48961205a0434c92196820d864a4c32816d129a64b4cb6e,
+  0x20400000100920000002002010480080000000000804020020004000004004020890800000400806896810800480000982132000104004010420080024496804c308865008020121008200240b0086c204205108a40844225064b08309921324240304a2882d129861144a48961205a0434c92196820d864a4c32816d129a64b4cb6e,
+  0x82030004004022820000800000000420080880006800000410024004100024084020090022002110820084010000490000802120c020040141024200000044860008209024048920125008000940140868300001148a48844205064b08349921324240304a2882d129861144a48961205a0434c92196820d864a4c32816d129a64b4cb6e,
+  0x100180100000080100800400002010000004080880106000820020424004900406114020000820000410800080000004000000882012c02004894100420180004496804c309861048828125100a00940b4086c304004148a48044225064908348921324240304a2882d129861144a48961205a0434c92196820d864a4c32816d129a64b4cb6e,
+  0x100002090084080022c000004020104008200000021068000004200000021000040900a0084820000010822886810804400000080822800004810100422080000416004c109041048028125008a00b00b40868300200048a08840225064b08349921324240304a2882d129861144a48961205a0434c92196820d864a4c32816d129a64b4cb6e,
+  0x2080000084000100000c020004000040808021048000200004200029004045100a00808220024a0806084000804410000080532c02100c141020200800240168048309065040108000008a00340b0006c104205148248844224064308249821324240304a2882d129861144a48961205a0434c92196820d864a4c32816d129a64b4cb6e,
+  0xa0084084000c204004000004100a0000000100100804410400004000006084020084800000410020080000004490000800130c001000941004201801204968008109061008028120008200b40b00864304205148a48844225064b08349921324240304a2882d129861144a48961205a0434c92196820d864a4c32816d129a64b4cb6e,
+  0x10082090000080120900000400012410ca00808020049000200100000069000045100208948200804b08200048008044000000009220000004000000220001040868044209064048908121008a00100340868100204148848040224044b08341921324240304a2882d129861144a48961205a0434c92196820d864a4c32816d129a64b4cb6e]
+
+private def blockPrimes (ps : List ℕ) (b : ℕ) : List ℕ :=
+  ps.filter (fun p => (tapMasks[b]?.getD 0).testBit (p/2))
+
 def blockTest (ds ps : List ℕ) (b : ℕ) :=
-  SixOdd.tileCheck 263244 (blockBase b) 1100 (blockHigh b) ds ps
+  SixOdd.tileCheck 1049676 (blockBase b) 1100 (blockHigh b) ds (blockPrimes ps b)
 
 theorem sufficient {ds ps : List ℕ}
     (divs_ok : ∀ d : ℕ, 2 ≤ d → d ≤ 10000 → ∃ p ∈ ds, 2 ≤ p ∧ p ∣ d)
     (primes_ok : ∀ p ∈ ps, 3 ≤ p ∧ p ≤ 2137 ∧ p.Prime) (nodup : ps.Nodup)
-    (blocks : ∀ b < 191, blockTest ds ps b = true) :
+    (blocks : ∀ b < 48, blockTest ds ps b = true) :
     OMA.R_oeis_a352305_R2_H1_R1.H2 := by
   intro n lo hi he
   obtain ⟨k, hk⟩ := he
-  let b := (k-50001)/262144
+  let b := (k-50001)/1048576
   let j := k-blockBase b
   have hwhole : n = 2*(blockBase b+j) := by dsimp [j,b,blockBase]; omega
-  have hcount : b < 191 := by dsimp [b]; omega
+  have hcount : b < 48 := by dsimp [b]; omega
   have hlow : 1100 ≤ j := by dsimp [j,b,blockBase]; omega
-  have hwidth : j < 263244 := by dsimp [j,b,blockBase]; omega
+  have hwidth : j < 1049676 := by dsimp [j,b,blockBase]; omega
   have hhigh : j < blockHigh b := by dsimp [j,b,blockBase,blockHigh]; omega
   have hbase : 2137 ≤ blockBase b := by dsimp [blockBase]; omega
   have htop : 2*(blockBase b+j) < 100000000 := hwhole ▸ hi
-  have hpairs := SixOdd.tile_sound divs_ok primes_ok nodup (blocks b hcount)
+  have block_ok : ∀ p ∈ blockPrimes ps b, 3 ≤ p ∧ p ≤ 2137 ∧ p.Prime := by
+    intro p hp
+    exact primes_ok p (List.mem_filter.mp hp).1
+  have block_nodup : (blockPrimes ps b).Nodup := nodup.filter _
+  have hpairs := SixOdd.tile_sound divs_ok block_ok block_nodup (blocks b hcount)
     hlow hhigh hwidth hbase htop
   rw [← hwhole] at hpairs
   apply hpairs.trans (Finset.card_le_card ?_)
@@ -869,578 +934,6 @@ set_option maxRecDepth 65536 in
 set_option maxHeartbeats 50000000 in
 private theorem tile47 : blockTest divisors small 47 = true := by decide +kernel
 
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile48 : blockTest divisors small 48 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile49 : blockTest divisors small 49 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile50 : blockTest divisors small 50 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile51 : blockTest divisors small 51 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile52 : blockTest divisors small 52 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile53 : blockTest divisors small 53 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile54 : blockTest divisors small 54 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile55 : blockTest divisors small 55 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile56 : blockTest divisors small 56 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile57 : blockTest divisors small 57 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile58 : blockTest divisors small 58 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile59 : blockTest divisors small 59 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile60 : blockTest divisors small 60 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile61 : blockTest divisors small 61 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile62 : blockTest divisors small 62 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile63 : blockTest divisors small 63 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile64 : blockTest divisors small 64 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile65 : blockTest divisors small 65 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile66 : blockTest divisors small 66 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile67 : blockTest divisors small 67 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile68 : blockTest divisors small 68 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile69 : blockTest divisors small 69 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile70 : blockTest divisors small 70 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile71 : blockTest divisors small 71 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile72 : blockTest divisors small 72 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile73 : blockTest divisors small 73 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile74 : blockTest divisors small 74 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile75 : blockTest divisors small 75 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile76 : blockTest divisors small 76 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile77 : blockTest divisors small 77 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile78 : blockTest divisors small 78 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile79 : blockTest divisors small 79 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile80 : blockTest divisors small 80 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile81 : blockTest divisors small 81 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile82 : blockTest divisors small 82 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile83 : blockTest divisors small 83 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile84 : blockTest divisors small 84 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile85 : blockTest divisors small 85 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile86 : blockTest divisors small 86 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile87 : blockTest divisors small 87 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile88 : blockTest divisors small 88 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile89 : blockTest divisors small 89 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile90 : blockTest divisors small 90 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile91 : blockTest divisors small 91 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile92 : blockTest divisors small 92 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile93 : blockTest divisors small 93 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile94 : blockTest divisors small 94 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile95 : blockTest divisors small 95 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile96 : blockTest divisors small 96 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile97 : blockTest divisors small 97 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile98 : blockTest divisors small 98 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile99 : blockTest divisors small 99 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile100 : blockTest divisors small 100 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile101 : blockTest divisors small 101 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile102 : blockTest divisors small 102 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile103 : blockTest divisors small 103 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile104 : blockTest divisors small 104 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile105 : blockTest divisors small 105 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile106 : blockTest divisors small 106 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile107 : blockTest divisors small 107 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile108 : blockTest divisors small 108 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile109 : blockTest divisors small 109 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile110 : blockTest divisors small 110 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile111 : blockTest divisors small 111 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile112 : blockTest divisors small 112 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile113 : blockTest divisors small 113 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile114 : blockTest divisors small 114 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile115 : blockTest divisors small 115 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile116 : blockTest divisors small 116 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile117 : blockTest divisors small 117 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile118 : blockTest divisors small 118 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile119 : blockTest divisors small 119 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile120 : blockTest divisors small 120 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile121 : blockTest divisors small 121 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile122 : blockTest divisors small 122 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile123 : blockTest divisors small 123 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile124 : blockTest divisors small 124 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile125 : blockTest divisors small 125 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile126 : blockTest divisors small 126 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile127 : blockTest divisors small 127 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile128 : blockTest divisors small 128 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile129 : blockTest divisors small 129 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile130 : blockTest divisors small 130 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile131 : blockTest divisors small 131 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile132 : blockTest divisors small 132 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile133 : blockTest divisors small 133 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile134 : blockTest divisors small 134 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile135 : blockTest divisors small 135 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile136 : blockTest divisors small 136 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile137 : blockTest divisors small 137 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile138 : blockTest divisors small 138 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile139 : blockTest divisors small 139 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile140 : blockTest divisors small 140 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile141 : blockTest divisors small 141 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile142 : blockTest divisors small 142 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile143 : blockTest divisors small 143 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile144 : blockTest divisors small 144 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile145 : blockTest divisors small 145 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile146 : blockTest divisors small 146 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile147 : blockTest divisors small 147 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile148 : blockTest divisors small 148 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile149 : blockTest divisors small 149 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile150 : blockTest divisors small 150 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile151 : blockTest divisors small 151 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile152 : blockTest divisors small 152 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile153 : blockTest divisors small 153 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile154 : blockTest divisors small 154 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile155 : blockTest divisors small 155 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile156 : blockTest divisors small 156 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile157 : blockTest divisors small 157 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile158 : blockTest divisors small 158 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile159 : blockTest divisors small 159 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile160 : blockTest divisors small 160 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile161 : blockTest divisors small 161 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile162 : blockTest divisors small 162 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile163 : blockTest divisors small 163 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile164 : blockTest divisors small 164 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile165 : blockTest divisors small 165 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile166 : blockTest divisors small 166 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile167 : blockTest divisors small 167 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile168 : blockTest divisors small 168 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile169 : blockTest divisors small 169 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile170 : blockTest divisors small 170 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile171 : blockTest divisors small 171 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile172 : blockTest divisors small 172 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile173 : blockTest divisors small 173 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile174 : blockTest divisors small 174 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile175 : blockTest divisors small 175 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile176 : blockTest divisors small 176 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile177 : blockTest divisors small 177 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile178 : blockTest divisors small 178 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile179 : blockTest divisors small 179 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile180 : blockTest divisors small 180 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile181 : blockTest divisors small 181 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile182 : blockTest divisors small 182 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile183 : blockTest divisors small 183 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile184 : blockTest divisors small 184 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile185 : blockTest divisors small 185 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile186 : blockTest divisors small 186 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile187 : blockTest divisors small 187 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile188 : blockTest divisors small 188 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile189 : blockTest divisors small 189 = true := by decide +kernel
-
-set_option maxRecDepth 65536 in
-set_option maxHeartbeats 50000000 in
-private theorem tile190 : blockTest divisors small 190 = true := by decide +kernel
-
 private theorem band0 (b : ℕ) (hl : 0 ≤ b) (hu : b < 16) : blockTest divisors small b = true := by
   interval_cases b
   · exact tile0
@@ -1498,200 +991,12 @@ private theorem band32 (b : ℕ) (hl : 32 ≤ b) (hu : b < 48) : blockTest divis
   · exact tile46
   · exact tile47
 
-private theorem band48 (b : ℕ) (hl : 48 ≤ b) (hu : b < 64) : blockTest divisors small b = true := by
-  interval_cases b
-  · exact tile48
-  · exact tile49
-  · exact tile50
-  · exact tile51
-  · exact tile52
-  · exact tile53
-  · exact tile54
-  · exact tile55
-  · exact tile56
-  · exact tile57
-  · exact tile58
-  · exact tile59
-  · exact tile60
-  · exact tile61
-  · exact tile62
-  · exact tile63
-
-private theorem band64 (b : ℕ) (hl : 64 ≤ b) (hu : b < 80) : blockTest divisors small b = true := by
-  interval_cases b
-  · exact tile64
-  · exact tile65
-  · exact tile66
-  · exact tile67
-  · exact tile68
-  · exact tile69
-  · exact tile70
-  · exact tile71
-  · exact tile72
-  · exact tile73
-  · exact tile74
-  · exact tile75
-  · exact tile76
-  · exact tile77
-  · exact tile78
-  · exact tile79
-
-private theorem band80 (b : ℕ) (hl : 80 ≤ b) (hu : b < 96) : blockTest divisors small b = true := by
-  interval_cases b
-  · exact tile80
-  · exact tile81
-  · exact tile82
-  · exact tile83
-  · exact tile84
-  · exact tile85
-  · exact tile86
-  · exact tile87
-  · exact tile88
-  · exact tile89
-  · exact tile90
-  · exact tile91
-  · exact tile92
-  · exact tile93
-  · exact tile94
-  · exact tile95
-
-private theorem band96 (b : ℕ) (hl : 96 ≤ b) (hu : b < 112) : blockTest divisors small b = true := by
-  interval_cases b
-  · exact tile96
-  · exact tile97
-  · exact tile98
-  · exact tile99
-  · exact tile100
-  · exact tile101
-  · exact tile102
-  · exact tile103
-  · exact tile104
-  · exact tile105
-  · exact tile106
-  · exact tile107
-  · exact tile108
-  · exact tile109
-  · exact tile110
-  · exact tile111
-
-private theorem band112 (b : ℕ) (hl : 112 ≤ b) (hu : b < 128) : blockTest divisors small b = true := by
-  interval_cases b
-  · exact tile112
-  · exact tile113
-  · exact tile114
-  · exact tile115
-  · exact tile116
-  · exact tile117
-  · exact tile118
-  · exact tile119
-  · exact tile120
-  · exact tile121
-  · exact tile122
-  · exact tile123
-  · exact tile124
-  · exact tile125
-  · exact tile126
-  · exact tile127
-
-private theorem band128 (b : ℕ) (hl : 128 ≤ b) (hu : b < 144) : blockTest divisors small b = true := by
-  interval_cases b
-  · exact tile128
-  · exact tile129
-  · exact tile130
-  · exact tile131
-  · exact tile132
-  · exact tile133
-  · exact tile134
-  · exact tile135
-  · exact tile136
-  · exact tile137
-  · exact tile138
-  · exact tile139
-  · exact tile140
-  · exact tile141
-  · exact tile142
-  · exact tile143
-
-private theorem band144 (b : ℕ) (hl : 144 ≤ b) (hu : b < 160) : blockTest divisors small b = true := by
-  interval_cases b
-  · exact tile144
-  · exact tile145
-  · exact tile146
-  · exact tile147
-  · exact tile148
-  · exact tile149
-  · exact tile150
-  · exact tile151
-  · exact tile152
-  · exact tile153
-  · exact tile154
-  · exact tile155
-  · exact tile156
-  · exact tile157
-  · exact tile158
-  · exact tile159
-
-private theorem band160 (b : ℕ) (hl : 160 ≤ b) (hu : b < 176) : blockTest divisors small b = true := by
-  interval_cases b
-  · exact tile160
-  · exact tile161
-  · exact tile162
-  · exact tile163
-  · exact tile164
-  · exact tile165
-  · exact tile166
-  · exact tile167
-  · exact tile168
-  · exact tile169
-  · exact tile170
-  · exact tile171
-  · exact tile172
-  · exact tile173
-  · exact tile174
-  · exact tile175
-
-private theorem band176 (b : ℕ) (hl : 176 ≤ b) (hu : b < 191) : blockTest divisors small b = true := by
-  interval_cases b
-  · exact tile176
-  · exact tile177
-  · exact tile178
-  · exact tile179
-  · exact tile180
-  · exact tile181
-  · exact tile182
-  · exact tile183
-  · exact tile184
-  · exact tile185
-  · exact tile186
-  · exact tile187
-  · exact tile188
-  · exact tile189
-  · exact tile190
-
-private theorem certified (b : ℕ) (h : b < 191) : blockTest divisors small b = true := by
-  by_cases hi16 : b < 16
-  · exact band0 b (by omega) hi16
-  by_cases hi32 : b < 32
-  · exact band16 b (by omega) hi32
-  by_cases hi48 : b < 48
-  · exact band32 b (by omega) hi48
-  by_cases hi64 : b < 64
-  · exact band48 b (by omega) hi64
-  by_cases hi80 : b < 80
-  · exact band64 b (by omega) hi80
-  by_cases hi96 : b < 96
-  · exact band80 b (by omega) hi96
-  by_cases hi112 : b < 112
-  · exact band96 b (by omega) hi112
-  by_cases hi128 : b < 128
-  · exact band112 b (by omega) hi128
-  by_cases hi144 : b < 144
-  · exact band128 b (by omega) hi144
-  by_cases hi160 : b < 160
-  · exact band144 b (by omega) hi160
-  by_cases hi176 : b < 176
-  · exact band160 b (by omega) hi176
-  exact band176 b (by omega) h
+private theorem certified (b : ℕ) (h : b < 48) : blockTest divisors small b = true := by
+  by_cases h16 : b < 16
+  · exact band0 b (by omega) h16
+  by_cases h32 : b < 32
+  · exact band16 b (by omega) h32
+  exact band32 b (by omega) h
 
 theorem bound : OMA.R_oeis_a352305_R2_H1_R1.H2 :=
   sufficient divs_ok small_sound small_nodup certified
