@@ -1,0 +1,3 @@
+import DistinctMatching
+#check DigitPermanent.distinct_coefficients
+#print axioms DigitPermanent.distinct_coefficients
