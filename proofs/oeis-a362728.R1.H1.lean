@@ -2331,7 +2331,9 @@ open OMA.S_oeis_a362728
 
 namespace A362728
 
-theorem integral_H1 : OMA.R_oeis_a362728_R1.H2 := by
+theorem integral_H1 : ∀ E : PowerSeries ℚ, PowerSeries.constantCoeff E = 1 →
+    PowerSeries.X * PowerSeries.derivative ℚ E = E * (PowerSeries.mk fun k => if k=0 then 0 else (OMA.S_oeis_a362728.A108628 (k-1):ℚ)) →
+    ∃ Z : PowerSeries ℤ, E = PowerSeries.map (Int.castRingHom ℚ) Z := by
   intro E e0 hE
   apply A362728Integral.integral_of_gauss (fun k => A108628 (k-1)) ?_ e0 hE
   intro p hp m hm s hs
@@ -2348,7 +2350,8 @@ section
 namespace A362728
 
 /-- The registered reduction's ordinary input divisibility follows at every positive index. -/
-theorem rawGauss_H2 : OMA.R_oeis_a362728_R1.H3 := by
+theorem rawGauss_H2 : ∀ p : ℕ, p.Prime → 7 ≤ p → ∀ k : ℕ, 0 < k → p ∣ k →
+    ((p ^ padicValNat p k : ℕ) : ℤ) ∣ (OMA.S_oeis_a362728.A108628 (k-1) : ℤ) - (OMA.S_oeis_a362728.A108628 (k/p-1) : ℤ) := by
   intro p hp _ k hk hpk
   let : Fact p.Prime := ⟨hp⟩
   have hv : padicValNat p k ≠ 0 := (dvd_iff_padicValNat_ne_zero hk.ne').mp hpk

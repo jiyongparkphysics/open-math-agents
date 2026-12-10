@@ -1,12 +1,12 @@
 import OMAStatements.S_oeis_a362728
 
 /-!
-# The third-height diagonal and the Frobenius defect at other heights
+# The third and fourth diagonal increments and the remaining Frobenius estimates
 
 At height three an integral witness measures the diagonal increment directly.
-At the other heights, integrality of the series and the raw Gauss congruence
-bound the exponential remainder, and the linear and quadratic defect terms
-supply the remaining estimate. The analytic lemmas below follow the original
+At height four a bound on the fourth Cartier kernel gives the twelfth power.
+At the remaining heights, integrality and the raw Gauss congruence bound the
+exponential remainder, leaving a quadratic coefficient estimate. The analytic lemmas below follow the original
 second-order reduction for A362728. Its exponential framing estimate is
 related to L. Felipe Müller, arXiv:2104.10754. For the binomial input see
 Straub, arXiv:1401.0854.
@@ -22,25 +22,42 @@ def H1 : Prop := ∀ E : PowerSeries ℚ, constantCoeff E=1 →
     ∀ p : ℕ, p.Prime → 7≤p → ∀ n : ℕ, 0<n →
     ∃ z : ℤ, diag E (n*p^3)-diag E (n*p^2)=(p:ℚ)^9*z
 
-/-- Integral coefficients of the exponential series before taking a diagonal. -/
-def H2 : Prop := ∀ E : PowerSeries ℚ, constantCoeff E = 1 →
-    X * derivative ℚ E = E * (PowerSeries.mk fun k => if k=0 then 0 else (A108628 (k-1):ℚ)) →
-    ∃ Z : PowerSeries ℤ, E = PowerSeries.map (Int.castRingHom ℚ) Z
-
-/-- Ordinary Gauss divisibility for the source binomial sum. -/
-def H3 : Prop := ∀ p : ℕ, p.Prime → 7 ≤ p → ∀ k : ℕ, 0 < k → p ∣ k →
-    ((p ^ padicValNat p k : ℕ) : ℤ) ∣ (A108628 (k-1) : ℤ) - (A108628 (k/p-1) : ℤ)
-
-/-- The quadratic defect coefficient satisfies the bound at other positive heights. -/
-def H4 : Prop :=
+/-- Transfer the fourth Cartier coefficient estimate to the diagonal. -/
+def H2 : Prop := ∀ p : ℕ, ∀ hp : p.Prime, 7≤p →
   let V := PowerSeries.mk fun k => if k=0 then (0:ℚ) else (A108628 (k-1):ℚ)
+  let F := PowerSeries.mk fun k => coeff k (V-expand p hp.ne_zero V)/(k:ℚ)
+  let S : PowerSeries ℚ → PowerSeries ℚ := fun f => PowerSeries.mk fun k => coeff (p*k) f
+  let Q := C ((p:ℚ)^2)⁻¹*S (F*S F) + C (1/(2*(p:ℚ)))*S (S (F^2))
+  let T := C ((p:ℚ)^4)⁻¹*S (F*S (S F)) + C (p:ℚ)⁻¹*S Q
+  let K := C ((p:ℚ)^6)⁻¹*S (F*S (S (S F))) + C (p:ℚ)⁻¹*S T
+  (∀ k, padicNorm p (coeff k K) ≤ (p:ℚ)⁻¹) →
+  ∀ E : PowerSeries ℚ, constantCoeff E=1 → X*derivative ℚ E=E*V →
+    ∀ n : ℕ, 0<n → ∃ z : ℤ, diag E (n*p^4)-diag E (n*p^3)=(p:ℚ)^12*z
+
+/-- Every coefficient of the fourth Cartier kernel is divisible by p. -/
+def H3 : Prop := ∀ p : ℕ, ∀ hp : p.Prime, 7≤p →
+  let V := PowerSeries.mk fun k => if k=0 then (0:ℚ) else (A108628 (k-1):ℚ)
+  let F := PowerSeries.mk fun k => coeff k (V-expand p hp.ne_zero V)/(k:ℚ)
+  let S : PowerSeries ℚ → PowerSeries ℚ := fun f => PowerSeries.mk fun k => coeff (p*k) f
+  let Q := C ((p:ℚ)^2)⁻¹*S (F*S F) + C (1/(2*(p:ℚ)))*S (S (F^2))
+  let T := C ((p:ℚ)^4)⁻¹*S (F*S (S F)) + C (p:ℚ)⁻¹*S Q
+  let K := C ((p:ℚ)^6)⁻¹*S (F*S (S (S F))) + C (p:ℚ)⁻¹*S T
+  ∀ k, padicNorm p (coeff k K) ≤ (p:ℚ)⁻¹
+
+/-- Integral coefficients, Gauss divisibility, and the other positive heights. -/
+def H4 : Prop := (∀ E : PowerSeries ℚ, constantCoeff E = 1 →
+    X * derivative ℚ E = E * (PowerSeries.mk fun k => if k=0 then 0 else (A108628 (k-1):ℚ)) →
+    ∃ Z : PowerSeries ℤ, E = PowerSeries.map (Int.castRingHom ℚ) Z) ∧
+  (∀ p : ℕ, p.Prime → 7 ≤ p → ∀ k : ℕ, 0 < k → p ∣ k →
+    ((p ^ padicValNat p k : ℕ) : ℤ) ∣ (A108628 (k-1) : ℤ) - (A108628 (k/p-1) : ℤ)) ∧
+  (let V := PowerSeries.mk fun k => if k=0 then (0:ℚ) else (A108628 (k-1):ℚ)
   ∀ E : PowerSeries ℚ, constantCoeff E=1 → X*derivative ℚ E=E*V →
   ∀ p : ℕ, ∀ hp : p.Prime, 7≤p →
     let F := PowerSeries.mk fun k => coeff k (V-expand p hp.ne_zero V)/(k:ℚ)
-    ∀ n r : ℕ, 0<n → 0<r → r≠3 →
+    ∀ n r : ℕ, 0<n → 0<r → r≠3 → r≠4 →
       let N := n*p^r
       let U := expand p hp.ne_zero (E^(n*p^(r-1)))
-      padicNorm p (coeff N (U*(C (N:ℚ)*F+C ((N:ℚ)^2/2)*F^2))) ≤ (p:ℚ)^(-(3*r:ℕ):ℤ)
+      padicNorm p (coeff N (U*(C (N:ℚ)*F+C ((N:ℚ)^2/2)*F^2))) ≤ (p:ℚ)^(-(3*r:ℕ):ℤ))
 
 namespace Analytic
 
@@ -247,7 +264,8 @@ lemma estimate_delta {p n r : ℕ} [pp : Fact p.Prime] (hp7 : 7≤p) (hn : 0<n) 
     · simp
   · exact subst_bound hsubst hp0 (tail_series_bound hp7 hn hr) fint
 
-lemma defect_integral {p : ℕ} (hp : p.Prime) (hp7 : 7 ≤ p) (raw : H3) (k : ℕ) :
+lemma defect_integral {p : ℕ} (hp : p.Prime) (hp7 : 7 ≤ p) (raw : ∀ p : ℕ, p.Prime → 7 ≤ p → ∀ k : ℕ, 0 < k → p ∣ k →
+    ((p ^ padicValNat p k : ℕ) : ℤ) ∣ (A108628 (k-1) : ℤ) - (A108628 (k/p-1) : ℤ)) (k : ℕ) :
     let V := PowerSeries.mk fun j => if j=0 then (0:ℚ) else (A108628 (j-1):ℚ)
     padicNorm p (coeff k (V-expand p hp.ne_zero V)/(k:ℚ)) ≤ 1 := by
   let : Fact p.Prime := ⟨hp⟩
@@ -269,14 +287,23 @@ end Analytic
 
 open Analytic
 
+/-- The fourth diagonal increment follows directly from the Cartier transfer and its coefficient estimate. -/
+lemma fourth_height (transfer : H2) (kernel : H3) (E : PowerSeries ℚ) (e0 : constantCoeff E=1)
+    (hd : X*derivative ℚ E=E*(PowerSeries.mk fun k => if k=0 then (0:ℚ) else (A108628 (k-1):ℚ)))
+    (p : ℕ) (hp : p.Prime) (h7 : 7≤p) (n : ℕ) (hn : 0<n) :
+    ∃ z : ℤ, diag E (n*p^4)-diag E (n*p^3)=(p:ℚ)^12*z :=
+  transfer p hp h7 (kernel p hp h7) E e0 hd n hn
+
 theorem main : H1 → H2 → H3 → H4 → type_of% @OMA.S_oeis_a362728.main := by
   intro h1 h2 h3 h4 E e0 eDiff p hp hp7 n hn r hr
   by_cases ht : r=3
   · subst r; exact h1 E e0 eDiff p hp hp7 n hn
+  by_cases hf : r=4
+  · subst r; exact fourth_height h2 h3 E e0 eDiff p hp hp7 n hn
   · let : Fact p.Prime := ⟨hp⟩
     let V := PowerSeries.mk fun k => if k=0 then (0:ℚ) else (A108628 (k-1):ℚ)
     let F := PowerSeries.mk fun k => coeff k (V-expand p hp.ne_zero V)/(k:ℚ)
-    obtain ⟨Z,hZ⟩ := h2 E e0 eDiff
+    obtain ⟨Z,hZ⟩ := h4.1 E e0 eDiff
     have hem (j k : ℕ) : coeff k (E^j) = ((coeff k (Z^j) : ℤ) : ℚ) := by
       rw [hZ, ← map_pow, coeff_map]; rfl
     have he (k : ℕ) : padicNorm p (coeff k E) ≤ 1 := by
@@ -286,8 +313,8 @@ theorem main : H1 → H2 → H3 → H4 → type_of% @OMA.S_oeis_a362728.main := 
     have v0 : constantCoeff V=0 := by rw [← coeff_zero_eq_constantCoeff_apply]; simp [V]
     obtain ⟨f0,hF⟩ := integrated_defect p hp.ne_zero V v0
     have bound := estimate_delta hp7 hn hr E V F eDiff e0 hF f0 he
-      (fun k => by simpa only [F, coeff_mk] using defect_integral hp hp7 h3 k)
-      (h4 E e0 eDiff p hp hp7 n r hn hr ht)
+      (fun k => by simpa only [F, coeff_mk] using defect_integral hp hp7 h4.2.1 k)
+      (h4.2.2 E e0 eDiff p hp hp7 n r hn hr ht hf)
     rw [hem, hem, ← Int.cast_sub] at bound
     obtain ⟨z,hz⟩ := (padicNorm.dvd_iff_norm_le (p:=p)).mpr bound
     refine ⟨z,?_⟩
